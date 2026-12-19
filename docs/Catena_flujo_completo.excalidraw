@@ -2417,7 +2417,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0440"
+     "id": "e0444"
     }
    ],
    "updated": 1797700000000,
@@ -2591,7 +2591,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0440"
+     "id": "e0444"
     }
    ],
    "updated": 1797700000000,
@@ -9578,7 +9578,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0441"
+     "id": "e0445"
     }
    ],
    "updated": 1797700000000,
@@ -9914,7 +9914,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0441"
+     "id": "e0445"
     }
    ],
    "updated": 1797700000000,
@@ -13835,11 +13835,11 @@
     },
     {
      "type": "arrow",
-     "id": "e0445"
+     "id": "e0449"
     },
     {
      "type": "arrow",
-     "id": "e0447"
+     "id": "e0451"
     }
    ],
    "updated": 1797700000000,
@@ -13968,7 +13968,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0442"
+     "id": "e0446"
     }
    ],
    "updated": 1797700000000,
@@ -14105,7 +14105,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0443"
+     "id": "e0447"
     }
    ],
    "updated": 1797700000000,
@@ -14238,7 +14238,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0445"
+     "id": "e0449"
     }
    ],
    "updated": 1797700000000,
@@ -14316,7 +14316,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0444"
+     "id": "e0448"
     }
    ],
    "updated": 1797700000000,
@@ -14449,7 +14449,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0447"
+     "id": "e0451"
     }
    ],
    "updated": 1797700000000,
@@ -15782,7 +15782,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0450"
+     "id": "e0454"
     }
    ],
    "updated": 1797700000000,
@@ -16298,7 +16298,7 @@
     },
     {
      "type": "arrow",
-     "id": "e0449"
+     "id": "e0453"
     }
    ],
    "updated": 1797700000000,
@@ -16634,11 +16634,11 @@
     },
     {
      "type": "arrow",
-     "id": "e0449"
+     "id": "e0453"
     },
     {
      "type": "arrow",
-     "id": "e0450"
+     "id": "e0454"
     }
    ],
    "updated": 1797700000000,
@@ -18160,7 +18160,7 @@
    "lineHeight": 1.25
   },
   {
-   "id": "e0440",
+   "id": "e0444",
    "type": "arrow",
    "x": 645.0,
    "y": 1046.0,
@@ -18215,7 +18215,7 @@
    "elbowed": false
   },
   {
-   "id": "e0441",
+   "id": "e0445",
    "type": "arrow",
    "x": 3387.0,
    "y": 1662.0,
@@ -18266,7 +18266,7 @@
    "elbowed": false
   },
   {
-   "id": "e0442",
+   "id": "e0446",
    "type": "arrow",
    "x": 1312,
    "y": 4103.0,
@@ -18317,7 +18317,7 @@
    "elbowed": false
   },
   {
-   "id": "e0443",
+   "id": "e0447",
    "type": "arrow",
    "x": 1312,
    "y": 4209.0,
@@ -18368,7 +18368,7 @@
    "elbowed": false
   },
   {
-   "id": "e0444",
+   "id": "e0448",
    "type": "arrow",
    "x": 1312,
    "y": 4325.0,
@@ -18419,7 +18419,7 @@
    "elbowed": false
   },
   {
-   "id": "e0445",
+   "id": "e0449",
    "type": "arrow",
    "x": 1559.0,
    "y": 4044.0,
@@ -18443,7 +18443,7 @@
    "boundElements": [
     {
      "type": "text",
-     "id": "e0446"
+     "id": "e0450"
     }
    ],
    "updated": 1797700000000,
@@ -18475,7 +18475,7 @@
    "elbowed": false
   },
   {
-   "id": "e0446",
+   "id": "e0450",
    "type": "text",
    "x": 1551.4,
    "y": 4098.0,
@@ -18505,13 +18505,13 @@
    "text": "Sí",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "e0445",
+   "containerId": "e0449",
    "originalText": "Sí",
    "autoResize": true,
    "lineHeight": 1.25
   },
   {
-   "id": "e0447",
+   "id": "e0451",
    "type": "arrow",
    "x": 1716,
    "y": 3968.0,
@@ -18535,7 +18535,7 @@
    "boundElements": [
     {
      "type": "text",
-     "id": "e0448"
+     "id": "e0452"
     }
    ],
    "updated": 1797700000000,
@@ -18575,7 +18575,7 @@
    "elbowed": false
   },
   {
-   "id": "e0448",
+   "id": "e0452",
    "type": "text",
    "x": 1723.8,
    "y": 4136.5,
@@ -18605,13 +18605,13 @@
    "text": "No",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "e0447",
+   "containerId": "e0451",
    "originalText": "No",
    "autoResize": true,
    "lineHeight": 1.25
   },
   {
-   "id": "e0449",
+   "id": "e0453",
    "type": "arrow",
    "x": 2473.0,
    "y": 4164.0,
@@ -18662,7 +18662,7 @@
    "elbowed": false
   },
   {
-   "id": "e0450",
+   "id": "e0454",
    "type": "arrow",
    "x": 2632,
    "y": 4289.0,
@@ -18725,7 +18725,7 @@
    "elbowed": false
   },
   {
-   "id": "e0451",
+   "id": "e0455",
    "type": "text",
    "x": 0,
    "y": 4842,
@@ -18761,7 +18761,7 @@
    "lineHeight": 1.25
   },
   {
-   "id": "e0452",
+   "id": "e0456",
    "type": "rectangle",
    "x": 0.0,
    "y": 4902,
@@ -18787,7 +18787,7 @@
    "boundElements": [
     {
      "type": "text",
-     "id": "e0453"
+     "id": "e0457"
     }
    ],
    "updated": 1797700000000,
@@ -18795,7 +18795,7 @@
    "locked": false
   },
   {
-   "id": "e0453",
+   "id": "e0457",
    "type": "text",
    "x": 49.9,
    "y": 4936.2,
@@ -18825,13 +18825,13 @@
    "text": "La IA entiende y redacta. Los m², los montos y las fechas los calcula el código.",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "e0452",
+   "containerId": "e0456",
    "originalText": "La IA entiende y redacta. Los m², los montos y las fechas los calcula el código.",
    "autoResize": true,
    "lineHeight": 1.25
   },
   {
-   "id": "e0454",
+   "id": "e0458",
    "type": "rectangle",
    "x": 906.5,
    "y": 4902,
@@ -18857,7 +18857,7 @@
    "boundElements": [
     {
      "type": "text",
-     "id": "e0455"
+     "id": "e0459"
     }
    ],
    "updated": 1797700000000,
@@ -18865,7 +18865,7 @@
    "locked": false
   },
   {
-   "id": "e0455",
+   "id": "e0459",
    "type": "text",
    "x": 1139.2,
    "y": 4936.2,
@@ -18895,13 +18895,13 @@
    "text": "Nada se cobra sin que el jefe lo apruebe.",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "e0454",
+   "containerId": "e0458",
    "originalText": "Nada se cobra sin que el jefe lo apruebe.",
    "autoResize": true,
    "lineHeight": 1.25
   },
   {
-   "id": "e0456",
+   "id": "e0460",
    "type": "rectangle",
    "x": 1813.0,
    "y": 4902,
@@ -18927,7 +18927,7 @@
    "boundElements": [
     {
      "type": "text",
-     "id": "e0457"
+     "id": "e0461"
     }
    ],
    "updated": 1797700000000,
@@ -18935,7 +18935,7 @@
    "locked": false
   },
   {
-   "id": "e0457",
+   "id": "e0461",
    "type": "text",
    "x": 2084.2,
    "y": 4936.2,
@@ -18965,13 +18965,13 @@
    "text": "Los maestros nunca ven montos.",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "e0456",
+   "containerId": "e0460",
    "originalText": "Los maestros nunca ven montos.",
    "autoResize": true,
    "lineHeight": 1.25
   },
   {
-   "id": "e0458",
+   "id": "e0462",
    "type": "rectangle",
    "x": 2719.5,
    "y": 4902,
@@ -18997,7 +18997,7 @@
    "boundElements": [
     {
      "type": "text",
-     "id": "e0459"
+     "id": "e0463"
     }
    ],
    "updated": 1797700000000,
@@ -19005,7 +19005,7 @@
    "locked": false
   },
   {
-   "id": "e0459",
+   "id": "e0463",
    "type": "text",
    "x": 2913.7,
    "y": 4936.2,
@@ -19035,7 +19035,7 @@
    "text": "Si hay duda, Catena pregunta y no cambia nada.",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "e0458",
+   "containerId": "e0462",
    "originalText": "Si hay duda, Catena pregunta y no cambia nada.",
    "autoResize": true,
    "lineHeight": 1.25
