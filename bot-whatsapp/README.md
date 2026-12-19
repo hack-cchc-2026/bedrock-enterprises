@@ -165,8 +165,18 @@ Bajar todas las boletas como CSV: `https://TU-URL/export.csv?token=TU_ADMIN_TOKE
 Un maestro envía texto libre al mismo número de WhatsApp. El bot registra el original,
 interpreta avances acumulados por departamento con Claude y envía al responsable un
 resumen con incidencia, pendientes y monto estimado. El maestro no tiene que llenar un
-formulario. Las fotos, los PDF y los audios siguen la ruta de **rendición de gastos**.
-Los reportes de avance del piloto se reciben como texto.
+formulario. El avance puede llegar escrito, dictado o como foto:
+
+| Llega | Qué hace el bot |
+|---|---|
+| Texto o audio de avance | Lo anota, avisa al responsable y le confirma al maestro lo anotado, sin montos |
+| Foto con «202 terminado» | La guarda como evidencia del 202. No valida el respaldo: la revisa el responsable |
+| Foto sin comentario | La lee como boleta. Si no lo es, pregunta de qué departamento es |
+| «corrijo: el 204 va en 40%» | Baja el avance si ese dato lo informó el mismo maestro y nadie revisó el respaldo |
+| «¿Cómo va el 204?» | Responde. No se registra como avance |
+| Boleta o compra dictada que nombra la obra | La asocia a esa obra. Avisa si RUT y folio ya estaban |
+
+Los teléfonos que no están en ninguna obra siguen usando solo la rendición de gastos.
 
 ### Probar el recorrido sin credenciales ni envíos
 
@@ -222,7 +232,7 @@ salidas de consola porque contienen datos privados.
    el responsable debe iniciar conversación para abrir la ventana de servicio de Meta.
 3. El maestro envía su mensaje. Si figura en dos obras se necesita un código inequívoco
    como «boldos, terminamos el 202». Sin identificación, se retiene el reporte sin
-   reenviarlo. Un administrador puede comprobarlo con `pendientes` y ejecutar
+   reenviarlo y se le pregunta al maestro de qué obra es. Un administrador puede comprobarlo con `pendientes` y ejecutar
    `.venv/bin/python -m app.bitacora procesar ID_MENSAJE boldos` una vez aclarada
    la obra. Esto vuelve a invocar a Claude, sin mandar WhatsApp. También recupera
    pendientes tras una caída o un fallo del modelo. Solo se aceptan obras asignadas.
@@ -236,8 +246,8 @@ El sistema conserva el parte antes de responder HTTP 200. Un mensaje con retroce
 lote desconocido, previo o repetido queda para revisión sin modificar ninguno de
 sus lotes. Los avisos son de mejor esfuerzo y no hay reenvío automático fuera de
 la ventana de WhatsApp. Consultar `obra` para recuperar el estado actual. Las
-rectificaciones de avances ya registrados y la apertura del siguiente corte quedan
-fuera del piloto.
+correcciones del maestro tienen los límites de la tabla de arriba; el responsable
+corrige el resto en el panel. La apertura del siguiente corte queda fuera del piloto.
 
 ## Panel del dueño
 

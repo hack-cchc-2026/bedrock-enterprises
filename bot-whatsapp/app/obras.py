@@ -126,6 +126,21 @@ def pendiente(msg_id, codigo=None):
         return fila["telefono"], fila["original"], plan
 
 
+CORRECCION = re.compile(r"\b(corrijo|correcci[oó]n|me equivoqu[eé]|nos equivocamos)\b", re.I)
+
+
+def _puede_corregir(con, fila, lote):
+    """El maestro solo baja lo último que él mismo informó, y solo si nadie revisó el respaldo."""
+    if not CORRECCION.search(fila["original"]):
+        return False
+    ultimo = con.execute(
+        """SELECT telefono FROM reportes, json_each(lectura, '$.avances') a
+           WHERE obra=? AND motivo='' AND json_extract(a.value, '$.departamento')=?
+           ORDER BY reportes.rowid DESC LIMIT 1""", (fila["obra"], lote)
+    ).fetchone()
+    return bool(ultimo) and ultimo["telefono"] == fila["telefono"]
+
+
 def _revisar(con, fila, lectura):
     if lectura.estado == "otro":
         return "Fuera de alcance"
@@ -146,7 +161,9 @@ def _revisar(con, fila, lectura):
             return "Departamento fuera del contrato"
         if actual["anterior"]:
             return f"{lote} ya reconocido en un corte anterior"
-        if item.porcentaje_acumulado < actual["porcentaje"]:
+        if item.porcentaje_acumulado < actual["porcentaje"] and (
+            actual["respaldo"] or not _puede_corregir(con, fila, lote)
+        ):
             return f"Retroceso en {lote}. Verificar antes de corregir"
     return ""
 

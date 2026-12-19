@@ -58,6 +58,51 @@ async def responder(telefono: str, texto: str) -> str | None:
         return None
 
 
+def es_consulta(texto: str) -> bool:
+    from . import entrada
+    return entrada.es_consulta(texto)
+
+
+async def es_de_obra(telefono: str, msg_id: str, texto: str) -> bool:
+    """Audio transcrito: True si es avance o consulta, False si es una compra dictada."""
+    from . import entrada
+    try:
+        await asyncio.to_thread(entrada.transcrito, msg_id, texto)
+        return await entrada.es_de_obra(telefono, texto)
+    except Exception:
+        log.exception("No se pudo clasificar el audio %s", msg_id)
+        return False
+
+
+def en_obra(telefono: str) -> bool:
+    from . import entrada
+    return bool(entrada.planes_de(telefono))
+
+
+def foto_de_avance(telefono: str, texto: str | None) -> bool:
+    from . import entrada
+    return entrada.foto_de_avance(telefono, texto)
+
+
+def trae_avance(telefono: str, texto: str | None) -> bool:
+    from . import entrada
+    return entrada.trae_avance(telefono, texto)
+
+
+def anotar_boleta(telefono: str, id_boleta: int, texto: str | None) -> str:
+    from . import entrada
+    try:
+        return entrada.anotar_boleta(telefono, id_boleta, texto)
+    except Exception:
+        log.exception("No se pudo asociar la boleta %s", id_boleta)
+        return ""
+
+
+def para_maestro(plan, motivo: str, lectura) -> str:
+    from . import entrada
+    return entrada.para_maestro(plan, motivo, lectura)
+
+
 async def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> str:
     """Foto de avance ya guardada en disco. Devuelve la respuesta para el maestro.
 

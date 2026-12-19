@@ -1,7 +1,7 @@
 """Entrada de WhatsApp para el piloto de avance por departamento."""
 import logging
 
-from . import config, extractor, obras, whatsapp
+from . import config, extractor, obras, panel, whatsapp
 
 log = logging.getLogger(__name__)
 
@@ -16,10 +16,15 @@ sólo de un recinto dentro del lote, usa estado revisar. Usa otro para saludos o
 consultas sin reporte. Nunca valides respaldos ni autorices cobros."""
 
 
+AL_CORREGIR = """
+Este mensaje corrige un reporte anterior. Si dice el porcentaje correcto, usa ese valor con estado claro."""
+
+
 async def interpretar(texto: str, plan: obras.Plan) -> obras.Lectura:
     respuesta = await extractor._cliente_claude().messages.create(
         model=config.CLAUDE_MODEL, max_tokens=1600,
-        system=f"{INSTRUCCIONES}\nÚnica obra asignada: {plan.nombre}.",
+        system=f"{INSTRUCCIONES}\nÚnica obra asignada: {plan.nombre}."
+               + (AL_CORREGIR if obras.CORRECCION.search(texto) else ""),
         tools=[{"name": "leer_reporte", "description": "Extraer un parte de terreno",
                 "input_schema": obras.Lectura.model_json_schema()}],
         messages=[{"role": "user", "content": texto}],
@@ -64,7 +69,7 @@ def encolar(con, msg):
     if msg["type"] != "text" or not config.WHATSAPP_APP_SECRET or not permitido(msg["from"]):
         return
     texto = msg["text"]["body"].strip()
-    if texto.lower() in {"", "resumen", "anular", "ayuda"} or es_comando(texto.split()):
+    if texto.lower() in {"", "resumen", "anular", "ayuda"} or es_comando(texto.split()) or panel.es_consulta(texto):
         return
     obras.recibir(con, msg["id"], msg["from"], texto)
 
@@ -105,7 +110,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
         return False
     if not plan:
         if notificar:
-            await whatsapp.enviar_texto(telefono, "Reporte recibido. Pendiente de asignación de obra.")
+            await whatsapp.enviar_texto(telefono, "¿De qué obra es? Escríbelo de nuevo partiendo por el nombre, por "
+                                        "ejemplo: «" + obras.asignaciones(telefono, "maestro")[0].codigo + ": terminamos el 202».")
         return True
 
     try:
@@ -116,6 +122,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     motivo = obras.aplicar(msg_id, lectura)
     if motivo == "Fuera de alcance":
         return False
+    if notificar and telefono != plan.responsable:
+        await whatsapp.enviar_texto(telefono, panel.para_maestro(plan, motivo, lectura))
     if not notificar or not permitido(plan.responsable):
         return True
     lineas = [f"Reporte de •••{telefono[-4:]}"]
@@ -124,8 +132,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     else:
         for avance in lectura.avances:
             lineas.append(f"{avance.departamento} · {avance.porcentaje_acumulado}% acumulado")
-        if lectura.incidencia:
-            lineas.append(f"Incidencia: {lectura.incidencia}")
+    if lectura and lectura.incidencia:
+        lineas.append(f"Incidencia: {lectura.incidencia}")
     lineas.append(resumen_texto(plan))
     await whatsapp.enviar_texto(plan.responsable, "\n".join(lineas))
     return True

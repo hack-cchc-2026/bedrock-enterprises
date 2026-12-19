@@ -14,6 +14,7 @@ AYUDA = (
 
 NO_PERMITIDO = "Este número no está habilitado para rendir boletas. Habla con tu encargado/a."
 PROCESANDO = "⏳ Recibí tu boleta, la estoy revisando…"
+PROCESANDO_FOTO = "⏳ Recibí tu foto, la estoy revisando…"
 PROCESANDO_AUDIO = "🎧 Recibí tu audio, lo estoy escuchando…"
 ERROR = "😕 Tuve un problema leyendo el archivo. Intenta mandarla de nuevo en un rato."
 TIPO_NO_SOPORTADO = "Puedo leer fotos (JPG/PNG), PDF o audios. Mándame la boleta como foto o cuéntamela en un audio."

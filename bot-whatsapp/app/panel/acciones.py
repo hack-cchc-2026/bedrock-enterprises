@@ -1,12 +1,13 @@
 """Lo que el dueño puede cambiar. Nada de esto cobra ni le escribe a la constructora."""
 import os
 import re
+from difflib import SequenceMatcher
 from uuid import uuid4
 
 from fastapi import HTTPException
 
 from .. import config, db, obras, whatsapp
-from . import base, datos, es_demo
+from . import base, consultas, datos, es_demo
 from . import modelos as m
 
 
@@ -124,15 +125,29 @@ def subir_foto(tel: str, codigo: str, lote: str, contenido: bytes) -> m.Hecho:
     return m.Hecho(mensaje=f"Foto guardada en el {lote}. Falta marcar que la revisaste.")
 
 
+def obras_nombradas(planes, texto: str) -> list:
+    t = consultas.limpio(texto)
+    exactas = [p for p in planes if re.search(rf"\b{re.escape(p.codigo)}\b", t) or consultas.limpio(datos.corto(p.nombre)) in t]
+    if exactas:
+        return exactas
+    # Whisper escribe los nombres propios como suenan: «Los Volvos» por «Los Boldos»
+    palabras, parecidas = re.findall(r"\w+", t), []
+    for p in planes:
+        dicho = consultas.limpio(datos.corto(p.nombre))
+        n = len(dicho.split())
+        parecidas.append((max((SequenceMatcher(None, dicho, " ".join(palabras[i:i + n])).ratio()
+                               for i in range(len(palabras) - n + 1)), default=0), p))
+    mejor, plan = max(parecidas, key=lambda x: x[0], default=(0, None))
+    return [plan] if mejor >= 0.8 else []
+
+
 def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> str:
     planes = obras.asignaciones(telefono, "maestro") or obras.asignaciones(telefono, "responsable")
     if not planes:
         return "Recibí la foto, pero tu número no está en ninguna obra. Avísale a tu jefe."
     bajo = (texto or "").lower()
     if len(planes) > 1:
-        nombradas = [p for p in planes if re.search(rf"\b{re.escape(p.codigo)}\b", bajo)
-                     or datos.corto(p.nombre).lower() in bajo]
-        planes = nombradas or planes
+        planes = obras_nombradas(planes, bajo) or planes
     candidatos = [(p, lote) for p in planes for lote in p.superficies if datos.menciona(bajo, lote)]
     if not candidatos and not re.search(r"(?<!\w)\d{3,4}(?!\w)", bajo):  # no nombró ninguno: ¿se le pidió una foto?
         with db.conexion() as con:
@@ -145,6 +160,9 @@ def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> s
         return "Me llegó la foto. ¿De qué departamento es? Mándamela de nuevo con el número, por ejemplo: «202»."
     if len({p.codigo for p, _ in candidatos}) > 1:
         return "Me llegó la foto. ¿De qué obra es? Mándamela de nuevo con la obra y el número del departamento."
+    cobrados = [lote for p, lote in candidatos if lote in p.anteriores]
+    if cobrados:
+        return f"El {' y el '.join(cobrados)} ya se cobró en un corte anterior, así que no guardé la foto. ¿Era de otro departamento?"
     for plan, lote in candidatos:
         _anotar_evidencia(plan.codigo, lote, archivo, (texto or "").strip(), msg_id)
     lotes = " y ".join(lote for _, lote in candidatos)

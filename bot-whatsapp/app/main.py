@@ -103,8 +103,8 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
             await whatsapp.enviar_texto(telefono, mensajes.resumen(db.resumen_mes(telefono)))
         elif texto == "anular":
             await whatsapp.enviar_texto(telefono, mensajes.anulada(db.anular_ultima(telefono)))
-        elif not await terreno.atender(msg):
-            await whatsapp.enviar_texto(telefono, await panel.responder(telefono, msg["text"]["body"]) or mensajes.AYUDA)
+        else:
+            await atender_obra(msg)
         return
 
     # --- Audio: el trabajador dicta la compra ---
@@ -122,11 +122,14 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
         return
 
     comentario = media.get("caption")
-    await whatsapp.enviar_texto(telefono, mensajes.PROCESANDO, responder_a=msg_id)
+    de_avance = tipo == "image" and panel.foto_de_avance(telefono, comentario)
+    if not de_avance:
+        await whatsapp.enviar_texto(telefono, mensajes.PROCESANDO_FOTO if tipo == "image" and panel.en_obra(telefono)
+                                    else mensajes.PROCESANDO, responder_a=msg_id)
     try:
         contenido, mime = await whatsapp.descargar_media(media["id"])
         archivo = _guardar_archivo(telefono, msg_id, contenido, mime)
-        datos = await extractor.analizar_boleta(contenido, mime, comentario)
+        datos = {} if de_avance else await extractor.analizar_boleta(contenido, mime, comentario)
     except ValueError:
         await whatsapp.enviar_texto(telefono, mensajes.TIPO_NO_SOPORTADO, responder_a=msg_id)
         return
@@ -135,9 +138,33 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
         await whatsapp.enviar_texto(telefono, mensajes.ERROR, responder_a=msg_id)
         return
 
+    # Una foto que no es boleta, de alguien que trabaja en una obra, es de avance
+    if de_avance or (tipo == "image" and not datos.get("es_documento_valido") and panel.en_obra(telefono)):
+        await whatsapp.enviar_texto(
+            telefono, await panel.guardar_evidencia(telefono, msg_id, archivo, comentario or ""), responder_a=msg_id)
+        if panel.trae_avance(telefono, comentario):
+            await atender_obra(_como_texto(msg, comentario))
+        return
+
     id_boleta = db.guardar_boleta(msg_id, telefono, nombre, archivo, datos)
     log.info("Boleta %s de %s: total=%s", id_boleta, telefono, datos.get("monto_total"))
-    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta), responder_a=msg_id)
+    nota = panel.anotar_boleta(telefono, id_boleta, comentario)
+    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta) + nota, responder_a=msg_id)
+
+
+async def atender_obra(msg: dict):
+    """Reporte, comando o consulta de una obra. Da lo mismo si llegó escrito, dictado o junto a una foto."""
+    if not await terreno.atender(msg):
+        telefono = msg["from"]
+        await whatsapp.enviar_texto(telefono, await panel.responder(telefono, msg["text"]["body"]) or mensajes.AYUDA)
+
+
+def _como_texto(msg: dict, texto: str) -> dict:
+    """Pone lo dictado, o el comentario de una foto, en el mismo camino que un mensaje escrito."""
+    nuevo = {"id": msg["id"], "from": msg["from"], "type": "text", "text": {"body": texto}}
+    with db.conexion() as con:
+        terreno.encolar(con, nuevo)
+    return nuevo
 
 
 async def procesar_audio(msg: dict, nombre: str | None):
@@ -150,6 +177,10 @@ async def procesar_audio(msg: dict, nombre: str | None):
         texto = await transcriptor.transcribir(contenido, mime)
         if not texto:
             await whatsapp.enviar_texto(telefono, mensajes.AUDIO_VACIO, responder_a=msg_id)
+            return
+        if await panel.es_de_obra(telefono, msg_id, texto):
+            await whatsapp.enviar_texto(telefono, f"🗣️ Entendí: «{texto}»", responder_a=msg_id)
+            await atender_obra(_como_texto(msg, texto))
             return
         datos = await extractor.analizar_texto(texto)
     except transcriptor.TranscripcionNoDisponible as e:
@@ -164,7 +195,8 @@ async def procesar_audio(msg: dict, nombre: str | None):
     datos["transcripcion"] = texto
     id_boleta = db.guardar_boleta(msg_id, telefono, nombre, archivo, datos)
     log.info("Audio %s de %s: «%s» total=%s", id_boleta, telefono, texto, datos.get("monto_total"))
-    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta), responder_a=msg_id)
+    nota = panel.anotar_boleta(telefono, id_boleta, texto)
+    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta) + nota, responder_a=msg_id)
 
 
 def _guardar_archivo(telefono: str, msg_id: str, contenido: bytes, mime: str) -> str:

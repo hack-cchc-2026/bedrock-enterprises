@@ -146,18 +146,24 @@ def _mensaje(personas, r) -> m.Mensaje:
     return m.Mensaje(quien=_quien(personas, r["telefono"]), texto=r["original"], creado_en=r["recibido"])
 
 
+def primera_frase(t: str) -> str:
+    return re.split(r"\.\s", t.strip())[0].rstrip(".")
+
+
 def _resultado(r) -> str:
     if r["motivo"] == "Pendiente de interpretación":
         return "BedRock lo está leyendo."
     if FRENADO in r["motivo"]:
         return f"Frenado: el {r['motivo'].split()[0]} ya se cobró en un corte anterior. No cambió nada."
+    if r["motivo"] and r["lectura"] and r["lectura"]["incidencia"] and not r["lectura"]["avances"]:
+        return f"Dejó abierto el problema: {primera_frase(r['lectura']['incidencia'])}."
     if r["motivo"]:
         return f"Hay que revisarlo. {r['motivo']}. No cambió nada."
     inc = (r["incremento"] or 0) / 100
     partes = [f"Anotó {numero(inc)} m² nuevos" if inc > 0 else
               f"Bajó el avance en {numero(-inc)} m²" if inc < 0 else "Sin metros nuevos"]
     if r["lectura"] and r["lectura"]["incidencia"]:
-        partes.append(f"dejó abierto el problema: {r['lectura']['incidencia'].rstrip('.')}")
+        partes.append(f"dejó abierto el problema: {primera_frase(r['lectura']['incidencia'])}")
     return " y ".join(partes) + "."
 
 
@@ -168,7 +174,7 @@ def problemas(codigo: str) -> list[m.Problema]:
             """SELECT p.id, p.texto, r.telefono, r.recibido FROM problemas p
                JOIN reportes r ON r.mensaje=p.mensaje
                WHERE p.obra=? AND resuelto_en IS NULL ORDER BY p.id DESC""", (codigo,)).fetchall()
-    return [m.Problema(id=f["id"], texto=f["texto"], quien=_quien(personas, f["telefono"]),
+    return [m.Problema(id=f["id"], texto=primera_frase(f["texto"]), quien=_quien(personas, f["telefono"]),
                        creado_en=f["recibido"]) for f in filas]
 
 
@@ -305,6 +311,11 @@ def cobros(tel: str) -> m.Cobros:
 
 
 # --- Gastos ---------------------------------------------------------------
+def clave_boleta(b) -> tuple | None:
+    clave = (re.sub(r"[^0-9kK]", "", b["rut_emisor"] or "").upper(), (b["folio"] or "").strip().lstrip("0"))
+    return clave if all(clave) else None
+
+
 def boletas(tel: str, anuladas=False) -> list[dict]:
     """Boletas del equipo del dueño. Una asignada a la obra de otro dueño no se muestra."""
     with db.conexion() as con:
@@ -317,9 +328,8 @@ def boletas(tel: str, anuladas=False) -> list[dict]:
                ORDER BY b.id""", {"t": tel, "a": anuladas})]
     primeras = {}
     for f in filas:
-        rut = re.sub(r"[^0-9kK]", "", f["rut_emisor"] or "").upper()
-        clave = (rut, (f["folio"] or "").strip().lstrip("0"))
-        f["repetida_de"] = primeras.setdefault(clave, f["id"]) if all(clave) else None
+        clave = clave_boleta(f)
+        f["repetida_de"] = primeras.setdefault(clave, f["id"]) if clave else None
         if f["repetida_de"] == f["id"]:
             f["repetida_de"] = None
     return filas[::-1]

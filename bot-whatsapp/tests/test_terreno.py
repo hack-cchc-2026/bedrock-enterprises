@@ -75,9 +75,11 @@ def test_corte_boldos(piloto):
     reporte = lectura(("202", 100), ("204", 50), incidencia="Falta adhesivo")
     p.mandar("uno", PARTE, reporte)
     p.mandar("uno", PARTE, reporte)
-    assert len(p.llamadas) == len(p.salidas) == 1
-    destino, aviso = p.salidas[0]
-    assert destino == JEFE
+    assert len(p.llamadas) == 1
+    assert [d for d, _ in p.salidas] == [MAESTRO, JEFE]
+    confirmacion, aviso = p.salidas[0][1], p.salidas[1][1]
+    assert all(s in confirmacion for s in ["202: terminado", "204: 50%", "Falta adhesivo", "foto del 202", "corrijo"])
+    assert "$" not in confirmacion
     assert all(s in aviso for s in ["Falta adhesivo", "19 m²", "respaldo", "$420.525"])
     print(aviso)
     assert p.resumen()["instalado_m2"] == 278.52
@@ -124,8 +126,10 @@ def test_revision_atomica(piloto, texto, resultado):
     piloto.mandar("a", texto, resultado)
     assert piloto.resumen()["instalado_m2"] == 223.52
     assert piloto.resumen()["bitacora"][0]["motivo"]
-    assert "Sin cambios" in piloto.salidas[0][1]
-    assert texto not in piloto.salidas[0][1]
+    (maestro, pregunta), (jefe, aviso) = piloto.salidas
+    assert (maestro, jefe) == (MAESTRO, JEFE)
+    assert "Anotado" not in pregunta and "$" not in pregunta
+    assert "Sin cambios" in aviso and texto not in aviso
 
 
 def test_aislamiento_y_recuperacion(piloto):
@@ -152,7 +156,7 @@ def test_receptor_y_lista_de_acceso(piloto, monkeypatch):
     assert not piloto.resumen()["bitacora"]
     piloto.mandar("b", PARTE, lectura(("202", 100)))
     assert piloto.resumen()["instalado_m2"] == 259.52
-    assert not piloto.salidas
+    assert [d for d, _ in piloto.salidas] == [MAESTRO]
 
 
 def test_recuperar_tras_reinicio(piloto, monkeypatch):
@@ -165,3 +169,18 @@ def test_recuperar_tras_reinicio(piloto, monkeypatch):
     assert asyncio.run(terreno.procesar("a", "boldos", notificar=False))
     assert not asyncio.run(terreno.procesar("a", "boldos", notificar=False))
     assert piloto.resumen()["instalado_m2"] == 259.52
+
+
+def test_maestro_corrige_solo_lo_suyo(piloto):
+    piloto.mandar("a", "Terminamos el 202", lectura(("202", 100)))
+    piloto.mandar("b", "El 202 va en 80%", lectura(("202", 80)))
+    assert piloto.resumen()["instalado_m2"] == 259.52 and "corrijo" in piloto.salidas[-2][1]
+    piloto.mandar("c", "Corrijo: el 202 va en 80%", lectura(("202", 80)))
+    assert piloto.resumen()["instalado_m2"] == 252.32
+    piloto.mandar("d", "Corrijo: el 201 va en 80%", lectura(("201", 80)))  # ya revisado
+    assert piloto.resumen()["instalado_m2"] == 252.32
+
+
+def test_consulta_no_es_reporte(piloto):
+    piloto.mandar("a", "¿Cómo va el 204?")
+    assert not piloto.llamadas and not piloto.resumen()["bitacora"]
