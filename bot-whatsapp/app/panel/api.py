@@ -84,8 +84,13 @@ DEPTO = "/obras/{codigo}/departamentos/{lote}"
 
 
 @api.post(DEPTO + "/respaldo", response_model=m.Hecho, dependencies=ACCION)
-def respaldo(codigo: str, lote: str, datos_: m.RespaldoEntrada, tel: Dueno):
-    return acciones.respaldo(tel, codigo, lote, datos_)
+async def respaldo(codigo: str, lote: str, datos_: m.RespaldoEntrada, tel: Dueno):
+    hecho = await asyncio.to_thread(acciones.respaldo, tel, codigo, lote, datos_)
+    if datos_.quitar:
+        return hecho
+    v = datos.mi_obra(tel, codigo)
+    return await acciones.avisar_maestro(hecho, datos.maestro_de(v.plan, lote),
+                                         f"Tu jefe revisó el {lote} de {v.corto} y quedó aprobado.")
 
 
 @api.post(DEPTO + "/corregir", response_model=m.Hecho, dependencies=ACCION)
@@ -121,8 +126,12 @@ async def foto(codigo: str, lote: str, request: Request, tel: Dueno):
 
 
 @api.post("/problemas/{id}/resolver", response_model=m.Hecho, dependencies=ACCION)
-def resolver(id: int, datos_: m.ResolverEntrada, tel: Dueno):
-    return acciones.resolver(tel, id, datos_.resuelto)
+async def resolver(id: int, datos_: m.ResolverEntrada, tel: Dueno):
+    hecho = await asyncio.to_thread(acciones.resolver, tel, id, datos_.resuelto)
+    aviso = datos.quien_aviso(id) if datos_.resuelto else None
+    if not aviso:
+        return hecho
+    return await acciones.avisar_maestro(hecho, aviso[0], f"Tu jefe marcó como resuelto: {aviso[1]}.")
 
 
 @api.post("/gastos/{id}/obra", response_model=m.Hecho, dependencies=ACCION)

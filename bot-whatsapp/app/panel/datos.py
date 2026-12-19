@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 
 from .. import db, obras
-from . import base
+from . import base, es_demo
 from . import modelos as m
 from .base import cuando, numero, pesos
 
@@ -210,10 +210,22 @@ def maestro_de(plan: obras.Plan, lote: str | None = None) -> str:
     with db.conexion() as con:
         equipo = {f[0] for f in con.execute(
             "SELECT telefono FROM equipo WHERE obra=? AND rol='maestro'", (plan.codigo,))}
-    for r in reportes(plan.codigo):
-        if r["telefono"] in equipo and (not lote or menciona(r["original"], lote)):
+    from . import demo
+    if not demo.simulando():  # si la obra tiene un maestro real, no se le pide nada a los ficticios
+        equipo = {t for t in equipo if not es_demo(t)} or equipo
+    suyos = [r for r in reportes(plan.codigo) if r["telefono"] in equipo]
+    for r in suyos:
+        if not lote or menciona(r["original"], lote):
             return r["telefono"]
-    return sorted(plan.maestros)[0]
+    return suyos[0]["telefono"] if suyos else sorted(equipo or plan.maestros)[0]
+
+
+def quien_aviso(problema: int) -> tuple[str, str] | None:
+    """El maestro que informó un problema y qué dijo. None si fue un personaje ficticio."""
+    with db.conexion() as con:
+        f = con.execute("""SELECT r.telefono, p.texto FROM problemas p JOIN reportes r USING (mensaje)
+                           WHERE p.id=?""", (problema,)).fetchone()
+    return (f["telefono"], primera_frase(f["texto"])) if f and not es_demo(f["telefono"]) else None
 
 
 def menciona(texto: str, lote: str) -> bool:

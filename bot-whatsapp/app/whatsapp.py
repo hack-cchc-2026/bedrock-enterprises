@@ -46,9 +46,10 @@ async def descargar_media(media_id: str) -> tuple[bytes, str]:
         return r2.content, info.get("mime_type", r2.headers.get("content-type", "image/jpeg"))
 
 
-async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None) -> None:
+async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None) -> bool:
+    """False si Meta lo rechazó. Por ejemplo, el número de prueba solo le escribe a los teléfonos de su lista."""
     if panel.registrar_salida(telefono, texto):
-        return
+        return True
     cuerpo = {
         "messaging_product": "whatsapp",
         "to": telefono,
@@ -65,6 +66,7 @@ async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None
         )
         if r.status_code >= 400:
             log.error("Error enviando mensaje a %s: %s", telefono, r.text)
+        return r.status_code < 400
 
 
 async def marcar_leido(message_id: str) -> None:

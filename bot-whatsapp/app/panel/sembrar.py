@@ -157,13 +157,21 @@ def sembrar(jefe: str | None = None, maestro: str | None = None):
 
 
 def sumar_equipo():
-    """Maestros reales extra de Los Boldos. DEMO_EQUIPO=Nombre:569XXXXXXXX, separados por coma. No toca lo ya anotado."""
-    gente = [(re.sub(r"\D", "", tel), nombre.strip()) for nombre, _, tel in
-             (x.partition(":") for x in os.getenv("DEMO_EQUIPO", "").split(","))]
-    gente = [(tel, nombre) for tel, nombre in gente if tel and nombre]
-    with db.conexion() as con:
-        con.executemany("INSERT OR IGNORE INTO equipo VALUES ('boldos', ?, 'maestro')", [(tel,) for tel, _ in gente])
-        con.executemany("INSERT OR REPLACE INTO personas VALUES (?, ?, 'Maestro ceramista')", gente)
+    """Personas reales, sin borrar lo ya anotado. DEMO_EQUIPO=Nombre:569XXXXXXXX:obra, separadas por coma.
+
+    obra es boldos, aromos o central. Con «jefe» solo le pone su nombre al dueño.
+    """
+    for x in os.getenv("DEMO_EQUIPO", "").split(","):
+        nombre, tel, obra = ([c.strip() for c in x.split(":")] + ["", ""])[:3]
+        tel, obra = re.sub(r"\D", "", tel), obra.lower() or "boldos"
+        if not (nombre and tel and obra in (*FICHAS, "jefe")):
+            continue
+        with db.conexion() as con:
+            con.execute("INSERT OR REPLACE INTO personas VALUES (?, ?, ?)",
+                        (tel, nombre, "Dueño" if obra == "jefe" else "Maestro ceramista"))
+            if obra != "jefe":  # un maestro en una sola obra: así no hay que escribir cuál es
+                con.execute("DELETE FROM equipo WHERE telefono=? AND rol='maestro' AND obra IN (?, ?, ?)", (tel, *FICHAS))
+                con.execute("INSERT INTO equipo VALUES (?, ?, 'maestro')", (obra, tel))
 
 
 def main():

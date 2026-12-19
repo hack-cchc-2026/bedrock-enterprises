@@ -23,6 +23,11 @@ guion: ContextVar[dict] = ContextVar("guion", default={})  # lo que trae escrito
 _claude_fallo = False
 
 
+def simulando() -> bool:
+    """True mientras corre un paso de la simulación: ahí los personajes ficticios hablan entre ellos."""
+    return _simulado.get()
+
+
 def activa() -> bool:
     return os.getenv("MODO_DEMO") == "1"
 

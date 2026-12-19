@@ -1,4 +1,5 @@
 """Lo que el dueño puede cambiar. Nada de esto cobra ni le escribe a la constructora."""
+import logging
 import os
 import re
 from difflib import SequenceMatcher
@@ -9,6 +10,8 @@ from fastapi import HTTPException
 from .. import config, db, obras, whatsapp
 from . import base, consultas, datos, es_demo
 from . import modelos as m
+
+log = logging.getLogger("panel")
 
 
 def _lote(v, lote: str):
@@ -90,9 +93,22 @@ async def pedir_foto(tel: str, codigo: str, lote: str) -> m.Hecho:
              f"del departamento, por ejemplo: «{lote} terminado».")
     # El pedido queda anotado para saber a qué departamento pertenece la próxima foto
     base.anotar_salida(maestro, texto, "pedir-foto", codigo, lote)
-    if not es_demo(maestro):
-        await whatsapp.enviar_texto(maestro, texto)
+    if not es_demo(maestro) and await whatsapp.enviar_texto(maestro, texto) is False:
+        raise HTTPException(502, f"WhatsApp no le entregó el mensaje a {pila}. Falta agregar su número a los "
+                                 "destinatarios autorizados en Meta.")
     return m.Hecho(mensaje=f"Le pedí la foto del {lote} a {pila} por WhatsApp.")
+
+
+async def avisar_maestro(hecho: m.Hecho, maestro: str, texto: str) -> m.Hecho:
+    """Le cuenta al maestro lo que decidió su jefe, sin montos. Si no le llega, la decisión igual vale."""
+    pila = datos.nombre(maestro).split()[0]
+    llega = es_demo(maestro) or base.escribio_hace_poco(maestro)
+    try:
+        llega = llega and await whatsapp.enviar_texto(maestro, texto) is not False
+    except Exception as e:
+        log.warning("No se pudo avisar al maestro (%s)", type(e).__name__)
+        llega = False
+    return m.Hecho(mensaje=hecho.mensaje + (f" Le avisé a {pila}." if llega else f" A {pila} no le llegó el aviso."))
 
 
 def _extension(contenido: bytes) -> str | None:
