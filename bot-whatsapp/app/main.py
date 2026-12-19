@@ -9,6 +9,7 @@ Flujo:
                                                     └─► 5. le contesta al trabajador por WhatsApp
 """
 import csv
+import hmac
 import io
 import logging
 import os
@@ -18,9 +19,10 @@ from datetime import datetime
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from . import config, db, extractor, mensajes, panel, terreno, transcriptor, whatsapp
+from . import conexion, config, db, extractor, mensajes, panel, terreno, transcriptor, whatsapp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # en INFO escribe la URL completa, que puede traer un token
 log = logging.getLogger("bot-boletas")
 
 @asynccontextmanager
@@ -39,6 +41,14 @@ panel.montar(app)
 @app.get("/")
 def salud():
     return {"ok": True}
+
+
+@app.get("/conexion", response_class=PlainTextResponse)
+async def revisar_conexion(token: str = ""):
+    """Qué falta para quedar conectado. Uso: https://tu-servidor/conexion?token=EL_ADMIN_TOKEN"""
+    if not config.ADMIN_TOKEN or not hmac.compare_digest(token.encode(), config.ADMIN_TOKEN.encode()):
+        raise HTTPException(status_code=403)
+    return await conexion.revisar()
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +72,7 @@ def verificar(
 async def recibir(request: Request, tareas: BackgroundTasks):
     cuerpo = await request.body()
     if not whatsapp.firma_valida(cuerpo, request.headers.get("X-Hub-Signature-256")):
+        log.warning("Llegó un mensaje con firma inválida: revisa WHATSAPP_APP_SECRET")
         raise HTTPException(status_code=401, detail="Firma inválida")
 
     payload = await request.json()

@@ -158,7 +158,7 @@ Bajar todas las boletas como CSV: `https://TU-URL/export.csv?token=TU_ADMIN_TOKE
 
 - El bot guarda las fotos en `archivos/` y los datos en `boletas.db`. Las dos cosas están en `.gitignore` porque tienen datos personales de las boletas.
 - Política de privacidad publicada: https://crist0balsoto.github.io/catena-privacidad/
-- Para que no dependa de un computador prendido hay que subirlo a un servidor (Railway, Cloudflare Workers, etc.) y usar un token permanente de un usuario del sistema de Meta Business.
+- Para que no dependa de un computador prendido, sigue [Subirlo a la nube](#subirlo-a-la-nube).
 
 ## Piloto de terreno · Parque Los Boldos
 
@@ -309,4 +309,34 @@ npm run build    # actualiza dist, que sí se sube al repo
 
 `await panel.guardar_evidencia(telefono, msg_id, archivo, texto)` recibe una foto de avance ya guardada, ubica la obra y el departamento, y devuelve la respuesta para el maestro. No valida el respaldo. `await panel.responder(telefono, texto)` contesta una consulta, o devuelve `None` si el teléfono no tiene obra.
 
-El `Dockerfile` copia solo `app/`. Para servir el panel desde Docker hay que copiar también `panel_web/dist` y `ejemplos`.
+## Subirlo a la nube
+
+Un solo servicio en [Railway](https://railway.com) corre el bot, la API y el panel. Usa el `Dockerfile` y el `railway.json` de la raíz del repo. Los audios los transcribe [Groq](https://console.groq.com), porque Whisper local necesita más memoria.
+
+1. **Proyecto.** New Project → Deploy from GitHub repo → `bedrock-enterprises`. En Settings → Source elige la rama. Si Railway no puede ver el repo de la organización: `npm i -g @railway/cli`, `railway login`, `railway init` y `railway up`, desde la raíz.
+2. **Volumen.** Clic derecho en el proyecto → Volume → conéctalo al servicio con la ruta `/data`. Ahí quedan la base y las fotos. Sin volumen se borran en cada publicación.
+3. **Dominio.** Settings → Networking → Generate Domain. El panel queda en `https://TU-DOMINIO/panel`.
+4. **Variables.** Pega estas con sus valores. Los teléfonos van como 569XXXXXXXX.
+
+   ```
+   WHATSAPP_TOKEN=
+   WHATSAPP_APP_SECRET=
+   WHATSAPP_VERIFY_TOKEN=
+   WHATSAPP_PHONE_NUMBER_ID=1596087426910687
+   ANTHROPIC_API_KEY=
+   TRANSCRIPCION_API_KEY=
+   ADMIN_TOKEN=
+   MODO_DEMO=1
+   DEMO_JEFE=
+   DEMO_MAESTRO=
+   VIGIA=1
+   ```
+
+5. **Webhook.** En Meta, igual que en el paso 3 de arriba, pero con `https://TU-DOMINIO/webhook`. Es uno solo: los computadores dejan de recibir mensajes.
+6. **Revisar.** `https://TU-DOMINIO/conexion?token=TU_ADMIN_TOKEN` muestra qué está conectado y qué falta, sin mostrar claves.
+
+**Token que no vence.** El de la pantalla *Probar* dura 24 horas. Para uno permanente: business.facebook.com → Configuración del negocio → Usuarios del sistema → Agregar (administrador) → Asignar activos: la app **Catena** y la cuenta de WhatsApp, con control total → Generar token → app Catena, caducidad **Nunca**, permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
+
+**Un solo servidor a la vez.** La base es SQLite: no subas el número de réplicas.
+
+**Durante la demo.** Con `DEMO_JEFE` puesto, los pasos de `/panel/demo` también le mandan sus avisos a ese teléfono.

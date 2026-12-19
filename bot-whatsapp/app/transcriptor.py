@@ -111,7 +111,9 @@ async def _transcribir_api(contenido: bytes, mime: str, extension: str) -> str:
             f"{config.TRANSCRIPCION_API_URL.rstrip('/')}/audio/transcriptions",
             headers={"Authorization": f"Bearer {config.TRANSCRIPCION_API_KEY}"},
             files={"file": (f"audio.{extension}", contenido, mime)},
-            data={"model": config.TRANSCRIPCION_MODELO, "language": "es"},
+            data={"model": config.TRANSCRIPCION_MODELO, "language": "es",
+                  # Sin números de ejemplo: con un audio malo, Whisper puede repetir esta frase
+                  "prompt": "Obra en Chile: avance por departamento, cerámica, palmetas, adhesivo, fragüe, boleta."},
         )
         r.raise_for_status()
         return r.json().get("text", "").strip()

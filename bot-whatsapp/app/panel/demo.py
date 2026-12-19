@@ -1,4 +1,5 @@
 """Demo sin Meta (MODO_DEMO=1). Los mensajes simulados recorren el mismo camino que los reales."""
+import json
 import logging
 import mimetypes
 import os
@@ -37,10 +38,14 @@ def iniciar():
         terreno.interpretar = _con_respaldo(terreno.interpretar)
         transcriptor.transcribir = _con_dictado(transcriptor.transcribir)
         extractor.analizar_boleta = _con_boleta(extractor.analizar_boleta)
-    if not base.ajuste("demo"):
-        sembrar.sembrar()
-    print(f"\n  Panel de la demo (enlace local, dura 30 minutos):\n  "
-          f"{acceso.enlace(QUIEN['juan'], 'http://localhost:' + os.getenv('PORT', '8000'))}\n", flush=True)
+    # En la nube no hay consola: los teléfonos reales de la demo van en estas dos variables
+    jefe, maestro = (re.sub(r"\D", "", os.getenv(x, "")) or None for x in ("DEMO_JEFE", "DEMO_MAESTRO"))
+    previo = json.loads(base.ajuste("demo") or "null")
+    if not previo or (jefe and jefe != previo["jefe"]) or (maestro and maestro != previo["maestro"]):
+        sembrar.sembrar(jefe, maestro)
+    print(f"\n  Panel de la demo (el enlace dura 30 minutos):\n  "
+          f"{acceso.enlace(QUIEN['juan'], config.PANEL_URL or 'http://localhost:' + os.getenv('PORT', '8000'))}\n",
+          flush=True)
 
 
 # --- Lectura sin Claude ---------------------------------------------------

@@ -55,7 +55,7 @@ Maestro ──WhatsApp──► Meta ──► FastAPI ──► Claude entiende
 | `bot-whatsapp/app/panel/` | API del panel, consultas, vigía, acceso y datos de demo |
 | `bot-whatsapp/panel_web/` | Pantallas. `dist/` va compilado para no instalar Node |
 
-La configuración completa está en [`bot-whatsapp/README.md`](bot-whatsapp/README.md).
+La configuración completa está en [`bot-whatsapp/README.md`](bot-whatsapp/README.md), con los pasos para [subirla a la nube](bot-whatsapp/README.md#subirlo-a-la-nube).
 
 ## Cinco preguntas sobre el agente
 
@@ -69,6 +69,6 @@ La configuración completa está en [`bot-whatsapp/README.md`](bot-whatsapp/READ
 
 **Propio:** el motor de avance y cobro, la lectura de reportes y boletas, las consultas, el vigía, el acceso y el diseño del panel con sus palmetas.
 
-**Herramientas de IA:** Claude (API de Anthropic) lee mensajes y boletas y redacta respuestas. Whisper transcribe audios. Claude Code y Codex ayudaron a programar.
+**Herramientas de IA:** Claude (API de Anthropic) lee mensajes y boletas y redacta respuestas. Whisper transcribe audios, en Groq cuando corre en la nube. Claude Code y Codex ayudaron a programar.
 
 **De terceros:** ECC (habilidades para agentes, en `third_party/`), FastAPI, Pydantic, SQLite, faster-whisper, React, Vite, Tailwind CSS, diálogo y avisos al estilo de shadcn/ui (Radix UI y Sonner), TanStack Query, React Router y la tipografía Barlow.

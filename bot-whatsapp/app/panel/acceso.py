@@ -1,12 +1,11 @@
 """Entrada sin contraseña: enlace firmado con HMAC que deja una cookie."""
 import hashlib
 import hmac
-import os
 import time
 
 from fastapi import Cookie, HTTPException
 
-from .. import obras
+from .. import config, obras
 from . import base
 
 DURA = {"enlace": 30 * 60, "sesion": 7 * 24 * 3600}
@@ -40,5 +39,5 @@ def dueno(panel: str | None = Cookie(None, include_in_schema=False)) -> str:
 
 
 def enlace(tel: str, origen: str | None = None) -> str:
-    origen = origen or os.getenv("PANEL_URL") or "http://localhost:8000"
+    origen = origen or config.PANEL_URL or "http://localhost:8000"
     return f"{origen.rstrip('/')}/panel/entrar?t={firmar(tel, 'enlace')}"
