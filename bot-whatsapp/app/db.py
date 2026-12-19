@@ -7,6 +7,23 @@ from datetime import datetime
 from . import config
 
 ESQUEMA = """
+CREATE TABLE IF NOT EXISTS obras (obra TEXT PRIMARY KEY, plan TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS equipo (
+    obra TEXT REFERENCES obras, telefono TEXT, rol TEXT,
+    PRIMARY KEY (telefono, rol, obra)
+);
+CREATE TABLE IF NOT EXISTS lotes (
+    obra TEXT REFERENCES obras, lote TEXT, area INTEGER NOT NULL CHECK(area > 0),
+    porcentaje INTEGER NOT NULL CHECK(porcentaje BETWEEN 0 AND 100),
+    anterior INTEGER NOT NULL, respaldo TEXT, revisado_en TEXT,
+    PRIMARY KEY (obra, lote)
+);
+CREATE TABLE IF NOT EXISTS reportes (
+    mensaje TEXT PRIMARY KEY, telefono TEXT NOT NULL, recibido TEXT NOT NULL,
+    original TEXT NOT NULL, obra TEXT REFERENCES obras, motivo TEXT NOT NULL, lectura TEXT, incremento INTEGER
+);
+CREATE INDEX IF NOT EXISTS reportes_obra ON reportes(obra);
+
 CREATE TABLE IF NOT EXISTS boletas (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     wa_message_id   TEXT UNIQUE,          -- evita procesar dos veces el mismo mensaje
@@ -42,6 +59,7 @@ CREATE TABLE IF NOT EXISTS mensajes_vistos (
 def conexion():
     con = sqlite3.connect(config.DB_PATH)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys=ON")
     try:
         yield con
         con.commit()
@@ -58,17 +76,12 @@ def iniciar():
             con.execute("ALTER TABLE boletas ADD COLUMN transcripcion TEXT")
 
 
-def marcar_visto(wa_message_id: str) -> bool:
-    """Devuelve True si el mensaje es nuevo. WhatsApp a veces reenvía el mismo webhook."""
-    with conexion() as con:
-        try:
-            con.execute(
-                "INSERT INTO mensajes_vistos VALUES (?, ?)",
-                (wa_message_id, datetime.now().isoformat(timespec="seconds")),
-            )
-            return True
-        except sqlite3.IntegrityError:
-            return False
+def marcar_visto(con, wa_message_id: str) -> bool:
+    """Comparte transacción con el registro de terreno previo al HTTP 200."""
+    return con.execute(
+        "INSERT INTO mensajes_vistos VALUES (?, ?) ON CONFLICT DO NOTHING",
+        (wa_message_id, datetime.now().isoformat(timespec="seconds")),
+    ).rowcount == 1
 
 
 def guardar_boleta(wa_message_id, telefono, nombre, archivo, datos: dict) -> int:

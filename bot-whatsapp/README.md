@@ -159,3 +159,82 @@ Bajar todas las boletas como CSV: `https://TU-URL/export.csv?token=TU_ADMIN_TOKE
 - El bot guarda las fotos en `archivos/` y los datos en `boletas.db`. Las dos cosas están en `.gitignore` porque tienen datos personales de las boletas.
 - Política de privacidad publicada: https://crist0balsoto.github.io/catena-privacidad/
 - Para que no dependa de un computador prendido hay que subirlo a un servidor (Railway, Cloudflare Workers, etc.) y usar un token permanente de un usuario del sistema de Meta Business.
+
+## Piloto de terreno · Parque Los Boldos
+
+Un maestro envía texto libre al mismo número de WhatsApp. El bot registra el original,
+interpreta avances acumulados por departamento con Claude y envía al responsable un
+resumen con incidencia, pendientes y monto estimado. El maestro no tiene que llenar un
+formulario. Las fotos, los PDF y los audios siguen la ruta de **rendición de gastos**.
+Los reportes de avance del piloto se reciben como texto.
+
+### Probar el recorrido sin credenciales ni envíos
+
+Desde `bot-whatsapp/`, con las dependencias instaladas según las instrucciones anteriores:
+
+```bash
+.venv/bin/python -m pytest -q -s tests/test_terreno.py::test_corte_boldos
+```
+
+El ensayo usa un webhook firmado, SQLite temporal y respuestas simuladas de Meta y
+Claude. El mensaje «Obra Los Boldos, terminamos el 202 y dejamos el 204 a la mitad.
+Falta adhesivo» suma 55 m² físicos. Un segundo mensaje con el mismo porcentaje suma cero.
+
+| Paso | Instalado acumulado | Presentable del corte | Neto estimado |
+|---|---:|---:|---:|
+| Datos iniciales | 223,52 m² | 74,76 m² | $420.525 |
+| Llega el reporte | 278,52 m² | 74,76 m² | $420.525 |
+| Responsable revisa el 202 | 278,52 m² | 110,76 m² | $623.025 |
+| Término y revisión del 204 | 297,52 m² | 148,76 m² | $836.775 |
+
+El ejemplo es ficticio. Se excluyen los 148,76 m² ya reconocidos. El precio es
+$7.500/m² sin IVA, con devolución de anticipo del 20% limitada al saldo y retención
+del 5% sobre el bruto. El cálculo usa centésimas de m² y redondeo al peso.
+Solo se incluyen lotes completos con respaldo revisado. El saldo es una estimación
+para preparar el corte, no un pago recibido ni un documento enviado a la constructora.
+
+### Consultar desde el computador
+
+```bash
+export DB_PATH="$(mktemp -d)/piloto.db"
+.venv/bin/python -m app.bitacora importar ejemplos/boldos.json
+.venv/bin/python -m app.bitacora resumen boldos
+.venv/bin/python -m app.bitacora pendientes
+```
+
+Usar la misma base para el servidor y la CLI. La importación crea **un corte por
+obra** y rechaza reimportaciones del mismo código. El resumen JSON incluye el
+desglose por lote y los últimos 20 reportes de terreno, con hora UTC, texto original,
+lectura estructurada, motivo de revisión e incremento de m². La tabla `reportes`
+conserva el historial completo y el teléfono. Los nombres mencionados en texto no
+acreditan asistencia ni jornadas. Restringir el acceso al archivo SQLite y a las
+salidas de consola porque contienen datos privados.
+
+### Piloto con teléfonos de prueba
+
+1. Copiar el JSON fuera del repositorio y sustituir los números ficticios por los del
+   piloto en formato internacional sin signo +. Definir responsables autorizados
+   para consultar los montos. Dar de alta cada obra con código único en minúsculas.
+2. Configurar las credenciales de Meta y Claude, un modelo disponible en la cuenta,
+   `WHATSAPP_APP_SECRET` y `WHATSAPP_PHONE_NUMBER_ID`. Incluir ambos roles en
+   `NUMEROS_PERMITIDOS`. Sin secreto la ruta de terreno queda desactivada.
+   Importar el JSON privado en una base nueva y arrancar el bot. Antes del ensayo
+   el responsable debe iniciar conversación para abrir la ventana de servicio de Meta.
+3. El maestro envía su mensaje. Si figura en dos obras se necesita un código inequívoco
+   como «boldos, terminamos el 202». Sin identificación, se retiene el reporte sin
+   reenviarlo. Un administrador puede comprobarlo con `pendientes` y ejecutar
+   `.venv/bin/python -m app.bitacora procesar ID_MENSAJE boldos` una vez aclarada
+   la obra. Esto vuelve a invocar a Claude, sin mandar WhatsApp. También recupera
+   pendientes tras una caída o un fallo del modelo. Solo se aceptan obras asignadas.
+4. El responsable consulta `obra` o `obra boldos`. Después de revisar el respaldo
+   por su cuenta envía `validar boldos 202 acta-17`. Se guarda la referencia y la
+   hora de revisión. El bot no inspecciona el acta ni certifica calidad.
+5. Los comandos de boletas `resumen` y `anular` se reconocen como mensajes completos.
+   Revisar la configuración de privacidad y consentimiento antes de operar con personas reales.
+
+El sistema conserva el parte antes de responder HTTP 200. Un mensaje con retroceso,
+lote desconocido, previo o repetido queda para revisión sin modificar ninguno de
+sus lotes. Los avisos son de mejor esfuerzo y no hay reenvío automático fuera de
+la ventana de WhatsApp. Consultar `obra` para recuperar el estado actual. Las
+rectificaciones de avances ya registrados y la apertura del siguiente corte quedan
+fuera del piloto.

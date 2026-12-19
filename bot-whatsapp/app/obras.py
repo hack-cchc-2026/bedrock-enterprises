@@ -1,0 +1,241 @@
+"""Bitácora de un corte por obra. Áreas enteras en centésimas de m² y dinero en CLP."""
+import json
+import re
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from . import db
+
+Telefono = Annotated[str, Field(pattern=r"^[0-9]{7,15}$")]
+Lote = Annotated[str, Field(pattern=r"^[0-9]{1,6}$")]
+Area = Annotated[Decimal, Field(gt=0, decimal_places=2, max_digits=10)]
+
+
+class Plan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    codigo: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,29}$")
+    nombre: str = Field(min_length=1, max_length=80)
+    corte: str = Field(min_length=1, max_length=40)
+    responsable: Telefono
+    maestros: set[Telefono] = Field(min_length=1)
+    precio_m2: int = Field(gt=0, strict=True)
+    devolucion_pct: int = Field(ge=0, le=100, strict=True)
+    retencion_pct: int = Field(ge=0, le=100, strict=True)
+    saldo_anticipo: int = Field(ge=0, strict=True)
+    superficies: dict[Lote, Area] = Field(min_length=1)
+    anteriores: set[Lote]
+    respaldados: set[Lote]
+
+    @model_validator(mode="after")
+    def validar(self):
+        if self.devolucion_pct + self.retencion_pct > 100:
+            raise ValueError("Descuentos superiores al bruto")
+        if self.anteriores & self.respaldados or not (
+            self.anteriores | self.respaldados
+        ) <= self.superficies.keys():
+            raise ValueError("Lotes duplicados o ajenos al contrato")
+        return self
+
+
+class Avance(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    departamento: Lote
+    porcentaje_acumulado: int = Field(ge=0, le=100)
+
+
+class Lectura(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    estado: Literal["claro", "revisar", "otro"]
+    avances: list[Avance] = Field(max_length=40)
+    incidencia: str = Field(max_length=300)
+
+
+def importar(plan: Plan):
+    """Alta única. Nunca sobrescribir un histórico al volver a importar."""
+    with db.conexion() as con:
+        con.execute("INSERT INTO obras VALUES (?, ?)", (plan.codigo, plan.model_dump_json()))
+        con.executemany(
+            "INSERT INTO equipo VALUES (?, ?, ?)",
+            [(plan.codigo, t, "maestro") for t in plan.maestros]
+            + [(plan.codigo, plan.responsable, "responsable")],
+        )
+        for lote, m2 in plan.superficies.items():
+            previo = lote in plan.anteriores
+            validado = lote in plan.respaldados
+            con.execute(
+                "INSERT INTO lotes VALUES (?, ?, ?, ?, ?, ?, NULL)",
+                (plan.codigo, lote, int(m2 * 100), 100 if previo or validado else 0,
+                 previo, "Carga inicial" if validado else None),
+            )
+
+
+def asignaciones(telefono: str, rol: str) -> list[Plan]:
+    with db.conexion() as con:
+        return [Plan.model_validate_json(f[0]) for f in con.execute(
+            """SELECT plan FROM obras JOIN equipo USING (obra)
+               WHERE telefono=? AND rol=? ORDER BY obra""", (telefono, rol)
+        )]
+
+
+def recibir(con, msg_id, telefono, texto):
+    """Vincular solo a una obra asignada. Mantener el resto para revisión local."""
+    codigos = [r[0] for r in con.execute(
+        "SELECT obra FROM equipo WHERE telefono=? AND rol='maestro'", (telefono,)
+    )]
+    if not codigos:
+        return
+    # «muro norte» o «el 202» no son identificadores de obra.
+    menciones = set(re.findall(
+        r"(?:^([a-z][a-z0-9_-]*)\s*[:,]|\bobra\s+([a-z][a-z0-9_-]*))", texto.lower()
+    ))
+    if len(codigos) > 1:
+        referencias = {prefijo or nombre for prefijo, nombre in menciones}
+        codigos = list(referencias) if referencias <= set(codigos) else []
+    obra = codigos[0] if len(codigos) == 1 else None
+    con.execute(
+        """INSERT INTO reportes (mensaje, telefono, recibido, original, obra, motivo)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (msg_id, telefono, datetime.now(timezone.utc).isoformat(), texto, obra,
+         "Obra ambigua" if not obra else "Pendiente de interpretación"),
+    )
+
+
+def pendiente(msg_id, codigo=None):
+    """Recuperación manual solo para obras autorizadas y reportes sin procesar."""
+    with db.conexion() as con:
+        if codigo:
+            con.execute(
+                """UPDATE reportes SET obra=?, motivo='Pendiente de interpretación'
+                   WHERE mensaje=? AND obra IS NULL AND EXISTS (
+                       SELECT 1 FROM equipo WHERE obra=? AND rol='maestro'
+                       AND equipo.telefono=reportes.telefono)""", (codigo, msg_id, codigo)
+            )
+        fila = con.execute(
+            """SELECT telefono, original, plan FROM reportes LEFT JOIN obras USING (obra)
+               WHERE mensaje=? AND lectura IS NULL""", (msg_id,)
+        ).fetchone()
+        if not fila:
+            return None
+        plan = Plan.model_validate_json(fila["plan"]) if fila["plan"] else None
+        if codigo and (not plan or plan.codigo != codigo):
+            raise ValueError("Asignación no permitida")
+        return fila["telefono"], fila["original"], plan
+
+
+def _revisar(con, fila, lectura):
+    if lectura.estado == "otro":
+        return "Fuera de alcance"
+    if lectura.estado != "claro" or not (lectura.avances or lectura.incidencia.strip()):
+        return "Información incompleta"
+    vistos = set()
+    for item in lectura.avances:
+        lote = item.departamento
+        if lote in vistos:
+            return "Departamento repetido en el mensaje"
+        vistos.add(lote)
+        if not re.search(rf"(?<!\w){lote}(?!\w)", fila["original"]):
+            return "Departamento sin referencia explícita"
+        actual = con.execute(
+            "SELECT * FROM lotes WHERE obra=? AND lote=?", (fila["obra"], lote)
+        ).fetchone()
+        if not actual:
+            return "Departamento fuera del contrato"
+        if actual["anterior"]:
+            return f"{lote} ya reconocido en un corte anterior"
+        if item.porcentaje_acumulado < actual["porcentaje"]:
+            return f"Retroceso en {lote}. Verificar antes de corregir"
+    return ""
+
+
+def _instalado(area, porcentaje):
+    return (area * porcentaje + 50) // 100
+
+
+def aplicar(msg_id: str, lectura: Lectura | None) -> str:
+    """Revisar el lote completo antes de mutar. Un reenvío usa porcentajes absolutos."""
+    with db.conexion() as con:
+        con.execute("BEGIN IMMEDIATE")
+        fila = con.execute("SELECT * FROM reportes WHERE mensaje=?", (msg_id,)).fetchone()
+        if not fila or not fila["obra"] or fila["lectura"] is not None:
+            raise ValueError("Reporte sin obra o ya procesado")
+        motivo = _revisar(con, fila, lectura) if lectura else "Falló la interpretación"
+        incremento = 0
+        if not motivo:
+            for item in lectura.avances:
+                area, previo = con.execute(
+                    "SELECT area, porcentaje FROM lotes WHERE obra=? AND lote=?",
+                    (fila["obra"], item.departamento),
+                ).fetchone()
+                incremento += _instalado(area, item.porcentaje_acumulado) - _instalado(area, previo)
+                con.execute(
+                    "UPDATE lotes SET porcentaje=? WHERE obra=? AND lote=?",
+                    (item.porcentaje_acumulado, fila["obra"], item.departamento),
+                )
+        con.execute(
+            "UPDATE reportes SET lectura=?, motivo=?, incremento=? WHERE mensaje=?",
+            (lectura.model_dump_json() if lectura else None, motivo, incremento, msg_id),
+        )
+        return motivo
+
+
+def validar(plan: Plan, lote: str, referencia: str) -> bool:
+    """Constancia de revisión humana, sin inferir calidad desde una foto."""
+    if not referencia.strip():
+        return False
+    with db.conexion() as con:
+        return con.execute(
+            """UPDATE lotes SET respaldo=?, revisado_en=? WHERE obra=? AND lote=?
+               AND anterior=0 AND porcentaje=100 AND respaldo IS NULL""",
+            (referencia, datetime.now(timezone.utc).isoformat(), plan.codigo, lote),
+        ).rowcount == 1
+
+
+def resumen(plan: Plan) -> dict:
+    with db.conexion() as con:
+        con.execute("BEGIN")
+        lotes = con.execute(
+            "SELECT * FROM lotes WHERE obra=? ORDER BY lote", (plan.codigo,)
+        ).fetchall()
+        reportes = con.execute(
+            """SELECT recibido, original, motivo, lectura, incremento / 100.0 AS incremento_m2 FROM reportes
+               WHERE obra=? AND motivo!='Fuera de alcance' ORDER BY rowid DESC LIMIT 20""",
+            (plan.codigo,),
+        ).fetchall()
+
+    instalado = anterior = listo = 0
+    detalle = []
+    for fila in lotes:
+        area = fila["area"]
+        avance = _instalado(area, fila["porcentaje"])
+        instalado += avance
+        if fila["anterior"]:
+            anterior += area
+            estado = "anterior"
+        elif fila["respaldo"]:
+            listo += area
+            estado = "listo"
+        elif fila["porcentaje"] == 100:
+            estado = "sin respaldo"
+        elif fila["porcentaje"]:
+            estado = "parcial"
+        else:
+            estado = "pendiente"
+        detalle.append(dict(departamento=fila["lote"], estado=estado, m2=area / 100,
+                            instalado_m2=avance / 100, porcentaje=fila["porcentaje"],
+                            respaldo=fila["respaldo"], revisado_en=fila["revisado_en"]))
+
+    bruto = (listo * plan.precio_m2 + 50) // 100
+    devolucion = min(plan.saldo_anticipo, (bruto * plan.devolucion_pct + 50) // 100)
+    retencion = min(bruto - devolucion, (bruto * plan.retencion_pct + 50) // 100)
+    return dict(
+        obra=plan.nombre, corte=plan.corte, instalado_m2=instalado / 100,
+        anterior_m2=anterior / 100, presentable_m2=listo / 100,
+        bruto=bruto, devolucion=devolucion, retencion=retencion,
+        neto_estimado=bruto - devolucion - retencion, lotes=detalle,
+        bitacora=[{**r, "lectura": json.loads(r["lectura"]) if r["lectura"] else None}
+                  for r in reportes],
+    )

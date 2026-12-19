@@ -1,0 +1,167 @@
+"""Demo ejecutable sin tráfico externo. Se simulan la API de Meta y la lectura de Claude."""
+import asyncio
+import hashlib
+import hmac
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import config, db, extractor, main, obras, terreno, whatsapp
+
+MAESTRO = "00000000002"
+JEFE = "00000000001"
+PARTE = "Obra Los Boldos, terminamos el 202 y dejamos el 204 a la mitad. Falta adhesivo."
+
+
+def lectura(*pares, incidencia=""):
+    return dict(estado="claro", incidencia=incidencia, avances=[
+        dict(departamento=d, porcentaje_acumulado=p) for d, p in pares
+    ])
+
+
+@pytest.fixture
+def piloto(tmp_path, monkeypatch):
+    for clave, valor in dict(DB_PATH=str(tmp_path / "piloto.db"), ARCHIVOS_DIR=str(tmp_path),
+                             WHATSAPP_APP_SECRET="test", WHATSAPP_PHONE_NUMBER_ID="123",
+                             NUMEROS_PERMITIDOS=set(), TRANSCRIPCION="off").items():
+        monkeypatch.setattr(config, clave, valor)
+    plan = obras.Plan.model_validate_json(
+        (Path(__file__).parents[1] / "ejemplos/boldos.json").read_bytes()
+    )
+    salidas, llamadas = [], []
+
+    async def enviar(destino, texto):
+        salidas.append((destino, texto))
+
+    async def leido(msg_id):
+        pass
+
+    async def crear(**kwargs):
+        llamadas.append(kwargs)
+        assert kwargs["tools"][0]["name"] == "leer_reporte"
+        bloque = SimpleNamespace(type="tool_use", name="leer_reporte", input=datos)
+        return SimpleNamespace(content=[bloque])
+
+    monkeypatch.setattr(whatsapp, "marcar_leido", leido)
+    monkeypatch.setattr(whatsapp, "enviar_texto", enviar)
+    monkeypatch.setattr(extractor, "_cliente_claude",
+                        lambda: SimpleNamespace(messages=SimpleNamespace(create=crear)))
+    with TestClient(main.app) as cliente:
+        obras.importar(plan)
+
+        def mandar(msg_id, texto, resultado=None, remitente=MAESTRO, receptor="123"):
+            nonlocal datos
+            datos = resultado
+            msg = {"id": msg_id, "type": "text", "from": remitente, "text": {"body": texto}}
+            valor = {"messages": [msg], "metadata": {"phone_number_id": receptor}}
+            body = json.dumps({"entry": [{"changes": [{"value": valor}]}]}).encode()
+            firma = hmac.new(b"test", body, hashlib.sha256).hexdigest()
+            r = cliente.post("/webhook", content=body, headers={"X-Hub-Signature-256": "sha256=" + firma})
+            assert r.status_code == 200
+
+        datos = None
+        yield SimpleNamespace(plan=plan, mandar=mandar, salidas=salidas, llamadas=llamadas,
+                              resumen=lambda: obras.resumen(plan))
+
+
+def test_corte_boldos(piloto):
+    p = piloto
+    base = p.resumen()
+    assert (base["instalado_m2"], base["anterior_m2"], base["presentable_m2"]) == (223.52, 148.76, 74.76)
+    assert base["neto_estimado"] == 420525
+    reporte = lectura(("202", 100), ("204", 50), incidencia="Falta adhesivo")
+    p.mandar("uno", PARTE, reporte)
+    p.mandar("uno", PARTE, reporte)
+    assert len(p.llamadas) == len(p.salidas) == 1
+    destino, aviso = p.salidas[0]
+    assert destino == JEFE
+    assert all(s in aviso for s in ["Falta adhesivo", "19 m²", "respaldo", "$420.525"])
+    print(aviso)
+    assert p.resumen()["instalado_m2"] == 278.52
+    assert p.resumen()["bitacora"][0]["original"] == PARTE
+
+    p.mandar("dos", PARTE, reporte)
+    assert [r["incremento_m2"] for r in p.resumen()["bitacora"]] == [0, 55]
+    p.mandar("tres", "Listo el 102", lectura(("102", 100)))
+    assert "corte anterior" in p.salidas[-1][1]
+    assert p.resumen()["instalado_m2"] == 278.52
+    for comando in ["validar boldos 202 foto-1", "obra boldos"]:
+        p.mandar(comando, comando)
+        assert "$" not in p.salidas[-1][1]
+    assert p.resumen()["neto_estimado"] == 420525
+    for i, depto in enumerate(["202", "204", "202"]):
+        p.mandar(f"revisar-{i}", f"validar boldos {depto} foto-{i}", remitente=JEFE)
+        assert p.resumen()["neto_estimado"] == 623025
+        if i == 0:
+            print(p.salidas[-1][1])
+        else:
+            assert "Sin cambios" in p.salidas[-1][1]
+    p.mandar("cuatro", "Terminamos el 204", lectura(("204", 100)))
+    p.mandar("cinco", "validar boldos 204 acta-2", remitente=JEFE)
+    db.iniciar()
+    final = p.resumen()
+    assert final["presentable_m2"] == 148.76
+    assert (final["bruto"], final["devolucion"], final["retencion"]) == (1115700, 223140, 55785)
+    assert final["neto_estimado"] == 836775
+    p.mandar("seis", "obra", remitente=JEFE)
+    print(p.salidas[-1][1])
+    assert "$836.775" in p.salidas[-1][1]
+
+
+@pytest.mark.parametrize("texto,resultado", [
+    ("202 y 909 listos", lectura(("202", 100), ("909", 100))),
+    ("202 y 201", lectura(("202", 100), ("201", 50))),
+    ("Listo el 202", lectura(("202", 101))),
+    ("Listo el 202", lectura(("204", 100))),
+    ("Listo el 202", lectura(("202", 100), ("202", 80))),
+    ("Listo el baño", dict(estado="revisar", avances=[], incidencia="")),
+    ("Listo el 202", None),
+])
+def test_revision_atomica(piloto, texto, resultado):
+    piloto.mandar("a", texto, resultado)
+    assert piloto.resumen()["instalado_m2"] == 223.52
+    assert piloto.resumen()["bitacora"][0]["motivo"]
+    assert "Sin cambios" in piloto.salidas[0][1]
+    assert texto not in piloto.salidas[0][1]
+
+
+def test_aislamiento_y_recuperacion(piloto):
+    otro = piloto.plan.model_copy(update={"codigo": "norte", "responsable": "00000000003"})
+    obras.importar(otro)
+    piloto.mandar("a", "Terminamos el 202", lectura(("202", 100)))
+    assert not piloto.llamadas and piloto.salidas[0][0] == MAESTRO
+    assert not piloto.resumen()["bitacora"]
+    with pytest.raises(ValueError):
+        obras.pendiente("a", "desconocida")
+    assert asyncio.run(terreno.procesar("a", "boldos", notificar=False))
+    assert piloto.resumen()["instalado_m2"] == 259.52
+    assert not obras.resumen(otro)["bitacora"]
+    piloto.mandar("muro", "Terminamos el muro norte del 202", lectura(("202", 100)))
+    assert obras.pendiente("muro")[2] is None
+    piloto.mandar("b", "Norte, terminé 204", lectura(("204", 100)))
+    assert piloto.salidas[-1][0] == otro.responsable
+    assert obras.resumen(otro)["instalado_m2"] == 261.52
+
+
+def test_receptor_y_lista_de_acceso(piloto, monkeypatch):
+    monkeypatch.setattr(config, "NUMEROS_PERMITIDOS", {MAESTRO})
+    piloto.mandar("a", PARTE, lectura(("202", 100)), receptor="otro")
+    assert not piloto.resumen()["bitacora"]
+    piloto.mandar("b", PARTE, lectura(("202", 100)))
+    assert piloto.resumen()["instalado_m2"] == 259.52
+    assert not piloto.salidas
+
+
+def test_recuperar_tras_reinicio(piloto, monkeypatch):
+    async def sin_proceso(*args):
+        pass
+    monkeypatch.setattr(main, "procesar_mensaje", sin_proceso)
+    piloto.mandar("a", PARTE, lectura(("202", 100)))
+    db.iniciar()
+    assert obras.pendiente("a")[1] == PARTE
+    assert asyncio.run(terreno.procesar("a", "boldos", notificar=False))
+    assert not asyncio.run(terreno.procesar("a", "boldos", notificar=False))
+    assert piloto.resumen()["instalado_m2"] == 259.52

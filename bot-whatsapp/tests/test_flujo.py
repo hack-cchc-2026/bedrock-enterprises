@@ -60,6 +60,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setattr(config, "ARCHIVOS_DIR", str(tmp_path / "archivos"))
     monkeypatch.setattr(config, "WHATSAPP_VERIFY_TOKEN", "secreto123")
+    monkeypatch.setattr(config, "WHATSAPP_PHONE_NUMBER_ID", "123")
     monkeypatch.setattr(config, "WHATSAPP_APP_SECRET", "")
     monkeypatch.setattr(config, "ADMIN_TOKEN", "admin")
     monkeypatch.setattr(config, "NUMEROS_PERMITIDOS", set())

@@ -1,0 +1,18 @@
+{
+  "codigo": "boldos",
+  "nombre": "Parque Los Boldos",
+  "corte": "Corte 02",
+  "responsable": "00000000001",
+  "maestros": ["00000000002"],
+  "precio_m2": 7500,
+  "devolucion_pct": 20,
+  "retencion_pct": 5,
+  "saldo_anticipo": 446280,
+  "superficies": {
+    "101": 36, "102": 36, "103": 38.76, "104": 38,
+    "201": 36, "202": 36, "203": 38.76, "204": 38,
+    "301": 36, "302": 36, "303": 38.76, "304": 38
+  },
+  "anteriores": ["101", "102", "103", "104"],
+  "respaldados": ["201", "203"]
+}

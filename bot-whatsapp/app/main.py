@@ -18,7 +18,7 @@ from datetime import datetime
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from . import config, db, extractor, mensajes, transcriptor, whatsapp
+from . import config, db, extractor, mensajes, terreno, transcriptor, whatsapp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bot-boletas")
@@ -66,10 +66,16 @@ async def recibir(request: Request, tareas: BackgroundTasks):
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
             valor = change.get("value", {})
+            receptor = valor.get("metadata", {}).get("phone_number_id")
+            if config.WHATSAPP_PHONE_NUMBER_ID and receptor != config.WHATSAPP_PHONE_NUMBER_ID:
+                continue
             nombres = {c["wa_id"]: c.get("profile", {}).get("name") for c in valor.get("contacts", [])}
             for msg in valor.get("messages", []):  # "statuses" (entregado/leído) se ignoran
-                if db.marcar_visto(msg["id"]):
-                    tareas.add_task(procesar_mensaje, msg, nombres.get(msg["from"]))
+                with db.conexion() as con:
+                    if not db.marcar_visto(con, msg["id"]):
+                        continue
+                    terreno.encolar(con, msg)
+                tareas.add_task(procesar_mensaje, msg, nombres.get(msg["from"]))
     return {"ok": True}
 
 
@@ -90,11 +96,11 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
     # --- Comandos de texto ---
     if tipo == "text":
         texto = msg["text"]["body"].strip().lower()
-        if texto.startswith("resumen"):
+        if texto == "resumen":
             await whatsapp.enviar_texto(telefono, mensajes.resumen(db.resumen_mes(telefono)))
-        elif texto.startswith("anular"):
+        elif texto == "anular":
             await whatsapp.enviar_texto(telefono, mensajes.anulada(db.anular_ultima(telefono)))
-        else:
+        elif not await terreno.atender(msg):
             await whatsapp.enviar_texto(telefono, mensajes.AYUDA)
         return
 
