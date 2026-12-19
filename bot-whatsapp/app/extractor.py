@@ -1,8 +1,9 @@
-"""Le pasa la foto (o PDF) a Claude y obtiene los datos de la boleta como JSON.
+"""Le pasa a Claude la foto/PDF de una boleta, o la transcripción de un audio
+donde el trabajador dicta la compra, y obtiene los datos como JSON.
 
 Truco: en vez de pedirle "respóndeme en JSON" y rezar, se define una *herramienta*
-(tool) con un esquema JSON y se obliga a Claude a usarla (tool_choice). Así la
-respuesta siempre viene con la estructura correcta.
+(tool) con un esquema JSON y las instrucciones le exigen usarla. Así la respuesta
+viene con la estructura correcta. Si igual contesta con texto, hay respaldos.
 """
 import base64
 import json
@@ -18,20 +19,24 @@ CATEGORIAS = [
 
 HERRAMIENTA = {
     "name": "registrar_boleta",
-    "description": "Registra los datos leídos de una boleta o factura chilena.",
+    "description": "Registra los datos de una compra: leída de una boleta/factura chilena o dictada por audio.",
     "input_schema": {
         "type": "object",
         "properties": {
             "es_documento_valido": {
                 "type": "boolean",
-                "description": "true si la imagen es una boleta, factura o comprobante de compra/pago",
+                "description": "true si es un comprobante de compra/pago, o si el audio describe una compra",
             },
-            "legible": {"type": "boolean", "description": "false si está borrosa, cortada o no se leen los montos"},
+            "legible": {
+                "type": "boolean",
+                "description": "false si está borrosa/cortada, o si en el audio no se entienden los montos",
+            },
             "tipo_documento": {
                 "type": "string",
                 "enum": ["boleta_electronica", "boleta_papel", "factura", "nota_de_venta",
-                         "voucher_tarjeta", "ticket", "otro"],
-                "description": "nota_de_venta = comprobante no tributario (sin timbre SII)",
+                         "voucher_tarjeta", "ticket", "declaracion_audio", "otro"],
+                "description": "nota_de_venta = comprobante no tributario (sin timbre SII); "
+                               "declaracion_audio = compra dictada por audio, sin documento",
             },
             "rut_emisor": {"type": ["string", "null"], "description": "RUT del comercio, formato 12.345.678-9"},
             "razon_social": {"type": ["string", "null"], "description": "Nombre del comercio"},
@@ -49,6 +54,8 @@ HERRAMIENTA = {
                     "properties": {
                         "descripcion": {"type": "string"},
                         "cantidad": {"type": ["number", "null"]},
+                        "unidad": {"type": ["string", "null"], "description": "unidad, m2, m, kg, caja, etc."},
+                        "precio_unitario": {"type": ["integer", "null"]},
                         "precio_total": {"type": ["integer", "null"]},
                     },
                     "required": ["descripcion"],
@@ -56,18 +63,17 @@ HERRAMIENTA = {
             },
             "observaciones": {
                 "type": ["string", "null"],
-                "description": "Algo raro: total no cuadra, falta el RUT, parece duplicada, etc.",
+                "description": "Algo raro o supuesto: total no cuadra, falta el RUT, unidad ambigua, etc.",
             },
         },
         "required": ["es_documento_valido", "legible", "tipo_documento", "monto_total", "categoria"],
     },
 }
 
-INSTRUCCIONES = """Eres un asistente que lee boletas y facturas chilenas enviadas por trabajadores
-para rendir gastos. Lee la imagen y SIEMPRE responde llamando a la herramienta
-registrar_boleta (una sola vez), sin escribir texto aparte. Aunque la imagen no sea
-una boleta o no se lea, llama igual a la herramienta con es_documento_valido o
-legible en false.
+INSTRUCCIONES = """Eres un asistente que registra compras de trabajadores chilenos para rendir gastos.
+SIEMPRE responde llamando a la herramienta registrar_boleta (una sola vez), sin escribir
+texto aparte. Aunque no sea una compra o no se entienda, llama igual a la herramienta con
+es_documento_valido o legible en false.
 
 Reglas:
 - Los montos son pesos chilenos: "$12.990" significa 12990 (el punto separa miles, no decimales).
@@ -75,6 +81,20 @@ Reglas:
 - Si un dato no aparece o no se lee con seguridad, pon null. No inventes RUT ni folios.
 - La fecha va en AAAA-MM-DD. Las boletas chilenas usan DD-MM-AAAA o DD/MM/AAAA.
 - Si la imagen no es un comprobante de compra (una selfie, un meme, otra cosa), es_documento_valido=false.
+"""
+
+INSTRUCCIONES_AUDIO = """
+El trabajador NO mandó una boleta: dictó la compra por audio y aquí va la transcripción
+automática (puede traer errores de transcripción). Para este caso:
+- tipo_documento = "declaracion_audio". RUT, folio, neto e IVA van en null salvo que los diga.
+- es_documento_valido = true si describe una compra; false si habla de otra cosa.
+- legible = false si no se entiende qué compró o cuánto pagó.
+- Arma un ítem por producto con cantidad, unidad y precio_unitario si los dice.
+- Si no dice el total, calcúlalo como suma de cantidad × precio_unitario y explícalo en observaciones.
+- Números dichos en palabras: "tres lucas" = 3000, "una luca" = 1000, "quinientas" = 500.
+- Si hay ambigüedad (por ejemplo "3 pisos a 3.000 el metro cuadrado" sin decir cuántos m2),
+  NO inventes: deja monto_total en null o calcula con el supuesto más directo, y explica la duda
+  en observaciones para que el trabajador lo aclare.
 """
 
 TIPOS_IMAGEN = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -100,21 +120,31 @@ def bloque_archivo(contenido: bytes, mime: str) -> dict:
 
 
 async def analizar_boleta(contenido: bytes, mime: str, texto_extra: str | None = None) -> dict:
+    """Foto o PDF de una boleta."""
     contenido_msg = [bloque_archivo(contenido, mime)]
     if texto_extra:
         contenido_msg.append({"type": "text", "text": f"Comentario del trabajador: {texto_extra}"})
     else:
         contenido_msg.append({"type": "text", "text": "Lee esta boleta."})
+    return await _llamar_claude(contenido_msg, INSTRUCCIONES)
 
+
+async def analizar_texto(transcripcion: str) -> dict:
+    """Compra dictada por audio (ya transcrita a texto)."""
+    contenido_msg = [{"type": "text", "text": f"Transcripción del audio del trabajador:\n«{transcripcion}»"}]
+    return await _llamar_claude(contenido_msg, INSTRUCCIONES + INSTRUCCIONES_AUDIO)
+
+
+async def _llamar_claude(contenido_msg: list, sistema: str) -> dict:
     # Algunos modelos no aceptan tool_choice forzado ("tool"/"any"), así que se usa
     # "auto" y las instrucciones le exigen llamar a la herramienta. Si aun así
     # contesta con texto, se intenta leer un JSON desde ese texto.
     mensajes = [{"role": "user", "content": contenido_msg}]
-    for intento in range(2):
+    for _intento in range(2):
         respuesta = await _cliente_claude().messages.create(
             model=config.CLAUDE_MODEL,
             max_tokens=4096,
-            system=INSTRUCCIONES,
+            system=sistema,
             tools=[HERRAMIENTA],
             tool_choice={"type": "auto"},
             messages=mensajes,

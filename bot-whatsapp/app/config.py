@@ -22,6 +22,13 @@ GRAPH_URL = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
 
+# --- Audios (Claude no escucha: se transcriben antes con Whisper) ---
+TRANSCRIPCION = os.getenv("TRANSCRIPCION", "local").strip().lower()  # local | api | off
+WHISPER_MODELO = os.getenv("WHISPER_MODELO", "small")  # tiny | base | small | medium
+TRANSCRIPCION_API_URL = os.getenv("TRANSCRIPCION_API_URL", "https://api.openai.com/v1")
+TRANSCRIPCION_API_KEY = os.getenv("TRANSCRIPCION_API_KEY", "")
+TRANSCRIPCION_MODELO = os.getenv("TRANSCRIPCION_MODELO", "whisper-1")
+
 # --- App ---
 DB_PATH = os.getenv("DB_PATH", "boletas.db")
 ARCHIVOS_DIR = os.getenv("ARCHIVOS_DIR", "archivos")  # aquí se guardan las fotos

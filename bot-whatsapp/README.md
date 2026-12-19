@@ -8,6 +8,12 @@ Trabajador ──foto──► WhatsApp (Meta) ──POST /webhook──► este
      └──────────────── resumen por WhatsApp ◄────────────┘
 ```
 
+También acepta **audios**: si el trabajador no tiene la boleta, puede dictar la compra ("compré 3 cajas de tornillos a 4.500 cada una en Sodimac"). El audio se transcribe con Whisper (Claude no escucha audio) y Claude saca los datos de ese texto. Queda registrado como `declaracion_audio`, con la transcripción guardada.
+
+```
+audio .ogg ──► Whisper (texto) ──► Claude (datos) ──► respuesta "Entendí: «…»" + resumen
+```
+
 Comandos que entiende el bot: **resumen** (total del mes), **anular** (borra la última boleta) y cualquier otro texto muestra la ayuda.
 
 ---
@@ -32,6 +38,7 @@ Abre `.env` y completa:
 | `ANTHROPIC_API_KEY` | Pedírsela a Cristóbal por privado. |
 | `WHATSAPP_VERIFY_TOKEN` | Invéntalo tú (cualquier texto largo). Lo vas a pegar igual en Meta en el paso 3. |
 | `ADMIN_TOKEN` | Invéntalo tú. Sirve para bajar el CSV. |
+| `TRANSCRIPCION` | `local` (Whisper en tu computador, gratis; la primera vez descarga ~480 MB), `api` (OpenAI/Groq, necesita `TRANSCRIPCION_API_KEY`) u `off`. |
 
 El `.env` está en `.gitignore`: **no lo subas nunca**.
 
@@ -92,6 +99,8 @@ Manda "hola" al **+1 555 656 5213** y después una foto de una boleta.
 | `POST /webhook ... 401` | `WHATSAPP_APP_SECRET` incorrecto | Cópialo de nuevo desde Meta. |
 | `Error enviando mensaje ... (#190)` | Token vencido o mal pegado | Genera uno nuevo y reinicia el bot. |
 | `(#131030) Recipient phone number not in allowed list` | Tu celular no está en la lista de destinatarios | Paso 4. |
+| Responde "Por ahora no puedo escuchar audios" | Whisper no está instalado o `TRANSCRIPCION=off` | Reinicia con `bash iniciar.sh` (instala lo que falte) y revisa el `.env`. |
+| El primer audio se demora mucho | Se está descargando el modelo de Whisper | Espera; en la terminal aparece `Modelo Whisper listo`. |
 | El bot responde "Tuve un problema leyendo el archivo" | Error al llamar a Claude | Mira el `ERROR` en la terminal (key inválida, sin créditos, etc.). |
 
 Suscribir la cuenta de WhatsApp Business a la app (lee el token desde tu `.env`, sin mostrarlo):
@@ -113,7 +122,8 @@ Después de cambiar el `.env`, reinicia el bot (Ctrl + C y `bash iniciar.sh`): s
 app/
   main.py        servidor FastAPI: /webhook (GET verificación, POST mensajes) y /export.csv
   whatsapp.py    WhatsApp Cloud API: bajar fotos, mandar mensajes, verificar la firma de Meta
-  extractor.py   Claude: foto/PDF → datos de la boleta (herramienta registrar_boleta)
+  extractor.py   Claude: foto/PDF o texto dictado → datos de la compra (herramienta registrar_boleta)
+  transcriptor.py  Whisper: audio de WhatsApp → texto (local con faster-whisper o vía API)
   db.py          SQLite: guardar boletas, resumen del mes, anular
   mensajes.py    textos que recibe el trabajador
   config.py      lee el .env

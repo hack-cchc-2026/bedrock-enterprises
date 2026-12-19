@@ -18,7 +18,7 @@ from datetime import datetime
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from . import config, db, extractor, mensajes, whatsapp
+from . import config, db, extractor, mensajes, transcriptor, whatsapp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bot-boletas")
@@ -27,6 +27,7 @@ log = logging.getLogger("bot-boletas")
 async def ciclo_de_vida(_app):
     db.iniciar()
     os.makedirs(config.ARCHIVOS_DIR, exist_ok=True)
+    transcriptor.precargar_en_segundo_plano()
     yield
 
 
@@ -97,6 +98,11 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
             await whatsapp.enviar_texto(telefono, mensajes.AYUDA)
         return
 
+    # --- Audio: el trabajador dicta la compra ---
+    if tipo == "audio":
+        await procesar_audio(msg, nombre)
+        return
+
     # --- Foto o documento (PDF / imagen mandada como archivo) ---
     if tipo == "image":
         media = msg["image"]
@@ -125,9 +131,40 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
     await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta), responder_a=msg_id)
 
 
+async def procesar_audio(msg: dict, nombre: str | None):
+    """audio → Whisper (texto) → Claude (datos) → respuesta con lo que entendió."""
+    telefono, msg_id = msg["from"], msg["id"]
+    await whatsapp.enviar_texto(telefono, mensajes.PROCESANDO_AUDIO, responder_a=msg_id)
+    try:
+        contenido, mime = await whatsapp.descargar_media(msg["audio"]["id"])
+        archivo = _guardar_archivo(telefono, msg_id, contenido, mime)
+        texto = await transcriptor.transcribir(contenido, mime)
+        if not texto:
+            await whatsapp.enviar_texto(telefono, mensajes.AUDIO_VACIO, responder_a=msg_id)
+            return
+        datos = await extractor.analizar_texto(texto)
+    except transcriptor.TranscripcionNoDisponible as e:
+        log.error("Audio no procesado: %s", e)
+        await whatsapp.enviar_texto(telefono, mensajes.AUDIO_NO_DISPONIBLE, responder_a=msg_id)
+        return
+    except Exception:
+        log.exception("Error procesando audio %s", msg_id)
+        await whatsapp.enviar_texto(telefono, mensajes.ERROR, responder_a=msg_id)
+        return
+
+    datos["transcripcion"] = texto
+    id_boleta = db.guardar_boleta(msg_id, telefono, nombre, archivo, datos)
+    log.info("Audio %s de %s: «%s» total=%s", id_boleta, telefono, texto, datos.get("monto_total"))
+    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta), responder_a=msg_id)
+
+
 def _guardar_archivo(telefono: str, msg_id: str, contenido: bytes, mime: str) -> str:
-    ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
-           "application/pdf": "pdf"}.get(mime.split(";")[0], "bin")
+    base = mime.split(";")[0].strip()
+    if base.startswith("audio/"):
+        ext = transcriptor.extension_audio(base)
+    else:
+        ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+               "application/pdf": "pdf"}.get(base, "bin")
     carpeta = os.path.join(config.ARCHIVOS_DIR, telefono)
     os.makedirs(carpeta, exist_ok=True)
     nombre = f"{datetime.now():%Y%m%d_%H%M%S}_{msg_id[-10:]}.{ext}".replace("=", "")

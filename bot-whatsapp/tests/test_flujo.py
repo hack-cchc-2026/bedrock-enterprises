@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, db, extractor, main, whatsapp
+from app import config, db, extractor, main, transcriptor, whatsapp
 
 DATOS_FALSOS = {
     "es_documento_valido": True,
@@ -27,6 +27,19 @@ DATOS_FALSOS = {
     "categoria": "combustible",
     "items": [{"descripcion": "Gasolina 95", "cantidad": 22.5, "precio_total": 30000}],
     "observaciones": None,
+}
+
+
+DATOS_AUDIO = {
+    "es_documento_valido": True,
+    "legible": True,
+    "tipo_documento": "declaracion_audio",
+    "razon_social": "Sodimac",
+    "monto_total": 9000,
+    "categoria": "materiales_herramientas",
+    "items": [{"descripcion": "Piso 22 mm", "cantidad": 3, "unidad": "m2",
+               "precio_unitario": 3000, "precio_total": 9000}],
+    "observaciones": "Supuse 3 m2; si eran 3 cajas, avísame.",
 }
 
 
@@ -50,6 +63,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "WHATSAPP_APP_SECRET", "")
     monkeypatch.setattr(config, "ADMIN_TOKEN", "admin")
     monkeypatch.setattr(config, "NUMEROS_PERMITIDOS", set())
+    monkeypatch.setattr(config, "TRANSCRIPCION", "api")  # sin precargar Whisper en las pruebas
 
     enviados = []
 
@@ -73,8 +87,26 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setattr(whatsapp, "descargar_media", descargar_media)
     monkeypatch.setattr(extractor, "analizar_boleta", analizar_boleta)
 
+    transcripciones = {"texto": "compré 3 pisos de 22 milímetros a 3.000 el metro cuadrado en el Sodimac"}
+
+    async def transcribir(contenido, mime):
+        llamadas_whisper.append(mime)
+        return transcripciones["texto"]
+
+    llamadas_whisper = []
+    llamadas_texto = []
+
+    async def analizar_texto(texto):
+        llamadas_texto.append(texto)
+        return dict(DATOS_AUDIO)
+
+    monkeypatch.setattr(transcriptor, "transcribir", transcribir)
+    monkeypatch.setattr(extractor, "analizar_texto", analizar_texto)
+
     with TestClient(main.app) as cliente:
-        yield SimpleNamespace(cliente=cliente, enviados=enviados, claude=llamadas_claude)
+        yield SimpleNamespace(cliente=cliente, enviados=enviados, claude=llamadas_claude,
+                              whisper=llamadas_whisper, claude_texto=llamadas_texto,
+                              transcripciones=transcripciones)
 
 
 def test_verificacion_webhook(entorno):
@@ -144,10 +176,61 @@ def test_numero_no_permitido(entorno, monkeypatch):
     assert "no está habilitado" in entorno.enviados[-1][1]
 
 
-def test_audio_no_soportado(entorno):
-    msg = {"from": "56912345678", "id": "wamid.AU", "type": "audio", "audio": {"id": "M"}}
+def test_video_no_soportado(entorno):
+    msg = {"from": "56912345678", "id": "wamid.VI", "type": "video", "video": {"id": "M"}}
     entorno.cliente.post("/webhook", json=webhook(msg))
-    assert "Solo puedo leer" in entorno.enviados[-1][1]
+    assert "Puedo leer fotos" in entorno.enviados[-1][1]
+
+
+def test_audio_se_transcribe_y_registra(entorno, monkeypatch):
+    async def descargar_ogg(media_id):
+        return b"OggS fake opus", "audio/ogg; codecs=opus"
+    monkeypatch.setattr(whatsapp, "descargar_media", descargar_ogg)
+
+    msg = {"from": "56912345678", "id": "wamid.AUD1", "type": "audio",
+           "audio": {"id": "MEDIA_AUD", "mime_type": "audio/ogg; codecs=opus", "voice": True}}
+    entorno.cliente.post("/webhook", json=webhook(msg))
+
+    assert entorno.whisper == ["audio/ogg; codecs=opus"]
+    assert "3 pisos de 22" in entorno.claude_texto[0]
+    fila = db.todas()[0]
+    assert fila["tipo_documento"] == "declaracion_audio"
+    assert fila["transcripcion"].startswith("compré 3 pisos")
+    assert fila["archivo"].endswith(".ogg")
+    textos = [t for _, t in entorno.enviados]
+    assert "escuchando" in textos[0]
+    assert "Entendí" in textos[1] and "Compra registrada por audio" in textos[1]
+    assert "3 m2 × $3.000" in textos[1] and "$9.000" in textos[1]
+    print("\n--- Respuesta a un audio ---\n" + textos[1])
+
+
+def test_audio_vacio(entorno):
+    entorno.transcripciones["texto"] = ""
+    msg = {"from": "56912345678", "id": "wamid.AUD2", "type": "audio", "audio": {"id": "M"}}
+    entorno.cliente.post("/webhook", json=webhook(msg))
+    assert db.todas() == []
+    assert "No alcancé a entender" in entorno.enviados[-1][1]
+
+
+def test_audio_sin_transcripcion_disponible(entorno, monkeypatch):
+    async def falla(contenido, mime):
+        raise transcriptor.TranscripcionNoDisponible("off")
+    monkeypatch.setattr(transcriptor, "transcribir", falla)
+    msg = {"from": "56912345678", "id": "wamid.AUD3", "type": "audio", "audio": {"id": "M"}}
+    entorno.cliente.post("/webhook", json=webhook(msg))
+    assert "no puedo escuchar audios" in entorno.enviados[-1][1]
+
+
+def test_migracion_agrega_columna_transcripcion(tmp_path, monkeypatch):
+    import sqlite3
+    ruta = tmp_path / "vieja.db"
+    con = sqlite3.connect(ruta)
+    con.execute("CREATE TABLE boletas (id INTEGER PRIMARY KEY, wa_message_id TEXT, telefono TEXT, recibido_en TEXT, anulada INTEGER DEFAULT 0)")
+    con.commit(); con.close()
+    monkeypatch.setattr(config, "DB_PATH", str(ruta))
+    db.iniciar()
+    cols = [r[1] for r in sqlite3.connect(ruta).execute("PRAGMA table_info(boletas)")]
+    assert "transcripcion" in cols
 
 
 def test_firma_meta(entorno, monkeypatch):
@@ -235,3 +318,34 @@ def test_extractor_lee_json_desde_texto(monkeypatch):
 
     monkeypatch.setattr(ext, "_cliente_claude", lambda: SimpleNamespace(messages=FakeMessages()))
     assert asyncio.run(ext.analizar_boleta(b"\xff\xd8", "image/jpeg"))["folio"] == "889123"
+
+
+def test_analizar_texto_usa_instrucciones_de_audio(monkeypatch):
+    import asyncio
+    import importlib
+
+    ext = importlib.reload(extractor)
+    capturado = {}
+
+    class FakeMessages:
+        async def create(self, **kw):
+            capturado.update(kw)
+            return SimpleNamespace(content=[SimpleNamespace(
+                type="tool_use", name="registrar_boleta", input=DATOS_AUDIO)])
+
+    monkeypatch.setattr(ext, "_cliente_claude", lambda: SimpleNamespace(messages=FakeMessages()))
+    datos = asyncio.run(ext.analizar_texto("compré 3 pisos a 3 lucas el metro"))
+    assert datos["tipo_documento"] == "declaracion_audio"
+    assert "declaracion_audio" in capturado["system"] and "lucas" in capturado["system"]
+    assert "3 pisos" in capturado["messages"][0]["content"][0]["text"]
+
+
+def test_esquema_audio_valido():
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.validate(DATOS_AUDIO, extractor.HERRAMIENTA["input_schema"])
+
+
+def test_extension_audio():
+    assert transcriptor.extension_audio("audio/ogg; codecs=opus") == "ogg"
+    assert transcriptor.extension_audio("audio/mpeg") == "mp3"
+    assert transcriptor.extension_audio("audio/mp4") == "m4a"

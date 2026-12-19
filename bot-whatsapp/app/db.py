@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS boletas (
     items_json      TEXT,
     legible         INTEGER,
     observaciones   TEXT,
-    anulada         INTEGER DEFAULT 0
+    anulada         INTEGER DEFAULT 0,
+    transcripcion   TEXT                  -- lo que dijo el trabajador, si mandó un audio
 );
 CREATE TABLE IF NOT EXISTS mensajes_vistos (
     wa_message_id TEXT PRIMARY KEY,
@@ -51,6 +52,10 @@ def conexion():
 def iniciar():
     with conexion() as con:
         con.executescript(ESQUEMA)
+        # Migración: bases creadas antes de aceptar audios no tienen esta columna
+        columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(boletas)")}
+        if "transcripcion" not in columnas:
+            con.execute("ALTER TABLE boletas ADD COLUMN transcripcion TEXT")
 
 
 def marcar_visto(wa_message_id: str) -> bool:
@@ -71,8 +76,9 @@ def guardar_boleta(wa_message_id, telefono, nombre, archivo, datos: dict) -> int
         cur = con.execute(
             """INSERT INTO boletas (wa_message_id, telefono, nombre_contacto, recibido_en, archivo,
                 es_documento_valido, tipo_documento, rut_emisor, razon_social, folio, fecha_emision,
-                monto_neto, iva, monto_total, medio_pago, categoria, items_json, legible, observaciones)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                monto_neto, iva, monto_total, medio_pago, categoria, items_json, legible, observaciones,
+                transcripcion)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 wa_message_id, telefono, nombre, datetime.now().isoformat(timespec="seconds"), archivo,
                 int(bool(datos.get("es_documento_valido"))), datos.get("tipo_documento"),
@@ -81,6 +87,7 @@ def guardar_boleta(wa_message_id, telefono, nombre, archivo, datos: dict) -> int
                 datos.get("monto_total"), datos.get("medio_pago"), datos.get("categoria"),
                 json.dumps(datos.get("items") or [], ensure_ascii=False),
                 int(bool(datos.get("legible"))), datos.get("observaciones"),
+                datos.get("transcripcion"),
             ),
         )
         return cur.lastrowid
