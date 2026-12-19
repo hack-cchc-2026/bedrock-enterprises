@@ -412,12 +412,12 @@ def archivo(tel: str, id: str) -> str:
 
 
 # --- Obra -----------------------------------------------------------------
-def _etapas(v) -> list[m.Etapa]:
+def _etapas(v, cambios: int) -> list[m.Etapa]:
     estado = v.cobro["estado"] if v.cobro else "por_preparar"
     cobrado = estado not in ("por_preparar", "preparado", "observado")
     E = m.Etapa
     return [
-        E(nombre="Contrato", detalle="Listo", estado="hecha"),
+        E(nombre="Contrato", detalle=f"{cambios} cambio{'s' if cambios > 1 else ''}" if cambios else "Sin cambios", estado="hecha"),
         E(nombre="Planificación", detalle="Lista", estado="hecha"),
         E(nombre="Instalación", detalle=f"{numero(round(v.avance))}% hecho",
           estado="hecha" if v.avance >= 100 else "ahora"),
@@ -431,7 +431,9 @@ def _etapas(v) -> list[m.Etapa]:
 
 
 def obra(tel: str, codigo: str) -> m.Obra:
+    from . import contrato  # contrato usa datos
     v = mi_obra(tel, codigo)
+    pactado = contrato.contrato(v)
     rs, fotos, personas = reportes(codigo), evidencias(codigo), nombres()
     deptos = []
     for x in v.lotes.values():
@@ -447,10 +449,10 @@ def obra(tel: str, codigo: str) -> m.Obra:
         hoy=base.hoy(), inicio=v.inicio, termino=v.termino, avance_pct=v.avance, esperado_pct=v.esperado,
         plazo=v.plazo, meta_dia_m2=v.meta, faltan_m2=v.faltan,
         corte=m.Corte(nombre=v.plan.corte, fecha=v.fecha_corte), maestro=nombre(maestro_de(v.plan)),
-        tiene_plano=codigo == "boldos", etapas=_etapas(v), departamentos=deptos, cobro=cobro_de(v),
+        tiene_plano=codigo == "boldos", etapas=_etapas(v, len(pactado.versiones) - 1), departamentos=deptos, cobro=cobro_de(v),
         problemas=problemas(codigo), reportaron_hoy=reportaron_hoy(codigo),
         actividad=[m.Actividad(**_actividad(personas, r)) for r in rs[:12]],
-        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)))
+        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado)
 
 
 # --- Inicio ---------------------------------------------------------------

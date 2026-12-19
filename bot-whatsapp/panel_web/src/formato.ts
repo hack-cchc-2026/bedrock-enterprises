@@ -20,6 +20,8 @@ export function dia(iso: string): string {
   if (n > 2 && n < 7) return 'el ' + f.toLocaleDateString('es-CL', { weekday: 'long', timeZone: 'UTC' })
   return 'el ' + f.toLocaleDateString('es-CL', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 }
+/** «3 de enero de 2027»: en un contrato la fecha va completa. */
+export const fechaLarga = (iso: string) => mediodia(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 export const corteHablado = (iso: string) => (diasHasta(iso) < 0 ? `El corte fue ${dia(iso)}` : `El corte es ${dia(iso)}`)
 export const terminoHablado = (iso: string) => (diasHasta(iso) < 0 ? `Debía terminar ${dia(iso)}` : `Termina ${dia(iso)}`)
 

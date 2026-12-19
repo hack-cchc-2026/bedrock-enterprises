@@ -224,6 +224,35 @@ class GastoObra(BaseModel):
     cantidad: int
 
 
+# --- Contrato -------------------------------------------------------------
+CampoContrato = Literal["precio_m2", "devolucion_pct", "retencion_pct", "termino", "pago", "multa", "vanos", "materiales"]
+
+
+class Condicion(BaseModel):
+    campo: CampoContrato
+    nombre: str
+    uso: Literal["cobro", "plazo", "consulta"] = Field(description="«consulta» solo queda anotada")
+    valor: str
+    dato: str = Field(description="El valor sin formato, para editarlo")
+    antes: str | None = Field(description="Lo que decía la versión anterior, si cambió")
+
+
+class VersionContrato(BaseModel):
+    numero: int
+    nombre: str
+    fecha: date
+    motivo: str
+    vigente: bool
+    total: int
+    condiciones: list[Condicion]
+
+
+class Contrato(BaseModel):
+    m2: float
+    departamentos: int
+    versiones: list[VersionContrato]
+
+
 class Obra(BaseModel):
     codigo: str
     nombre: str
@@ -247,6 +276,7 @@ class Obra(BaseModel):
     reportaron_hoy: list[Reportero]
     actividad: list[Actividad]
     gastos: GastoObra
+    contrato: Contrato
 
 
 # --- Gastos ---------------------------------------------------------------
@@ -308,6 +338,12 @@ class BloquearEntrada(BaseModel):
 
 class ResolverEntrada(BaseModel):
     resuelto: bool = True
+
+
+class CambioEntrada(BaseModel):
+    campo: CampoContrato
+    valor: str = Field(min_length=1, max_length=160)
+    motivo: str = Field(min_length=3, max_length=200)
 
 
 class GastoEntrada(BaseModel):

@@ -12,7 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from .. import db, obras
-from . import base, datos
+from . import base, contrato, datos
 
 JUAN, LUIS = "00000000001", "00000000002"
 PERSONAS = {
@@ -48,7 +48,7 @@ def _borrar(con):
     mensajes = [f[0] for f in con.execute(f"SELECT mensaje FROM reportes WHERE obra IN ({marcas})", codigos)]
     con.executemany("DELETE FROM conversaciones WHERE id=?", [(x,) for x in mensajes])
     con.execute(f"DELETE FROM cobro_historial WHERE cobro IN (SELECT id FROM cobros WHERE obra IN ({marcas}))", codigos)
-    for tabla in ("cobros", "gasto_obra", "problemas", "evidencias", "frentes", "ficha_obra", "reportes",
+    for tabla in ("contratos", "cobros", "gasto_obra", "problemas", "evidencias", "frentes", "ficha_obra", "reportes",
                   "lotes", "equipo", "obras"):
         con.execute(f"DELETE FROM {tabla} WHERE obra IN ({marcas})", codigos)
     con.execute("DELETE FROM gasto_obra WHERE boleta IN (SELECT id FROM boletas WHERE telefono LIKE '000%')")
@@ -153,6 +153,7 @@ def sembrar(jefe: str | None = None, maestro: str | None = None):
         con.execute("DELETE FROM panel_ajustes WHERE clave='demo_paso'")
         con.execute("INSERT OR REPLACE INTO panel_ajustes VALUES ('demo', ?)",
                     (json.dumps({"jefe": jefe, "maestro": maestro}),))
+    contrato.sembrar_demo()
     sumar_equipo()
 
 

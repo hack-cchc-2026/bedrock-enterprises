@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS ficha_obra (
     obra TEXT PRIMARY KEY REFERENCES obras, descripcion TEXT NOT NULL, constructora TEXT NOT NULL,
     inicio TEXT NOT NULL, termino TEXT NOT NULL, fecha_corte TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS contratos (
+    obra TEXT NOT NULL REFERENCES obras, numero INTEGER NOT NULL, fecha TEXT NOT NULL,
+    motivo TEXT NOT NULL, condiciones TEXT NOT NULL, PRIMARY KEY (obra, numero)
+);
 CREATE TABLE IF NOT EXISTS personas (telefono TEXT PRIMARY KEY, nombre TEXT NOT NULL, oficio TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS frentes (
     obra TEXT REFERENCES obras, lote TEXT, bloqueado INTEGER NOT NULL, motivo TEXT, desde TEXT,

@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import acceso, acciones, consultas, datos, demo
+from . import acceso, acciones, consultas, contrato, datos, demo
 from . import modelos as m
 
 DIST = Path(__file__).resolve().parents[2] / "panel_web" / "dist"
@@ -55,6 +55,16 @@ def inicio(request: Request, tel: Dueno):
 @api.get("/obras/{codigo}", response_model=m.Obra)
 def obra(request: Request, codigo: str, tel: Dueno):
     return con_etag(request, datos.obra(tel, codigo))
+
+
+@api.post("/obras/{codigo}/contrato", response_model=m.Hecho, dependencies=ACCION)
+def cambiar_contrato(codigo: str, datos_: m.CambioEntrada, tel: Dueno):
+    return contrato.cambiar(tel, codigo, datos_)
+
+
+@api.post("/obras/{codigo}/contrato/{numero}/deshacer", response_model=m.Hecho, dependencies=ACCION)
+def deshacer_contrato(codigo: str, numero: int, tel: Dueno):
+    return contrato.deshacer(tel, codigo, numero)
 
 
 @api.get("/cobros", response_model=m.Cobros)

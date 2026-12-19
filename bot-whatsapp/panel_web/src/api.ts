@@ -151,6 +151,12 @@ export const resolver = (id: number, obra?: string | null): Accion => ({
   deshacer: { ruta: `/problemas/${id}/resolver`, cuerpo: { resuelto: false } },
 })
 
+export const cambiarContrato = (o: T['Obra'], campo: T['Condicion']['campo'], valor: string, motivo: string): Accion => ({
+  ruta: `/obras/${o.codigo}/contrato`,
+  cuerpo: { campo, valor, motivo },
+  deshacer: { ruta: `/obras/${o.codigo}/contrato/${o.contrato.versiones.at(-1)!.numero + 1}/deshacer` },
+})
+
 const ponerObra = (id: number, obra: string | null): Accion => ({
   ruta: `/gastos/${id}/obra`,
   cuerpo: { obra },

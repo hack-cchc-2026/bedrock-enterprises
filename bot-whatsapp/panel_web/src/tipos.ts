@@ -960,6 +960,64 @@ export interface components {
             /** Actividad */
             actividad: components["schemas"]["Actividad"][];
             gastos: components["schemas"]["GastoObra"];
+            contrato: components["schemas"]["Contrato"];
+        };
+        /** Condicion */
+        Condicion: {
+            /**
+             * Campo
+             * @enum {string}
+             */
+            campo: "precio_m2" | "devolucion_pct" | "retencion_pct" | "termino" | "pago" | "multa" | "vanos" | "materiales";
+            /** Nombre */
+            nombre: string;
+            /**
+             * Uso
+             * @description «consulta» solo queda anotada
+             * @enum {string}
+             */
+            uso: "cobro" | "plazo" | "consulta";
+            /** Valor */
+            valor: string;
+            /**
+             * Dato
+             * @description El valor sin formato, para editarlo
+             */
+            dato: string;
+            /**
+             * Antes
+             * @description Lo que decía la versión anterior, si cambió
+             */
+            antes: string | null;
+        };
+        /** VersionContrato */
+        VersionContrato: {
+            /** Numero */
+            numero: number;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /** Motivo */
+            motivo: string;
+            /** Vigente */
+            vigente: boolean;
+            /** Total */
+            total: number;
+            /** Condiciones */
+            condiciones: components["schemas"]["Condicion"][];
+        };
+        /** Contrato */
+        Contrato: {
+            /** M2 */
+            m2: number;
+            /** Departamentos */
+            departamentos: number;
+            /** Versiones */
+            versiones: components["schemas"]["VersionContrato"][];
         };
         /** ObraBreve */
         ObraBreve: {

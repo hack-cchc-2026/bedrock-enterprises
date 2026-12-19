@@ -1,6 +1,7 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { resolver, useAccion, useDatos, type T } from '../api'
 import { Con } from '../componentes/Con'
+import { Contrato } from '../componentes/Contrato'
 import { Cuenta } from '../componentes/Cuenta'
 import { DetalleDepartamento } from '../componentes/DetalleDepartamento'
 import { Edificio, Leyenda } from '../componentes/Edificio'
@@ -44,7 +45,8 @@ function Vista({ o }: { o: T['Obra'] }) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div><h1>{o.nombre}</h1><p className="mt-1.5 text-acero-2">{o.descripcion}. Constructora: {o.constructora}</p></div>
+        <div><h1>{o.nombre}</h1><p className="mt-1.5 text-acero-2">{o.descripcion}. Constructora: {o.constructora}</p>
+          <button type="button" className="min-h-[44px] font-semibold underline underline-offset-4" onClick={() => document.getElementById('contrato')?.scrollIntoView({ block: 'start' })}>Ver contrato</button></div>
         <Etiqueta tono={plazo.tono} icono={plazo.icono}>{plazo.nombre}</Etiqueta>
       </div>
       <Etapas etapas={o.etapas} />
@@ -95,6 +97,8 @@ function Vista({ o }: { o: T['Obra'] }) {
           </section>
         </div>
       </div>
+
+      <Contrato o={o} />
 
       <div className="mt-6 grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1">
         <section className="panel">
