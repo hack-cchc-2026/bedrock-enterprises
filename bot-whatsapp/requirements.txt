@@ -6,3 +6,4 @@ python-dotenv>=1.0
 pydantic>=2.9,<3
 # Transcripción local de audios (Whisper). Si usas TRANSCRIPCION=api u off, puedes quitarla.
 faster-whisper>=1.1
+tzdata>=2024.1

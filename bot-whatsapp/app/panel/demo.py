@@ -1,0 +1,174 @@
+"""Demo sin Meta (MODO_DEMO=1). Los mensajes simulados recorren el mismo camino que los reales."""
+import logging
+import mimetypes
+import os
+import re
+import secrets
+from contextvars import ContextVar
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import HTTPException
+
+from .. import config, db, obras, terreno, transcriptor
+from . import acceso, base, consultas, registrar_entrada, sembrar
+from . import modelos as m
+
+log = logging.getLogger("panel")
+
+QUIEN = {"juan": "00000000001", "luis": "00000000002"}
+_simulado: ContextVar[bool] = ContextVar("simulado", default=False)
+_claude_fallo = False
+
+
+def activa() -> bool:
+    return os.getenv("MODO_DEMO") == "1"
+
+
+def iniciar():
+    if not activa():
+        return
+    if not config.WHATSAPP_APP_SECRET:
+        config.WHATSAPP_APP_SECRET = secrets.token_hex(32)  # sin él, terreno ignora los reportes
+    if config.NUMEROS_PERMITIDOS:
+        config.NUMEROS_PERMITIDOS = config.NUMEROS_PERMITIDOS | set(sembrar.PERSONAS)
+    if not getattr(terreno.interpretar, "de_demo", False):
+        terreno.interpretar = _con_respaldo(terreno.interpretar)
+    if not base.ajuste("demo"):
+        sembrar.sembrar()
+    print(f"\n  Panel de la demo (enlace local, dura 30 minutos):\n  "
+          f"{acceso.enlace(QUIEN['juan'], 'http://localhost:' + os.getenv('PORT', '8000'))}\n", flush=True)
+
+
+# --- Lectura sin Claude ---------------------------------------------------
+def _con_respaldo(original):
+    """Si Claude no está, los mensajes simulados se leen con reglas. Los reales nunca."""
+    async def interpretar(texto, plan):
+        global _claude_fallo
+        if not _simulado.get():
+            return await original(texto, plan)
+        if consultas.con_clave():
+            try:
+                lectura = await original(texto, plan)
+                _claude_fallo = False
+                return lectura
+            except Exception as e:
+                _claude_fallo = True
+                log.warning("Claude no pudo leer el mensaje de la demo (%s): se usan reglas", type(e).__name__)
+        return leer_con_reglas(texto)
+    interpretar.de_demo = True
+    return interpretar
+
+
+def leer_con_reglas(texto: str) -> obras.Lectura:
+    # ponytail: solo entiende frases como las de la demo; para lo demás está Claude
+    t = consultas.limpio(texto)
+    if "?" in texto or re.match(r"\s*(como|cuanto|que|quien|cuando) ", t):
+        return obras.Lectura(estado="otro", avances=[], incidencia="")
+    falta = re.search(r"\b(falta\w*|no hay|no queda\w*|se acabo)\b[^.;\n]*", t)
+    incidencia = texto[falta.start():falta.end()].strip() if falta and len(t) == len(texto) else ""
+    if falta and not incidencia:  # limpio() cambió el largo: se busca en el original
+        incidencia = re.search(r"(?i)(falta\w*|no hay|no queda\w*|se acab\w*)[^.;\n]*", texto)[0].strip()
+    cuerpo = t[:falta.start()] if falta else t
+    avances, desde = [], 0
+    numeros = list(re.finditer(r"(?<![\w%])\d{3,4}(?![\w%])", cuerpo))
+    for i, n in enumerate(numeros):
+        antes = cuerpo[desde:n.start()]
+        despues = cuerpo[n.end():numeros[i + 1].start() if i + 1 < len(numeros) else len(cuerpo)]
+        pct = re.search(r"(\d{1,3}) ?(%|por ciento)", despues)
+        if pct:
+            valor = int(pct[1])
+        elif re.search(r"mitad|medio", despues):
+            valor = 50
+        elif re.search(r"termin|listo|lista|complet", antes) or re.search(r"termin|listo|lista|complet", despues):
+            valor = 100
+        elif avances and re.fullmatch(r"[\s,y]*(el |los )?", antes[-12:]):
+            valor = avances[-1].porcentaje_acumulado  # «terminamos el 201 y el 202»
+        else:
+            return obras.Lectura(estado="revisar", avances=[], incidencia=incidencia)
+        if valor > 100:
+            return obras.Lectura(estado="revisar", avances=[], incidencia=incidencia)
+        avances.append(obras.Avance(departamento=n[0], porcentaje_acumulado=valor))
+        desde = n.end()
+    if not avances and not incidencia:
+        return obras.Lectura(estado="otro", avances=[], incidencia="")
+    return obras.Lectura(estado="claro", avances=avances, incidencia=incidencia[:1].upper() + incidencia[1:])
+
+
+# --- Mensajes -------------------------------------------------------------
+def _carpeta() -> Path:
+    return Path(config.ARCHIVOS_DIR) / "demo"
+
+
+def media(media_id: str) -> tuple[bytes, str]:
+    """Resuelve los archivos con id sim-… que guardó la demo."""
+    if not re.fullmatch(r"sim-[0-9a-f]{32}", media_id):
+        raise ValueError("Archivo simulado desconocido")
+    ruta = next(_carpeta().glob(f"{media_id}.*"))
+    return ruta.read_bytes(), mimetypes.guess_type(ruta.name)[0] or "application/octet-stream"
+
+
+def mandar(tareas, como: str, texto="", contenido=b"", mime="") -> m.Hecho:
+    msg = {"id": f"sim-{uuid4().hex}", "from": QUIEN[como]}
+    ruta = None
+    if contenido:
+        tipo = mime.split(";")[0].strip().lower()
+        ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(tipo)
+        clase = "image"
+        if not ext and tipo.startswith("audio/"):
+            ext, clase = transcriptor.extension_audio(tipo), "audio"
+        if not ext:
+            raise HTTPException(415, "Adjunta una foto (JPG, PNG o WebP) o un audio.")
+        _carpeta().mkdir(parents=True, exist_ok=True)
+        ruta = _carpeta() / f"{msg['id']}.{ext}"
+        ruta.write_bytes(contenido)
+        msg |= {"type": clase, clase: {"id": msg["id"], "mime_type": tipo}}
+        if texto and clase == "image":
+            msg["image"]["caption"] = texto
+    elif texto.strip():
+        msg |= {"type": "text", "text": {"body": texto}}
+    else:
+        raise HTTPException(422, "Escribe un mensaje o adjunta un archivo.")
+    with db.conexion() as con:  # igual que main.recibir
+        db.marcar_visto(con, msg["id"])
+        terreno.encolar(con, msg)
+        registrar_entrada(con, msg)
+        if ruta:
+            con.execute("UPDATE conversaciones SET archivo=? WHERE id=?", (str(ruta), msg["id"]))
+    tareas.add_task(_procesar, msg, sembrar.PERSONAS[QUIEN[como]][0])
+    return m.Hecho(mensaje="Enviado")
+
+
+async def _procesar(msg, nombre):
+    from .. import main
+    _simulado.set(True)
+    await main.procesar_mensaje(msg, nombre)
+
+
+def chat(_tel: str) -> m.Chat:
+    # Con un jefe real, los avisos de los maestros le llegan a él: aquí se ven igual
+    jefes = {p.responsable for p in obras.asignaciones(QUIEN["juan"], "responsable")} | {QUIEN["juan"]}
+
+    def de(telefonos):
+        marcas = ",".join("?" * len(telefonos))
+        with db.conexion() as con:
+            filas = con.execute(f"""SELECT * FROM conversaciones WHERE telefono IN ({marcas}) AND tipo!='panel'
+                                    ORDER BY creado_en DESC LIMIT 60""", tuple(telefonos)).fetchall()
+        return [m.MensajeChat(
+            id=f["id"], direccion=f["direccion"], tipo=f["tipo"], texto=f["texto"], creado_en=f["creado_en"],
+            foto=f"/panel/api/archivo/c{f['id']}" if f["archivo"] and f["tipo"] == "image" else None)
+            for f in reversed(filas)]
+
+    return m.Chat(lectura="claude" if consultas.con_clave() and not _claude_fallo else "reglas",
+                  luis=de([QUIEN["luis"]]), juan=de(sorted(jefes)))
+
+
+def reiniciar() -> m.Hecho:
+    sembrar.sembrar()
+    return m.Hecho(mensaje="La demo volvió al principio.")
+
+
+async def cierre() -> m.Hecho:
+    from . import vigia
+    await vigia.avisar(QUIEN["juan"], vigia.texto_cierre(QUIEN["juan"]))
+    return m.Hecho(mensaje="Son las 18:00. BedRock le mandó el cierre del día a Juan.")

@@ -18,7 +18,7 @@ from datetime import datetime
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, StreamingResponse
 
-from . import config, db, extractor, mensajes, terreno, transcriptor, whatsapp
+from . import config, db, extractor, mensajes, panel, terreno, transcriptor, whatsapp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bot-boletas")
@@ -26,12 +26,14 @@ log = logging.getLogger("bot-boletas")
 @asynccontextmanager
 async def ciclo_de_vida(_app):
     db.iniciar()
+    panel.iniciar()
     os.makedirs(config.ARCHIVOS_DIR, exist_ok=True)
     transcriptor.precargar_en_segundo_plano()
     yield
 
 
 app = FastAPI(title="Bot de boletas por WhatsApp", lifespan=ciclo_de_vida)
+panel.montar(app)
 
 
 @app.get("/")
@@ -75,6 +77,7 @@ async def recibir(request: Request, tareas: BackgroundTasks):
                     if not db.marcar_visto(con, msg["id"]):
                         continue
                     terreno.encolar(con, msg)
+                    panel.registrar_entrada(con, msg)
                 tareas.add_task(procesar_mensaje, msg, nombres.get(msg["from"]))
     return {"ok": True}
 
@@ -101,7 +104,7 @@ async def procesar_mensaje(msg: dict, nombre: str | None):
         elif texto == "anular":
             await whatsapp.enviar_texto(telefono, mensajes.anulada(db.anular_ultima(telefono)))
         elif not await terreno.atender(msg):
-            await whatsapp.enviar_texto(telefono, mensajes.AYUDA)
+            await whatsapp.enviar_texto(telefono, await panel.responder(telefono, msg["text"]["body"]) or mensajes.AYUDA)
         return
 
     # --- Audio: el trabajador dicta la compra ---

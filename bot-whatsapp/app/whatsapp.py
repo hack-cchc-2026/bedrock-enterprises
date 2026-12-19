@@ -5,7 +5,7 @@ import logging
 
 import httpx
 
-from . import config
+from . import config, panel
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +31,8 @@ def firma_valida(cuerpo: bytes, firma_header: str | None) -> bool:
 async def descargar_media(media_id: str) -> tuple[bytes, str]:
     """Dos pasos: (1) pedir la URL del archivo con su ID, (2) bajarlo con el token.
     La URL dura solo 5 minutos, por eso se baja de inmediato."""
+    if media_id.startswith("sim-"):
+        return panel.media_local(media_id)
     async with httpx.AsyncClient(timeout=60) as cliente:
         r = await cliente.get(
             f"{config.GRAPH_URL}/{media_id}",
@@ -45,6 +47,8 @@ async def descargar_media(media_id: str) -> tuple[bytes, str]:
 
 
 async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None) -> None:
+    if panel.registrar_salida(telefono, texto):
+        return
     cuerpo = {
         "messaging_product": "whatsapp",
         "to": telefono,
@@ -65,6 +69,8 @@ async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None
 
 async def marcar_leido(message_id: str) -> None:
     """Pone los dos ticks azules para que el trabajador sepa que llegó."""
+    if message_id.startswith("sim-"):
+        return
     async with httpx.AsyncClient(timeout=15) as cliente:
         await cliente.post(
             f"{config.GRAPH_URL}/{config.WHATSAPP_PHONE_NUMBER_ID}/messages",

@@ -1,0 +1,351 @@
+"""Contrato del panel. Los tipos de TypeScript se generan desde aquí: npm run tipos."""
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Estado = Literal["pendiente", "ejecucion", "respaldo", "listo", "reconocido", "bloqueado"]
+Plazo = Literal["adelantada", "en_plazo", "atencion", "atrasada"]
+EstadoCobro = Literal["por_preparar", "preparado", "presentado", "observado", "aprobado", "facturado", "pagado"]
+
+
+class Sesion(BaseModel):
+    nombre: str
+    demo: bool
+
+
+# --- Inicio ---------------------------------------------------------------
+class Accion(BaseModel):
+    """ir: abrir `ruta` (relativa a /panel). pedir_foto: obra y lote. resolver: problema."""
+    tipo: Literal["ir", "pedir_foto", "resolver"]
+    ruta: str | None = None
+    obra: str | None = None
+    lote: str | None = None
+    problema: int | None = None
+
+
+class Tarea(BaseModel):
+    id: str
+    tipo: Literal["respaldo", "cobro", "atraso", "problema", "bloqueo", "gasto"]
+    tono: Estado
+    titulo: str
+    consecuencia: str
+    boton: str
+    accion: Accion
+
+
+class Casilla(BaseModel):
+    lote: str
+    piso: str
+    estado: Estado
+    pct: int
+
+
+class ObraBreve(BaseModel):
+    codigo: str
+    nombre: str
+    avance_pct: float
+    esperado_pct: float
+    plazo: Plazo
+    termino: date
+    fecha_corte: date
+    listo: int
+    departamentos: list[Casilla]
+
+
+class Aviso(BaseModel):
+    id: str
+    texto: str
+    creado_en: str
+
+
+class Inicio(BaseModel):
+    dueno: str
+    hoy: date
+    listo: int
+    trabado: int
+    esperando_pago: int
+    tareas: list[Tarea]
+    obras: list[ObraBreve]
+    avisos: list[Aviso]
+
+
+# --- Obra -----------------------------------------------------------------
+class Corte(BaseModel):
+    nombre: str
+    fecha: date
+
+
+class Etapa(BaseModel):
+    nombre: str
+    detalle: str
+    estado: Literal["hecha", "ahora", "falta"]
+
+
+class Evidencia(BaseModel):
+    id: int
+    url: str
+    nota: str
+    creado_en: str
+
+
+class Respaldo(BaseModel):
+    referencia: str
+    revisado_en: str | None
+
+
+class Mensaje(BaseModel):
+    quien: str
+    texto: str
+    creado_en: str
+
+
+class Departamento(Casilla):
+    m2: float
+    vale_neto: int = Field(description="Lo que suma este departamento al cobro del corte")
+    motivo: str | None = Field(description="Por qué no se puede trabajar")
+    respaldo: Respaldo | None
+    evidencias: list[Evidencia]
+    ultimo_mensaje: Mensaje | None
+    en_cobro: bool = Field(description="Ya quedó dentro de un cobro aprobado: no se puede cambiar")
+
+
+class LineaEntra(BaseModel):
+    lote: str
+    m2: float
+    bruto: int
+    respaldo: str
+
+
+class LineaFuera(BaseModel):
+    lote: str
+    m2: float
+    pct: int
+    estado: Estado
+    motivo: str
+
+
+class Frenado(BaseModel):
+    """Algo que se quiso cobrar otra vez y BedRock no dejó pasar."""
+    lote: str
+    bruto: int
+    mensaje: Mensaje
+
+
+class PasoCobro(BaseModel):
+    estado: EstadoCobro
+    nota: str
+    quien: str
+    creado_en: str
+
+
+class Observacion(BaseModel):
+    lote: str | None
+    nota: str
+    respaldo: str | None
+    evidencias: list[Evidencia]
+    respuesta: str = Field(description="Lista para copiar")
+
+
+class Cobro(BaseModel):
+    """Vista previa mientras id es None. Después de aprobar, el detalle queda congelado."""
+    id: int | None
+    obra: str
+    nombre: str
+    constructora: str
+    corte: Corte
+    estado: EstadoCobro
+    siguientes: list[EstadoCobro]
+    precio_m2: int
+    devolucion_pct: int
+    retencion_pct: int
+    m2: float
+    bruto: int
+    devolucion: int
+    retencion: int
+    neto: int
+    trabado: int
+    entra: list[LineaEntra]
+    fuera: list[LineaFuera]
+    frenados: list[Frenado]
+    historial: list[PasoCobro]
+    observacion: Observacion | None
+
+
+class CobroAnterior(BaseModel):
+    id: int
+    obra: str
+    nombre: str
+    corte: str
+    estado: EstadoCobro
+    neto: int
+    actualizado_en: str
+
+
+class Cobros(BaseModel):
+    listo: int
+    esperando_pago: int
+    obras: list[Cobro]
+    anteriores: list[CobroAnterior]
+
+
+class Problema(BaseModel):
+    id: int
+    texto: str
+    quien: str
+    creado_en: str
+
+
+class Reportero(BaseModel):
+    nombre: str
+    oficio: str
+    ultimo_en: str
+
+
+class Actividad(BaseModel):
+    """`resultado` dice en palabras qué hizo BedRock con el mensaje."""
+    id: str
+    quien: str
+    texto: str
+    creado_en: str
+    resultado: str
+    frenado: bool
+
+
+class GastoObra(BaseModel):
+    total: int
+    cantidad: int
+
+
+class Obra(BaseModel):
+    codigo: str
+    nombre: str
+    descripcion: str
+    constructora: str
+    hoy: date
+    inicio: date
+    termino: date
+    avance_pct: float
+    esperado_pct: float
+    plazo: Plazo
+    meta_dia_m2: float
+    faltan_m2: float
+    corte: Corte
+    maestro: str = Field(description="A quién se le pide la foto")
+    tiene_plano: bool
+    etapas: list[Etapa]
+    departamentos: list[Departamento]
+    cobro: Cobro
+    problemas: list[Problema]
+    reportaron_hoy: list[Reportero]
+    actividad: list[Actividad]
+    gastos: GastoObra
+
+
+# --- Gastos ---------------------------------------------------------------
+class Boleta(BaseModel):
+    id: int
+    comercio: str
+    folio: str | None
+    fecha: str
+    total: int | None
+    categoria: str
+    obra: str | None
+    quien: str
+    foto: str | None
+    dictado: str | None
+    repetida_de: int | None
+
+
+class TotalPor(BaseModel):
+    clave: str
+    nombre: str
+    total: int
+    cantidad: int
+
+
+class OpcionObra(BaseModel):
+    codigo: str
+    nombre: str
+
+
+class Gastos(BaseModel):
+    total: int
+    sin_obra: int
+    repetidas: int
+    por_obra: list[TotalPor]
+    por_categoria: list[TotalPor]
+    boletas: list[Boleta]
+    obras: list[OpcionObra]
+
+
+# --- Acciones -------------------------------------------------------------
+class Hecho(BaseModel):
+    mensaje: str
+
+
+class RespaldoEntrada(BaseModel):
+    tipo: Literal["foto", "acta", "libro de obra"] = "foto"
+    referencia: str = Field("", max_length=120)
+    quitar: bool = False
+
+
+class CorregirEntrada(BaseModel):
+    porcentaje: int = Field(ge=0, le=100)
+
+
+class BloquearEntrada(BaseModel):
+    bloqueado: bool
+    motivo: str = Field("", max_length=200)
+
+
+class ResolverEntrada(BaseModel):
+    resuelto: bool = True
+
+
+class GastoEntrada(BaseModel):
+    obra: str | None
+
+
+class AnularEntrada(BaseModel):
+    anular: bool = True
+
+
+class AprobarEntrada(BaseModel):
+    neto: int = Field(description="El monto que el dueño vio al confirmar. Si cambió, se rechaza.")
+
+
+class EstadoEntrada(BaseModel):
+    estado: EstadoCobro
+    nota: str = Field("", max_length=500)
+    lote: str | None = None
+    deshacer: bool = False
+
+
+class Pregunta(BaseModel):
+    texto: str = Field(min_length=1, max_length=500)
+
+
+class Respuesta(BaseModel):
+    respuesta: str
+
+
+# --- Demo -----------------------------------------------------------------
+class MensajeChat(BaseModel):
+    id: str
+    direccion: Literal["entrada", "salida"]
+    tipo: str
+    texto: str
+    foto: str | None
+    creado_en: str
+
+
+class Chat(BaseModel):
+    lectura: Literal["claude", "reglas"]
+    luis: list[MensajeChat]
+    juan: list[MensajeChat]
+
+
+class MensajeEntrada(BaseModel):
+    como: Literal["luis", "juan"]
+    texto: str = Field(min_length=1, max_length=1000)
