@@ -63,7 +63,15 @@ HERRAMIENTA = {
             },
             "observaciones": {
                 "type": ["string", "null"],
-                "description": "Algo raro o supuesto: total no cuadra, falta el RUT, unidad ambigua, etc.",
+                "description": "Nota INTERNA para el encargado de rendiciones (el trabajador no la ve). "
+                               "Máximo 1-2 frases, sin cálculos paso a paso. Solo lo relevante para revisar: "
+                               "supuestos hechos, datos dudosos, documento no tributario. null si no hay nada.",
+            },
+            "aviso_trabajador": {
+                "type": ["string", "null"],
+                "description": "Pregunta corta para el TRABAJADOR, solo si el total o la cantidad quedaron en duda "
+                               "y él debe confirmarlo (ej: '¿Eran 3 m² o 3 cajas?'). Una frase, tono amable y "
+                               "directo, sin explicar tu razonamiento ni repetir los datos. null en cualquier otro caso.",
             },
         },
         "required": ["es_documento_valido", "legible", "tipo_documento", "monto_total", "categoria"],
@@ -81,6 +89,9 @@ Reglas:
 - Si un dato no aparece o no se lee con seguridad, pon null. No inventes RUT ni folios.
 - La fecha va en AAAA-MM-DD. Las boletas chilenas usan DD-MM-AAAA o DD/MM/AAAA.
 - Si la imagen no es un comprobante de compra (una selfie, un meme, otra cosa), es_documento_valido=false.
+- La descripción de cada ítem va corta y limpia, como en una boleta (ej: "Pintura látex blanca galón").
+- observaciones es para el encargado y aviso_trabajador para el trabajador: no los mezcles.
+  aviso_trabajador casi siempre es null; úsalo solo si el monto registrado podría estar mal.
 """
 
 INSTRUCCIONES_AUDIO = """
@@ -90,11 +101,13 @@ automática (puede traer errores de transcripción). Para este caso:
 - es_documento_valido = true si describe una compra; false si habla de otra cosa.
 - legible = false si no se entiende qué compró o cuánto pagó.
 - Arma un ítem por producto con cantidad, unidad y precio_unitario si los dice.
-- Si no dice el total, calcúlalo como suma de cantidad × precio_unitario y explícalo en observaciones.
+- Si no dice el total, calcúlalo como suma de cantidad × precio_unitario (no expliques el cálculo).
 - Números dichos en palabras: "tres lucas" = 3000, "una luca" = 1000, "quinientas" = 500.
-- Si hay ambigüedad (por ejemplo "3 pisos a 3.000 el metro cuadrado" sin decir cuántos m2),
-  NO inventes: deja monto_total en null o calcula con el supuesto más directo, y explica la duda
-  en observaciones para que el trabajador lo aclare.
+- Si se corrige ("a 12 mil, no, perdón, a 14.500") usa el valor corregido, sin comentarlo.
+- La transcripción puede tener errores ("ferrodería" = ferretería): corrígelos en silencio.
+- Si hay ambigüedad que cambia el monto (por ejemplo "3 pisos a 3.000 el metro cuadrado" sin
+  decir cuántos m2), calcula con el supuesto más directo y pon en aviso_trabajador una pregunta
+  corta para que lo confirme.
 """
 
 TIPOS_IMAGEN = {"image/jpeg", "image/png", "image/webp", "image/gif"}

@@ -39,7 +39,8 @@ DATOS_AUDIO = {
     "categoria": "materiales_herramientas",
     "items": [{"descripcion": "Piso 22 mm", "cantidad": 3, "unidad": "m2",
                "precio_unitario": 3000, "precio_total": 9000}],
-    "observaciones": "Supuse 3 m2; si eran 3 cajas, avísame.",
+    "observaciones": "Se asumió 3 m2.",
+    "aviso_trabajador": "¿Eran 3 m² o 3 cajas?",
 }
 
 
@@ -137,7 +138,7 @@ def test_foto_de_boleta_se_registra_y_responde(entorno):
 
     # Se le contestó al trabajador: "procesando" + confirmación
     textos = [t for _, t in entorno.enviados]
-    assert "revisando" in textos[0]
+    assert "revisando" in textos[0].lower()
     assert "$30.000" in textos[1] and "Copec Huechuraba" in textos[1]
     print("\n--- Respuesta que ve el trabajador ---\n" + textos[1])
 
@@ -157,7 +158,7 @@ def test_resumen_y_anular(entorno):
 
     entorno.cliente.post("/webhook", json=webhook(
         {"from": "56911111111", "id": "wamid.T1", "type": "text", "text": {"body": "Resumen"}}))
-    assert "3 boletas" in entorno.enviados[-1][1] and "$90.000" in entorno.enviados[-1][1]
+    assert "3 compras" in entorno.enviados[-1][1] and "$90.000" in entorno.enviados[-1][1]
 
     entorno.cliente.post("/webhook", json=webhook(
         {"from": "56911111111", "id": "wamid.T2", "type": "text", "text": {"body": "anular"}}))
@@ -165,7 +166,7 @@ def test_resumen_y_anular(entorno):
 
     entorno.cliente.post("/webhook", json=webhook(
         {"from": "56911111111", "id": "wamid.T3", "type": "text", "text": {"body": "resumen"}}))
-    assert "2 boletas" in entorno.enviados[-1][1]
+    assert "2 compras" in entorno.enviados[-1][1]
     print("\n--- Resumen ---\n" + entorno.enviados[-1][1])
 
 
@@ -180,7 +181,7 @@ def test_numero_no_permitido(entorno, monkeypatch):
 def test_video_no_soportado(entorno):
     msg = {"from": "56912345678", "id": "wamid.VI", "type": "video", "video": {"id": "M"}}
     entorno.cliente.post("/webhook", json=webhook(msg))
-    assert "Puedo leer fotos" in entorno.enviados[-1][1]
+    assert "Solo puedo recibir fotos" in entorno.enviados[-1][1]
 
 
 def test_audio_se_transcribe_y_registra(entorno, monkeypatch):
@@ -199,9 +200,13 @@ def test_audio_se_transcribe_y_registra(entorno, monkeypatch):
     assert fila["transcripcion"].startswith("compré 3 pisos")
     assert fila["archivo"].endswith(".ogg")
     textos = [t for _, t in entorno.enviados]
-    assert "escuchando" in textos[0]
-    assert "Entendí" in textos[1] and "Compra registrada por audio" in textos[1]
-    assert "3 m2 × $3.000" in textos[1] and "$9.000" in textos[1]
+    assert "audio" in textos[0].lower()
+    assert "Compra registrada" in textos[1]
+    assert "3 x $3.000 = $9.000" in textos[1] and "Total: $9.000" in textos[1]
+    # Lo interno no se le muestra al trabajador
+    assert "compré 3 pisos" not in textos[1] and "Se asumió" not in textos[1]
+    # Sí la pregunta corta cuando el monto está en duda
+    assert "¿Eran 3 m² o 3 cajas?" in textos[1]
     print("\n--- Respuesta a un audio ---\n" + textos[1])
 
 
@@ -210,7 +215,7 @@ def test_audio_vacio(entorno):
     msg = {"from": "56912345678", "id": "wamid.AUD2", "type": "audio", "audio": {"id": "M"}}
     entorno.cliente.post("/webhook", json=webhook(msg))
     assert db.todas() == []
-    assert "No alcancé a entender" in entorno.enviados[-1][1]
+    assert "No logré escuchar" in entorno.enviados[-1][1]
 
 
 def test_audio_sin_transcripcion_disponible(entorno, monkeypatch):
@@ -219,7 +224,7 @@ def test_audio_sin_transcripcion_disponible(entorno, monkeypatch):
     monkeypatch.setattr(transcriptor, "transcribir", falla)
     msg = {"from": "56912345678", "id": "wamid.AUD3", "type": "audio", "audio": {"id": "M"}}
     entorno.cliente.post("/webhook", json=webhook(msg))
-    assert "no puedo escuchar audios" in entorno.enviados[-1][1]
+    assert "no puedo recibir audios" in entorno.enviados[-1][1]
 
 
 def test_migracion_agrega_columna_transcripcion(tmp_path, monkeypatch):
@@ -368,3 +373,27 @@ def test_decodificar_audio_ogg_opus(tmp_path):
     assert audio.dtype == np.float32
     assert 1.9 < audio.size / 16000 < 2.2
     assert float(np.abs(audio).max()) <= 1.0
+
+
+def _es_emoji(ch: str) -> bool:
+    o = ord(ch)
+    return (o >= 0x1F000 or 0x2600 <= o <= 0x27BF or 0x2300 <= o <= 0x23FF
+            or 0x2B00 <= o <= 0x2BFF or o == 0xFE0F)
+
+
+def test_mensajes_sin_emojis_ni_notas_internas():
+    """Lo que ve el trabajador: sin emojis, sin observaciones internas ni transcripción."""
+    from app import mensajes as m
+
+    datos = dict(DATOS_FALSOS, observaciones="Nota interna larga para el encargado.",
+                 transcripcion="texto que dijo")
+    textos = [m.AYUDA, m.NO_PERMITIDO, m.PROCESANDO, m.PROCESANDO_AUDIO, m.ERROR, m.TIPO_NO_SOPORTADO,
+              m.AUDIO_VACIO, m.AUDIO_NO_DISPONIBLE, m.confirmacion(datos, 1),
+              m.confirmacion(dict(DATOS_AUDIO), 2), m.confirmacion({"es_documento_valido": False}, 3),
+              m.resumen({"anio_mes": "2026-12", "cantidad": 1, "total": 1000,
+                         "por_categoria": [{"categoria": "combustible", "n": 1, "total": 1000}]}),
+              m.anulada({"id": 1, "razon_social": "X", "monto_total": 1000})]
+    for t in textos:
+        assert not any(_es_emoji(ch) for ch in t), t
+    assert "Nota interna" not in textos[8] and "texto que dijo" not in textos[8]
+    assert "Combustible" in textos[8]
