@@ -1924,12 +1924,7 @@
    "version": 1,
    "versionNonce": 1307729535,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "e0050"
-    }
-   ],
+   "boundElements": [],
    "updated": 1797700000000,
    "link": null,
    "locked": false,
@@ -1973,10 +1968,10 @@
   {
    "id": "e0050",
    "type": "text",
-   "x": 2502.9,
-   "y": 443.0,
-   "width": 153.1,
-   "height": 20.0,
+   "x": 2347.6,
+   "y": 422,
+   "width": 256.2,
+   "height": 22.5,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -1996,13 +1991,13 @@
    "updated": 1797700000000,
    "link": null,
    "locked": false,
-   "fontSize": 16,
+   "fontSize": 18,
    "fontFamily": 2,
-   "text": "Cada corte, de nuevo",
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "e0049",
-   "originalText": "Cada corte, de nuevo",
+   "text": "Cada corte se repite desde aquí",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "originalText": "Cada corte se repite desde aquí",
    "autoResize": true,
    "lineHeight": 1.25
   },
