@@ -59,14 +59,41 @@ def _precargar_seguro():
         log.exception("No se pudo cargar Whisper local")
 
 
+def decodificar_audio(ruta: str, frecuencia: int = 16000):
+    """Lee el audio (ogg/opus, mp3, m4a…) y lo deja como Whisper lo necesita:
+    mono, 16 kHz, números float32 entre -1 y 1.
+
+    Se hace aquí y no con faster_whisper.decode_audio porque esa función le pasa
+    a av.open() un argumento (metadata_errors) que las versiones nuevas de PyAV
+    ya no aceptan.
+    """
+    import av
+    import numpy as np
+
+    remuestreador = av.AudioResampler(format="s16", layout="mono", rate=frecuencia)
+    trozos = []
+    with av.open(ruta, mode="r") as contenedor:
+        for cuadro in contenedor.decode(audio=0):
+            for salida in remuestreador.resample(cuadro):
+                trozos.append(salida.to_ndarray().reshape(-1))
+        for salida in remuestreador.resample(None):  # vacía lo que quedó en el búfer
+            trozos.append(salida.to_ndarray().reshape(-1))
+    if not trozos:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(trozos).astype(np.float32) / 32768.0
+
+
 def _transcribir_local(contenido: bytes, extension: str) -> str:
     modelo = _cargar_modelo_local()
     with tempfile.NamedTemporaryFile(suffix=f".{extension}", delete=False) as f:
         f.write(contenido)
         ruta = f.name
     try:
+        audio = decodificar_audio(ruta)
+        if audio.size == 0:
+            return ""
         segmentos, _info = modelo.transcribe(
-            ruta,
+            audio,
             language="es",
             vad_filter=True,  # corta silencios y ruido de fondo (obras, autos)
             initial_prompt="Compra de materiales de construcción en Chile. Precios en pesos chilenos.",

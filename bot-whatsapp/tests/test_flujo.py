@@ -350,3 +350,21 @@ def test_extension_audio():
     assert transcriptor.extension_audio("audio/ogg; codecs=opus") == "ogg"
     assert transcriptor.extension_audio("audio/mpeg") == "mp3"
     assert transcriptor.extension_audio("audio/mp4") == "m4a"
+
+
+def test_decodificar_audio_ogg_opus(tmp_path):
+    """Una nota de voz de WhatsApp (ogg/opus) se decodifica a 16 kHz mono float32."""
+    import shutil
+    import subprocess
+
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("av")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("sin ffmpeg para generar el audio de prueba")
+    ruta = tmp_path / "nota.ogg"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                    "-ac", "1", "-ar", "48000", "-c:a", "libopus", str(ruta)], check=True)
+    audio = transcriptor.decodificar_audio(str(ruta))
+    assert audio.dtype == np.float32
+    assert 1.9 < audio.size / 16000 < 2.2
+    assert float(np.abs(audio).max()) <= 1.0
