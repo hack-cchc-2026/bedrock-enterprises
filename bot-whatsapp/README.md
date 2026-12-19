@@ -329,6 +329,7 @@ Un solo servicio en [Railway](https://railway.com) corre el bot, la API y el pan
    MODO_DEMO=1
    DEMO_JEFE=
    DEMO_MAESTRO=
+   DEMO_EQUIPO=Nombre:569XXXXXXXX
    VIGIA=1
    ```
 

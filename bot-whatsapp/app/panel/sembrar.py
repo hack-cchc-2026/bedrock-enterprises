@@ -6,6 +6,8 @@ Volver a correrlo reinicia solo las obras de ejemplo.
 """
 import argparse
 import json
+import os
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -151,6 +153,17 @@ def sembrar(jefe: str | None = None, maestro: str | None = None):
         con.execute("DELETE FROM panel_ajustes WHERE clave='demo_paso'")
         con.execute("INSERT OR REPLACE INTO panel_ajustes VALUES ('demo', ?)",
                     (json.dumps({"jefe": jefe, "maestro": maestro}),))
+    sumar_equipo()
+
+
+def sumar_equipo():
+    """Maestros reales extra de Los Boldos. DEMO_EQUIPO=Nombre:569XXXXXXXX, separados por coma. No toca lo ya anotado."""
+    gente = [(re.sub(r"\D", "", tel), nombre.strip()) for nombre, _, tel in
+             (x.partition(":") for x in os.getenv("DEMO_EQUIPO", "").split(","))]
+    gente = [(tel, nombre) for tel, nombre in gente if tel and nombre]
+    with db.conexion() as con:
+        con.executemany("INSERT OR IGNORE INTO equipo VALUES ('boldos', ?, 'maestro')", [(tel,) for tel, _ in gente])
+        con.executemany("INSERT OR REPLACE INTO personas VALUES (?, ?, 'Maestro ceramista')", gente)
 
 
 def main():

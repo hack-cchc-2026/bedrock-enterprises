@@ -43,6 +43,8 @@ def iniciar():
     previo = json.loads(base.ajuste("demo") or "null")
     if not previo or (jefe and jefe != previo["jefe"]) or (maestro and maestro != previo["maestro"]):
         sembrar.sembrar(jefe, maestro)
+    else:
+        sembrar.sumar_equipo()
     print(f"\n  Panel de la demo (el enlace dura 30 minutos):\n  "
           f"{acceso.enlace(QUIEN['juan'], config.PANEL_URL or 'http://localhost:' + os.getenv('PORT', '8000'))}\n",
           flush=True)
