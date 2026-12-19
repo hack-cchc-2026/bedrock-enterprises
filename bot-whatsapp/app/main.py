@@ -179,7 +179,6 @@ async def procesar_audio(msg: dict, nombre: str | None):
             await whatsapp.enviar_texto(telefono, mensajes.AUDIO_VACIO, responder_a=msg_id)
             return
         if await panel.es_de_obra(telefono, msg_id, texto):
-            await whatsapp.enviar_texto(telefono, f"🗣️ Entendí: «{texto}»", responder_a=msg_id)
             await atender_obra(_como_texto(msg, texto))
             return
         datos = await extractor.analizar_texto(texto)

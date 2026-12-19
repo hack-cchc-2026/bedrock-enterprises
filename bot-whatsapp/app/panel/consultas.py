@@ -59,8 +59,8 @@ def _cobro(v, _dueno=True):
         t = f"*{v.corto}*: ya presentaste este cobro."
     if v.trabado:
         lotes = [x.lote for x in v.lotes.values() if x.estado == "respaldo"]
-        t += f" Falta el respaldo del {' y '.join(lotes)}. Con {'la foto' if len(lotes) == 1 else 'las fotos'} " \
-             f"sumas {pesos(v.trabado)}."
+        t += " " + " ".join(f"Del {lote}, {datos.que_falta(v.codigo, lote)}." for lote in lotes) \
+             + f" Con eso sumas {pesos(v.trabado)}."
     if v.esperando:
         t += f" Esperas el pago de {pesos(v.esperando)}."
     return t
@@ -70,7 +70,7 @@ def _falta(v, dueno):
     lineas = [f"*{v.corto}*: el corte es {cuando(v.fecha_corte)}."]
     for x in v.lotes.values():
         if x.estado == "respaldo":
-            lineas.append(f"{x.lote}: terminado, falta la foto o el acta"
+            lineas.append(f"{x.lote}: terminado, {datos.que_falta(v.codigo, x.lote)}"
                           + (f". Suma {pesos(x.vale)}." if dueno else "."))
         elif x.estado == "ejecucion":
             lineas.append(f"{x.lote}: va en {x.pct}%, faltan {numero(x.m2 * (100 - x.pct) / 100)} m².")
@@ -109,7 +109,7 @@ def _departamento(v, lote, dueno):
     t = f"El *{lote}* de {v.corto} " + {
         "pendiente": "todavía no empieza.",
         "ejecucion": f"va en {x.pct}%. Faltan {numero(x.m2 * (100 - x.pct) / 100)} m².",
-        "respaldo": "está terminado, pero falta la foto o el acta.",
+        "respaldo": f"está terminado, pero {datos.que_falta(v.codigo, x.lote)}.",
         "listo": "está terminado y con respaldo. Entra en este corte.",
         "reconocido": "ya se cobró en un corte anterior.",
         "bloqueado": f"no se puede trabajar. {x.motivo or ''}".rstrip()}[x.estado]

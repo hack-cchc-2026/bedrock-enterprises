@@ -90,7 +90,7 @@ def anotar_boleta(telefono: str, id_boleta: int, texto: str | None) -> str:
     with db.conexion() as con:
         if len(nombradas) == 1:
             con.execute("INSERT OR REPLACE INTO gasto_obra VALUES (?, ?)", (id_boleta, nombradas[0].codigo))
-            notas.append(f"🏗️ Obra: {datos.corto(nombradas[0].nombre)}")
+            notas.append(f"Obra: {datos.corto(nombradas[0].nombre)}")
         esta = con.execute("SELECT * FROM boletas WHERE id=?", (id_boleta,)).fetchone()
         clave = datos.clave_boleta(esta)
         previas = con.execute(
@@ -100,7 +100,7 @@ def anotar_boleta(telefono: str, id_boleta: int, texto: str | None) -> str:
     previa = next((b for b in previas if datos.clave_boleta(b) == clave), None)
     if previa:
         quien = "tú" if previa["telefono"] == telefono else datos.nombre(previa["telefono"])
-        notas.append(f"⚠️ Esta boleta ya la mandó {quien} {base.cuando(base.local(previa['recibido_en']).date())} "
+        notas.append(f"Esta boleta ya la mandó {quien} {base.cuando(base.local(previa['recibido_en']).date())} "
                      f"(N° {previa['id']}). No se suma dos veces.".replace("la mandó tú", "la mandaste tú"))
     return "\n\n" + "\n".join(notas) if notas else ""
 

@@ -219,6 +219,10 @@ def evidencias(codigo: str) -> dict[str, list[m.Evidencia]]:
     return salida
 
 
+def que_falta(codigo: str, lote: str) -> str:
+    return "falta revisar la foto que llegó" if lote in evidencias(codigo) else "falta la foto o el acta"
+
+
 # --- Cobro ----------------------------------------------------------------
 def _frenados(v) -> list[m.Frenado]:
     personas, salida = nombres(), []
@@ -230,8 +234,8 @@ def _frenados(v) -> list[m.Frenado]:
     return salida
 
 
-def _por_que_fuera(x) -> str:
-    return {"respaldo": "Está terminado, pero falta la foto o el acta.",
+def _por_que_fuera(codigo, x) -> str:
+    return {"respaldo": f"Está terminado, pero {que_falta(codigo, x.lote)}.",
             "ejecucion": f"Va en {x.pct}%. Entra cuando esté terminado.",
             "pendiente": "Todavía no empieza.",
             "bloqueado": x.motivo or "No se puede trabajar.",
@@ -250,7 +254,7 @@ def armar_cobro(v) -> m.Cobro:
         neto=r["neto_estimado"], trabado=v.trabado,
         entra=[m.LineaEntra(lote=x.lote, m2=x.m2, bruto=liquidar(x.area, plan)[0], respaldo=x.respaldo)
                for x in v.lotes.values() if x.estado == "listo"],
-        fuera=[m.LineaFuera(lote=x.lote, m2=x.m2, pct=x.pct, estado=x.estado, motivo=_por_que_fuera(x))
+        fuera=[m.LineaFuera(lote=x.lote, m2=x.m2, pct=x.pct, estado=x.estado, motivo=_por_que_fuera(v.codigo, x))
                for x in v.lotes.values() if x.estado != "listo"],
         frenados=_frenados(v), historial=[], observacion=None)
 
