@@ -1,0 +1,160 @@
+"""Servidor web que recibe los mensajes de WhatsApp (webhook).
+
+Flujo:
+  trabajador manda foto ──► Meta ──POST /webhook──► este servidor
+                                                    │ 1. responde 200 al tiro (si no, Meta reintenta)
+                                                    │ 2. en segundo plano: descarga la foto
+                                                    │ 3. se la pasa a Claude → datos de la boleta
+                                                    │ 4. guarda en SQLite
+                                                    └─► 5. le contesta al trabajador por WhatsApp
+"""
+import csv
+import io
+import logging
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse, StreamingResponse
+
+from . import config, db, extractor, mensajes, whatsapp
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("bot-boletas")
+
+@asynccontextmanager
+async def ciclo_de_vida(_app):
+    db.iniciar()
+    os.makedirs(config.ARCHIVOS_DIR, exist_ok=True)
+    yield
+
+
+app = FastAPI(title="Bot de boletas por WhatsApp", lifespan=ciclo_de_vida)
+
+
+@app.get("/")
+def salud():
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# 1) Verificación del webhook: Meta hace un GET una sola vez cuando lo configuras
+# ---------------------------------------------------------------------------
+@app.get("/webhook")
+def verificar(
+    modo: str = Query(None, alias="hub.mode"),
+    token: str = Query(None, alias="hub.verify_token"),
+    desafio: str = Query(None, alias="hub.challenge"),
+):
+    if modo == "subscribe" and token == config.WHATSAPP_VERIFY_TOKEN and desafio:
+        return PlainTextResponse(desafio)
+    raise HTTPException(status_code=403, detail="Token de verificación incorrecto")
+
+
+# ---------------------------------------------------------------------------
+# 2) Recepción de mensajes
+# ---------------------------------------------------------------------------
+@app.post("/webhook")
+async def recibir(request: Request, tareas: BackgroundTasks):
+    cuerpo = await request.body()
+    if not whatsapp.firma_valida(cuerpo, request.headers.get("X-Hub-Signature-256")):
+        raise HTTPException(status_code=401, detail="Firma inválida")
+
+    payload = await request.json()
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            valor = change.get("value", {})
+            nombres = {c["wa_id"]: c.get("profile", {}).get("name") for c in valor.get("contacts", [])}
+            for msg in valor.get("messages", []):  # "statuses" (entregado/leído) se ignoran
+                if db.marcar_visto(msg["id"]):
+                    tareas.add_task(procesar_mensaje, msg, nombres.get(msg["from"]))
+    return {"ok": True}
+
+
+async def procesar_mensaje(msg: dict, nombre: str | None):
+    telefono = msg["from"]
+    msg_id = msg["id"]
+    tipo = msg.get("type")
+
+    try:
+        await whatsapp.marcar_leido(msg_id)
+    except Exception:  # no es crítico
+        log.warning("No se pudo marcar como leído %s", msg_id)
+
+    if config.NUMEROS_PERMITIDOS and telefono not in config.NUMEROS_PERMITIDOS:
+        await whatsapp.enviar_texto(telefono, mensajes.NO_PERMITIDO)
+        return
+
+    # --- Comandos de texto ---
+    if tipo == "text":
+        texto = msg["text"]["body"].strip().lower()
+        if texto.startswith("resumen"):
+            await whatsapp.enviar_texto(telefono, mensajes.resumen(db.resumen_mes(telefono)))
+        elif texto.startswith("anular"):
+            await whatsapp.enviar_texto(telefono, mensajes.anulada(db.anular_ultima(telefono)))
+        else:
+            await whatsapp.enviar_texto(telefono, mensajes.AYUDA)
+        return
+
+    # --- Foto o documento (PDF / imagen mandada como archivo) ---
+    if tipo == "image":
+        media = msg["image"]
+    elif tipo == "document":
+        media = msg["document"]
+    else:
+        await whatsapp.enviar_texto(telefono, mensajes.TIPO_NO_SOPORTADO)
+        return
+
+    comentario = media.get("caption")
+    await whatsapp.enviar_texto(telefono, mensajes.PROCESANDO, responder_a=msg_id)
+    try:
+        contenido, mime = await whatsapp.descargar_media(media["id"])
+        archivo = _guardar_archivo(telefono, msg_id, contenido, mime)
+        datos = await extractor.analizar_boleta(contenido, mime, comentario)
+    except ValueError:
+        await whatsapp.enviar_texto(telefono, mensajes.TIPO_NO_SOPORTADO, responder_a=msg_id)
+        return
+    except Exception:
+        log.exception("Error procesando %s", msg_id)
+        await whatsapp.enviar_texto(telefono, mensajes.ERROR, responder_a=msg_id)
+        return
+
+    id_boleta = db.guardar_boleta(msg_id, telefono, nombre, archivo, datos)
+    log.info("Boleta %s de %s: total=%s", id_boleta, telefono, datos.get("monto_total"))
+    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta), responder_a=msg_id)
+
+
+def _guardar_archivo(telefono: str, msg_id: str, contenido: bytes, mime: str) -> str:
+    ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+           "application/pdf": "pdf"}.get(mime.split(";")[0], "bin")
+    carpeta = os.path.join(config.ARCHIVOS_DIR, telefono)
+    os.makedirs(carpeta, exist_ok=True)
+    nombre = f"{datetime.now():%Y%m%d_%H%M%S}_{msg_id[-10:]}.{ext}".replace("=", "")
+    ruta = os.path.join(carpeta, nombre)
+    with open(ruta, "wb") as f:
+        f.write(contenido)
+    return ruta
+
+
+# ---------------------------------------------------------------------------
+# 3) Exportar todo a CSV (para abrir en Excel). Protegido con ADMIN_TOKEN.
+#    Uso: https://tu-servidor/export.csv?token=EL_ADMIN_TOKEN
+# ---------------------------------------------------------------------------
+@app.get("/export.csv")
+def exportar(token: str = ""):
+    if not config.ADMIN_TOKEN or token != config.ADMIN_TOKEN:
+        raise HTTPException(status_code=403)
+    filas = db.todas()
+    buf = io.StringIO()
+    buf.write("\ufeff")  # BOM para que Excel lea bien los tildes
+    if filas:
+        w = csv.DictWriter(buf, fieldnames=list(filas[0].keys()), delimiter=";")
+        w.writeheader()
+        w.writerows(filas)
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=boletas.csv"},
+    )

@@ -1,0 +1,7 @@
+# Secretos y datos locales: nunca subir
+.env
+.venv/
+*.db
+archivos/
+__pycache__/
+.pytest_cache/
