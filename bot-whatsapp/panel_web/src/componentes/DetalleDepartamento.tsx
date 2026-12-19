@@ -12,7 +12,7 @@ function explicar(d: T['Departamento']) {
     case 'ejecucion': return `Lleva ${d.pct}%. Faltan ${metros(d.m2 * (1 - d.pct / 100))}. Entra al cobro cuando esté terminado y con respaldo.`
     case 'respaldo': return <>Está terminado, pero falta revisar la foto o el acta. Con eso sumas <strong>{pesos(d.vale_neto)}</strong> a este cobro.</>
     case 'listo': return d.en_cobro ? 'Terminado y con respaldo. Ya va dentro de un cobro aprobado.' : <>Terminado y con respaldo. Aporta <strong>{pesos(d.vale_neto)}</strong> a este cobro.</>
-    case 'reconocido': return 'Ya entró en un cobro anterior. BedRock no deja cobrarlo dos veces.'
+    case 'reconocido': return 'Ya entró en un cobro anterior. Catena no deja cobrarlo dos veces.'
     case 'bloqueado': return `${d.motivo || 'Alguien avisó que no se puede trabajar aquí.'}${d.pct ? ` Quedó en ${d.pct}%.` : ''}`
   }
 }
@@ -29,10 +29,11 @@ export function DetalleDepartamento({ obra, maestro, d }: { obra: string; maestr
   const nuevo = pct ?? d.pct
 
   return (
-    <aside id="detalle" aria-label={`Departamento ${d.lote}`} className="scroll-mt-20 border-t-8 bg-blanco p-[22px]" style={{ borderColor: E.color }}>
-      <p className="text-acero-2">Departamento</p>
-      <h2 className="text-[34px]">{d.lote}</h2>
-      <p className="my-2.5"><Etiqueta tono={d.estado} icono={E.icono}>{palabra(d)}</Etiqueta></p>
+    <aside id="detalle" aria-label={`Departamento ${d.lote}`} className="scroll-mt-20 bg-blanco p-6 max-sm:p-5">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <h2><span className="block text-cuerpo font-normal tracking-normal text-acero-2">Departamento</span>{d.lote}</h2>
+        <Etiqueta tono={d.estado} icono={E.icono}>{palabra(d)}</Etiqueta>
+      </div>
       <p>{explicar(d)}</p>
       {d.ultimo_mensaje && (
         <div className="dicho"><p>«{d.ultimo_mensaje.texto}»</p><p className="text-chico text-acero-2">{d.ultimo_mensaje.quien}, {momento(d.ultimo_mensaje.creado_en)}</p></div>
@@ -52,7 +53,7 @@ export function DetalleDepartamento({ obra, maestro, d }: { obra: string; maestr
             <>
               <button type="button" className="boton boton-fuerte" disabled={accion.isPending} onClick={() => hacer(pedirFoto(obra, d.lote))}>Pedir foto a {pila(maestro)}</button>
               {revisando
-                ? <fieldset className="grid gap-2 border-l-8 border-listo pl-3.5"><legend className="mb-2 font-semibold">¿Qué revisaste?</legend>
+                ? <fieldset className="grid gap-2 border border-linea p-3.5"><legend className="px-1.5 font-semibold">¿Qué revisaste?</legend>
                     {TIPOS_RESPALDO.map((t) => <button key={t} type="button" className="boton" disabled={accion.isPending} onClick={() => { revisarAhora(false); hacer(revisar(obra, d.lote, t)) }}>{BOTON_RESPALDO[t]}</button>)}
                   </fieldset>
                 : <button type="button" className="boton" onClick={() => revisarAhora(true)}>Ya lo revisé</button>}

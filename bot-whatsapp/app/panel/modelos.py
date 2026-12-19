@@ -59,15 +59,32 @@ class Aviso(BaseModel):
     creado_en: str
 
 
+class Actividad(BaseModel):
+    """`resultado` dice en palabras qué hizo Catena con el mensaje."""
+    id: str
+    quien: str
+    texto: str
+    creado_en: str
+    resultado: str
+    frenado: bool
+
+
+class ActividadObra(Actividad):
+    codigo: str
+    obra: str
+
+
 class Inicio(BaseModel):
     dueno: str
     hoy: date
     listo: int
     trabado: int
     esperando_pago: int
+    pagado: int
     tareas: list[Tarea]
     obras: list[ObraBreve]
     avisos: list[Aviso]
+    actividad: list[ActividadObra]
 
 
 # --- Obra -----------------------------------------------------------------
@@ -126,7 +143,7 @@ class LineaFuera(BaseModel):
 
 
 class Frenado(BaseModel):
-    """Algo que se quiso cobrar otra vez y BedRock no dejó pasar."""
+    """Algo que se quiso cobrar otra vez y Catena no dejó pasar."""
     lote: str
     bruto: int
     mensaje: Mensaje
@@ -200,16 +217,6 @@ class Reportero(BaseModel):
     nombre: str
     oficio: str
     ultimo_en: str
-
-
-class Actividad(BaseModel):
-    """`resultado` dice en palabras qué hizo BedRock con el mensaje."""
-    id: str
-    quien: str
-    texto: str
-    creado_en: str
-    resultado: str
-    frenado: bool
 
 
 class GastoObra(BaseModel):
@@ -338,12 +345,32 @@ class MensajeChat(BaseModel):
     texto: str
     foto: str | None
     creado_en: str
+    quien: str | None = Field(None, description="Solo en el chat del equipo")
 
 
 class Chat(BaseModel):
     lectura: Literal["claude", "reglas"]
     luis: list[MensajeChat]
     juan: list[MensajeChat]
+    equipo: list[MensajeChat]
+
+
+class PasoDia(BaseModel):
+    """Un paso del día simulado. El guion está en demo_dia.json."""
+    n: int
+    hora: str
+    quien: str
+    via: Literal["texto", "audio", "foto", "boleta", "panel", "cierre"]
+    texto: str
+    idea: str
+    obra: str
+    chat: Literal["luis", "juan", "equipo"]
+
+
+class Dia(BaseModel):
+    total: int
+    hecho: PasoDia | None
+    siguiente: PasoDia | None
 
 
 class MensajeEntrada(BaseModel):

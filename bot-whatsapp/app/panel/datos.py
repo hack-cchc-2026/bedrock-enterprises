@@ -77,6 +77,8 @@ def ver(plan: obras.Plan):
             "SELECT * FROM frentes WHERE obra=? AND bloqueado=1", (plan.codigo,))}
         cobro = con.execute("SELECT * FROM cobros WHERE obra=? AND corte=?",
                             (plan.codigo, plan.corte)).fetchone()
+        # También cuentan los cortes anteriores
+        suyos = con.execute("SELECT estado, neto FROM cobros WHERE obra=?", (plan.codigo,)).fetchall()
     r = obras.resumen(plan)
     inicio, termino = date.fromisoformat(ficha["inicio"]), date.fromisoformat(ficha["termino"])
     hoy = base.hoy()
@@ -117,7 +119,8 @@ def ver(plan: obras.Plan):
         faltan=round(faltan, 2), meta=round(faltan / max(1, dias_habiles(hoy, termino)), 2),
         listo=max(0, neto - ya_presentado),
         trabado=liquidar(listo + trabado, plan)[3] - neto, cobro=cobro,
-        esperando=cobro["neto"] if cobro and cobro["estado"] in ESPERANDO else 0)
+        esperando=sum(f["neto"] for f in suyos if f["estado"] in ESPERANDO),
+        pagado=sum(f["neto"] for f in suyos if f["estado"] == "pagado"))
 
 
 def mis_obras(tel: str, rol="responsable") -> list:
@@ -152,11 +155,13 @@ def primera_frase(t: str) -> str:
 
 def _resultado(r) -> str:
     if r["motivo"] == "Pendiente de interpretación":
-        return "BedRock lo está leyendo."
+        return "Catena lo está leyendo."
     if FRENADO in r["motivo"]:
         return f"Frenado: el {r['motivo'].split()[0]} ya se cobró en un corte anterior. No cambió nada."
     if r["motivo"] and r["lectura"] and r["lectura"]["incidencia"] and not r["lectura"]["avances"]:
         return f"Dejó abierto el problema: {primera_frase(r['lectura']['incidencia'])}."
+    if r["motivo"] == "Información incompleta":
+        return "Faltó decir el departamento o cuánto. Se le preguntó y no cambió nada."
     if r["motivo"]:
         return f"Hay que revisarlo. {r['motivo']}. No cambió nada."
     inc = (r["incremento"] or 0) / 100
@@ -165,6 +170,11 @@ def _resultado(r) -> str:
     if r["lectura"] and r["lectura"]["incidencia"]:
         partes.append(f"dejó abierto el problema: {primera_frase(r['lectura']['incidencia'])}")
     return " y ".join(partes) + "."
+
+
+def _actividad(personas, r) -> dict:
+    return dict(id=r["mensaje"], quien=_quien(personas, r["telefono"]), texto=r["original"], creado_en=r["recibido"],
+                resultado=_resultado(r), frenado=FRENADO in r["motivo"])
 
 
 def problemas(codigo: str) -> list[m.Problema]:
@@ -427,9 +437,7 @@ def obra(tel: str, codigo: str) -> m.Obra:
         corte=m.Corte(nombre=v.plan.corte, fecha=v.fecha_corte), maestro=nombre(maestro_de(v.plan)),
         tiene_plano=codigo == "boldos", etapas=_etapas(v), departamentos=deptos, cobro=cobro_de(v),
         problemas=problemas(codigo), reportaron_hoy=reportaron_hoy(codigo),
-        actividad=[m.Actividad(id=r["mensaje"], quien=_quien(personas, r["telefono"]), texto=r["original"],
-                               creado_en=r["recibido"], resultado=_resultado(r), frenado=FRENADO in r["motivo"])
-                   for r in rs[:12]],
+        actividad=[m.Actividad(**_actividad(personas, r)) for r in rs[:12]],
         gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)))
 
 
@@ -503,7 +511,9 @@ def inicio(tel: str) -> m.Inicio:
     return m.Inicio(
         dueno=nombre(tel), hoy=base.hoy(), listo=sum(v.listo for v in vistas),
         trabado=sum(v.trabado for v in vistas), esperando_pago=sum(v.esperando for v in vistas),
-        tareas=tareas(tel, vistas), avisos=avisos(tel),
+        pagado=sum(v.pagado for v in vistas), tareas=tareas(tel, vistas), avisos=avisos(tel),
+        actividad=[m.ActividadObra(codigo=v.codigo, obra=v.corto, **_actividad(nombres(), r)) for v, r in sorted(
+            ((v, r) for v in vistas for r in reportes(v.codigo)[:8]), key=lambda x: x[1]["recibido"], reverse=True)[:8]],
         obras=[m.ObraBreve(
             codigo=v.codigo, nombre=v.nombre, avance_pct=v.avance, esperado_pct=v.esperado, plazo=v.plazo,
             termino=v.termino, fecha_corte=v.fecha_corte, listo=v.listo,

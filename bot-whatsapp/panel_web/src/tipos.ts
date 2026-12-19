@@ -426,7 +426,7 @@ export interface components {
         };
         /**
          * Actividad
-         * @description `resultado` dice en palabras qué hizo BedRock con el mensaje.
+         * @description `resultado` dice en palabras qué hizo Catena con el mensaje.
          */
         Actividad: {
             /** Id */
@@ -441,6 +441,25 @@ export interface components {
             resultado: string;
             /** Frenado */
             frenado: boolean;
+        };
+        /** ActividadObra */
+        ActividadObra: {
+            /** Id */
+            id: string;
+            /** Quien */
+            quien: string;
+            /** Texto */
+            texto: string;
+            /** Creado En */
+            creado_en: string;
+            /** Resultado */
+            resultado: string;
+            /** Frenado */
+            frenado: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Obra */
+            obra: string;
         };
         /** AnularEntrada */
         AnularEntrada: {
@@ -527,6 +546,8 @@ export interface components {
             luis: components["schemas"]["MensajeChat"][];
             /** Juan */
             juan: components["schemas"]["MensajeChat"][];
+            /** Equipo */
+            equipo: components["schemas"]["MensajeChat"][];
         };
         /**
          * Cobro
@@ -703,7 +724,7 @@ export interface components {
         };
         /**
          * Frenado
-         * @description Algo que se quiso cobrar otra vez y BedRock no dejó pasar.
+         * @description Algo que se quiso cobrar otra vez y Catena no dejó pasar.
          */
         Frenado: {
             /** Lote */
@@ -766,12 +787,51 @@ export interface components {
             trabado: number;
             /** Esperando Pago */
             esperando_pago: number;
+            /** Pagado */
+            pagado: number;
             /** Tareas */
             tareas: components["schemas"]["Tarea"][];
             /** Obras */
             obras: components["schemas"]["ObraBreve"][];
             /** Avisos */
             avisos: components["schemas"]["Aviso"][];
+            /** Actividad */
+            actividad: components["schemas"]["ActividadObra"][];
+        };
+        /** Dia */
+        Dia: {
+            /** Total */
+            total: number;
+            hecho: components["schemas"]["PasoDia"] | null;
+            siguiente: components["schemas"]["PasoDia"] | null;
+        };
+        /**
+         * PasoDia
+         * @description Un paso del día simulado. El guion está en demo_dia.json.
+         */
+        PasoDia: {
+            /** N */
+            n: number;
+            /** Hora */
+            hora: string;
+            /** Quien */
+            quien: string;
+            /**
+             * Via
+             * @enum {string}
+             */
+            via: "texto" | "audio" | "foto" | "boleta" | "panel" | "cierre";
+            /** Texto */
+            texto: string;
+            /** Idea */
+            idea: string;
+            /** Obra */
+            obra: string;
+            /**
+             * Chat
+             * @enum {string}
+             */
+            chat: "luis" | "juan" | "equipo";
         };
         /** LineaEntra */
         LineaEntra: {
@@ -826,6 +886,11 @@ export interface components {
             foto: string | null;
             /** Creado En */
             creado_en: string;
+            /**
+             * Quien
+             * @description Solo en el chat del equipo
+             */
+            quien?: string | null;
         };
         /** MensajeEntrada */
         MensajeEntrada: {

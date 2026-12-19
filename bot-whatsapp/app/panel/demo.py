@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from .. import config, db, obras, terreno, transcriptor
+from .. import config, db, extractor, obras, terreno, transcriptor
 from . import acceso, base, consultas, registrar_entrada, sembrar
 from . import modelos as m
 
@@ -18,6 +18,7 @@ log = logging.getLogger("panel")
 
 QUIEN = {"juan": "00000000001", "luis": "00000000002"}
 _simulado: ContextVar[bool] = ContextVar("simulado", default=False)
+guion: ContextVar[dict] = ContextVar("guion", default={})  # lo que trae escrito cada paso de simular.py
 _claude_fallo = False
 
 
@@ -34,6 +35,8 @@ def iniciar():
         config.NUMEROS_PERMITIDOS = config.NUMEROS_PERMITIDOS | set(sembrar.PERSONAS)
     if not getattr(terreno.interpretar, "de_demo", False):
         terreno.interpretar = _con_respaldo(terreno.interpretar)
+        transcriptor.transcribir = _con_dictado(transcriptor.transcribir)
+        extractor.analizar_boleta = _con_boleta(extractor.analizar_boleta)
     if not base.ajuste("demo"):
         sembrar.sembrar()
     print(f"\n  Panel de la demo (enlace local, dura 30 minutos):\n  "
@@ -55,9 +58,34 @@ def _con_respaldo(original):
             except Exception as e:
                 _claude_fallo = True
                 log.warning("Claude no pudo leer el mensaje de la demo (%s): se usan reglas", type(e).__name__)
+        if "lectura" in guion.get():
+            return obras.Lectura.model_validate(guion.get()["lectura"])
         return leer_con_reglas(texto)
     interpretar.de_demo = True
     return interpretar
+
+
+def _con_dictado(original):
+    """Los audios del guion traen su texto: no hay una grabación que transcribir."""
+    async def transcribir(contenido, mime):
+        return guion.get()["dictado"] if "dictado" in guion.get() else await original(contenido, mime)
+    return transcribir
+
+
+def _con_boleta(original):
+    """Las boletas del guion las lee Claude. Sin Claude, se usan los datos con que se dibujó la imagen."""
+    async def analizar_boleta(contenido, mime, texto_extra=None):
+        if "boleta" not in guion.get():
+            return await original(contenido, mime, texto_extra)
+        if consultas.con_clave():
+            try:
+                leida = await original(contenido, mime, texto_extra)
+                if leida.get("es_documento_valido") and leida.get("legible"):
+                    return leida
+            except Exception as e:
+                log.warning("Claude no pudo leer la boleta del guion (%s)", type(e).__name__)
+        return dict(guion.get()["boleta"])
+    return analizar_boleta
 
 
 def leer_con_reglas(texto: str) -> obras.Lectura:
@@ -109,7 +137,13 @@ def media(media_id: str) -> tuple[bytes, str]:
 
 
 def mandar(tareas, como: str, texto="", contenido=b"", mime="") -> m.Hecho:
-    msg = {"id": f"sim-{uuid4().hex}", "from": QUIEN[como]}
+    tareas.add_task(_procesar, *recibir(QUIEN[como], texto, contenido, mime))
+    return m.Hecho(mensaje="Enviado")
+
+
+def recibir(tel: str, texto="", contenido=b"", mime="") -> tuple[dict, str]:
+    """Deja el mensaje recibido, igual que el webhook. Falta procesarlo."""
+    msg = {"id": f"sim-{uuid4().hex}", "from": tel}
     ruta = None
     if contenido:
         tipo = mime.split(";")[0].strip().lower()
@@ -135,8 +169,7 @@ def mandar(tareas, como: str, texto="", contenido=b"", mime="") -> m.Hecho:
         registrar_entrada(con, msg)
         if ruta:
             con.execute("UPDATE conversaciones SET archivo=? WHERE id=?", (str(ruta), msg["id"]))
-    tareas.add_task(_procesar, msg, sembrar.PERSONAS[QUIEN[como]][0])
-    return m.Hecho(mensaje="Enviado")
+    return msg, sembrar.PERSONAS[tel][0]
 
 
 async def _procesar(msg, nombre):
@@ -149,6 +182,8 @@ def chat(_tel: str) -> m.Chat:
     # Con un jefe real, los avisos de los maestros le llegan a él: aquí se ven igual
     jefes = {p.responsable for p in obras.asignaciones(QUIEN["juan"], "responsable")} | {QUIEN["juan"]}
 
+    otros = [t for t in sembrar.PERSONAS if t not in QUIEN.values()]
+
     def de(telefonos):
         marcas = ",".join("?" * len(telefonos))
         with db.conexion() as con:
@@ -156,11 +191,38 @@ def chat(_tel: str) -> m.Chat:
                                     ORDER BY creado_en DESC LIMIT 60""", tuple(telefonos)).fetchall()
         return [m.MensajeChat(
             id=f["id"], direccion=f["direccion"], tipo=f["tipo"], texto=f["texto"], creado_en=f["creado_en"],
-            foto=f"/panel/api/archivo/c{f['id']}" if f["archivo"] and f["tipo"] == "image" else None)
+            foto=f"/panel/api/archivo/c{f['id']}" if f["archivo"] and f["tipo"] == "image" else None,
+            quien=sembrar.PERSONAS[f["telefono"]][0] if f["telefono"] in otros else None)
             for f in reversed(filas)]
 
     return m.Chat(lectura="claude" if consultas.con_clave() and not _claude_fallo else "reglas",
-                  luis=de([QUIEN["luis"]]), juan=de(sorted(jefes)))
+                  luis=de([QUIEN["luis"]]), juan=de(sorted(jefes)), equipo=de(otros))
+
+
+def dia() -> m.Dia:
+    from . import simular
+    lista, n = simular.pasos(), simular.paso_actual()
+    chats = {tel: como for como, tel in QUIEN.items()}
+
+    def paso(i):
+        if not 0 <= i < len(lista):
+            return None
+        p = lista[i]
+        return m.PasoDia(n=i + 1, hora=p["hora"], via=p["via"], texto=p["texto"], idea=p["idea"], obra=p["ver"],
+                         quien="Catena" if p["via"] == "cierre" else sembrar.PERSONAS[p["quien"]][0],
+                         chat=chats.get(p["quien"], "equipo"))
+
+    return m.Dia(total=len(lista), hecho=paso(n - 1), siguiente=paso(n))
+
+
+async def avanzar() -> m.Hecho:
+    from . import simular
+    token = _simulado.set(True)
+    try:
+        hizo = await simular.avanzar()
+    finally:
+        _simulado.reset(token)
+    return m.Hecho(mensaje="Paso listo." if hizo else "El día ya terminó. Reinicia la demo para repetirlo.")
 
 
 def reiniciar() -> m.Hecho:
@@ -171,4 +233,4 @@ def reiniciar() -> m.Hecho:
 async def cierre() -> m.Hecho:
     from . import vigia
     await vigia.avisar(QUIEN["juan"], vigia.texto_cierre(QUIEN["juan"]))
-    return m.Hecho(mensaje="Son las 18:00. BedRock le mandó el cierre del día a Juan.")
+    return m.Hecho(mensaje="Son las 18:00. Catena le mandó el cierre del día a Juan.")

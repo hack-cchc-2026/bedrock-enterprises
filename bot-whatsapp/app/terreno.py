@@ -126,6 +126,10 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
         await whatsapp.enviar_texto(telefono, panel.para_maestro(plan, motivo, lectura))
     if not notificar or not permitido(plan.responsable):
         return True
+    aviso = panel.para_dueno(plan, telefono, motivo, lectura)
+    if aviso:
+        await whatsapp.enviar_texto(plan.responsable, aviso)
+        return True
     lineas = [f"Reporte de •••{telefono[-4:]}"]
     if motivo:
         lineas.append(f"Revisar: {motivo}. Sin cambios en los metros.")

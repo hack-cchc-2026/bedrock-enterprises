@@ -149,3 +149,51 @@ def _respuesta(plan, motivo, lectura) -> str:
         return f"Uno de esos departamentos no está en {obra}, así que no anoté nada. ¿Me repites los números?"
     return ("No me quedó claro y no anoté nada. ¿Qué departamento es y cuánto está hecho? "
             "Por ejemplo: «202 terminado, 204 a la mitad».")
+
+
+# --- Avisos al dueño ------------------------------------------------------
+def _como_va(v) -> str:
+    t = f"La obra va en {base.numero(round(v.avance))}%."
+    if v.listo:
+        t += f" Listo para cobrar: {base.pesos(v.listo)}."
+    if v.trabado:
+        lotes = [x.lote for x in v.lotes.values() if x.estado == "respaldo"]
+        t += (f"\nSin respaldo: {' y '.join(lotes)}. Cuando " + ("lo revises" if len(lotes) == 1 else "los revises")
+              + f" sumas {base.pesos(v.trabado)}.")
+    return t
+
+
+def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None) -> str | None:
+    """None si la obra no tiene ficha en el panel: ahí sigue el resumen del piloto."""
+    v = datos.ver(plan)
+    if not v:
+        return None
+    lineas = [f"*{datos.nombre(telefono)}* escribió de {v.corto}:"]
+    if not motivo:
+        for a in lectura.avances:
+            x = v.lotes[a.departamento]
+            falta = base.numero(x.m2 * (100 - x.pct) / 100)
+            lineas.append(f"{x.lote} terminado" if x.pct == 100 else f"{x.lote} va en {x.pct}%, faltan {falta} m²")
+    elif datos.FRENADO in motivo:
+        lineas.append(f"Dice que terminó el {motivo.split()[0]}, pero ya se cobró en un corte anterior. Lo frené.")
+    elif not (lectura and lectura.incidencia.strip()):
+        lineas.append("No quedó claro. Le pregunté y no cambié nada." if motivo == "Información incompleta"
+                      else f"{motivo}. No cambié nada.")
+    if lectura and lectura.incidencia.strip():
+        lineas.append(f"Problema: {datos.primera_frase(lectura.incidencia)}")
+    return "\n".join(lineas) + "\n\n" + _como_va(v)
+
+
+def aviso_foto(msg_id: str, telefono: str) -> tuple[str, str] | None:
+    """A quién avisarle que llegó una foto de algo terminado que nadie ha revisado."""
+    with db.conexion() as con:
+        filas = con.execute("SELECT obra, lote FROM evidencias WHERE mensaje=?", (msg_id,)).fetchall()
+    plan = next((p for p in planes_de(telefono) if filas and p.codigo == filas[0]["obra"]), None)
+    v = datos.ver(plan) if plan else None
+    if not v or plan.responsable == telefono:
+        return None
+    lotes = [v.lotes[f["lote"]] for f in filas if v.lotes[f["lote"]].estado == "respaldo"]
+    if not lotes:
+        return None
+    return plan.responsable, (f"*{datos.nombre(telefono)}* mandó la foto del {' y del '.join(x.lote for x in lotes)} en "
+                              f"{v.corto}. Revísala en el panel: con eso sumas {base.pesos(sum(x.vale for x in lotes))}.")

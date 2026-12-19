@@ -39,3 +39,9 @@ export function saludo(): string {
   const h = Number(hora(Date.now()).slice(0, 2))
   return h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'
 }
+
+/** «Sábado 19 de diciembre» */
+export function hoyHablado(iso: string): string {
+  const t = mediodia(iso).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}

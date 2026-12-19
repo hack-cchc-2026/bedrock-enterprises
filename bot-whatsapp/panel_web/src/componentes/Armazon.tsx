@@ -2,56 +2,75 @@ import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Toaster } from 'sonner'
 import { ErrorApi, useDatos, type T } from '../api'
+import { PLAZO, ESTADO } from '../estados'
 import { Entrar } from './Entrar'
-import { Icono, type NombreIcono } from './Icono'
+import { Icono, Marca, type NombreIcono } from './Icono'
 import { Preguntar } from './Preguntar'
 
 const SECCIONES: [string, NombreIcono, string][] = [['/', 'casa', 'Inicio'], ['/obras', 'obra', 'Obras'], ['/cobros', 'plata', 'Cobros'], ['/gastos', 'boleta', 'Gastos']]
+const ABAJO = 'flex min-h-[64px] w-full flex-col items-center justify-center gap-1 text-chico leading-none text-acero-2'
 
 export function Armazon() {
   const sesion = useDatos<T['Sesion']>('/sesion', 60_000)
+  const inicio = useDatos<T['Inicio']>('/inicio', 10_000)
   const { pathname } = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [pathname])
   const afuera = sesion.error instanceof ErrorApi && sesion.error.estado === 401
-
-  const menu = (arriba: boolean) => SECCIONES.map(([ruta, icono, nombre]) => (
-    <NavLink key={ruta} to={ruta} end={ruta === '/'} className={arriba
-      ? 'flex min-h-16 items-center gap-2 border-b-5 border-transparent px-4 font-semibold text-[#d5dce1] aria-[current=page]:border-cono aria-[current=page]:text-blanco max-md:px-2.5'
-      : 'flex min-h-[66px] flex-col items-center justify-center gap-[3px] border-t-5 border-transparent text-chico font-semibold text-acero-2 aria-[current=page]:border-cono aria-[current=page]:text-acero'}>
-      <Icono n={icono} className={arriba ? undefined : 'size-6'} /> {nombre}
-    </NavLink>
-  ))
+  // La demo se proyecta: usa todo el ancho y deja el menú fuera.
+  const proyectando = pathname === '/demo' && !afuera
 
   return (
-    <>
-      <header className="sticky top-0 z-5 bg-acero text-blanco print:hidden">
-        <div className="mx-auto flex min-h-16 max-w-[1180px] items-center gap-7 px-5 max-md:gap-3">
-          <Link to="/" className="flex min-h-[48px] items-center gap-2.5 font-titulo text-[26px] leading-none font-bold">
-            <svg viewBox="0 0 22 22" className="size-[22px]" aria-hidden="true"><path fill="#fff" d="M0 0h10v10H0zM12 0h10v10H12z" /><path fill="var(--color-cono)" d="M0 12h22v10H0z" /></svg>BedRock
-          </Link>
-          {!afuera && <nav className="flex flex-1 gap-1 max-sm:hidden" aria-label="Secciones">{menu(true)}</nav>}
-          <span className="ml-auto max-md:sm:hidden">{sesion.data?.nombre}</span>
-          {!afuera && sesion.data && <Preguntar />}
-        </div>
-      </header>
-      {sesion.data?.demo && (
-        <div className="bg-respaldo-c px-5 text-center text-chico print:text-left">
-          Datos ficticios de demostración. <Link to="/demo" className="inline-flex min-h-[48px] items-center font-semibold underline print:hidden">Abrir la demo</Link>
-        </div>
+    <div className={proyectando || afuera ? '' : 'sm:grid sm:grid-cols-[228px_minmax(0,1fr)] max-md:sm:grid-cols-[84px_minmax(0,1fr)] print:block'}>
+      {!proyectando && !afuera && (
+        <aside className="sticky top-0 flex h-dvh flex-col border-r border-linea bg-blanco px-3 py-5 max-sm:hidden max-md:px-2 print:hidden">
+          <Link to="/" aria-label="Catena, inicio" className="flex min-h-[44px] items-center px-3 max-md:justify-center max-md:overflow-hidden max-md:px-0 max-md:[&>span]:w-[31px] max-md:[&>span]:overflow-hidden"><Marca /></Link>
+          <nav className="mt-6 grid gap-1" aria-label="Secciones">{SECCIONES.map(([ruta, icono, nombre]) => (
+            <NavLink key={ruta} to={ruta} end={ruta === '/'} className="flex min-h-[48px] items-center gap-3 rounded-[4px] px-3 text-acero-2 hover:bg-hormigon aria-[current=page]:bg-muro aria-[current=page]:font-semibold aria-[current=page]:text-acero max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:px-0 max-md:py-2 max-md:text-chico">
+              <Icono n={icono} className="size-[22px]" /> {nombre}
+            </NavLink>
+          ))}</nav>
+          {inicio.data && (
+            <div className="mt-6 border-t border-linea pt-5 max-md:hidden">
+              <p className="px-3 text-chico text-acero-2">Mis obras</p>
+              <ul className="mt-1.5">{inicio.data.obras.map((o) => (
+                <li key={o.codigo}><NavLink to={`/obras/${o.codigo}`} className="flex min-h-[44px] items-center gap-2.5 rounded-[4px] px-3 leading-tight hover:bg-hormigon aria-[current=page]:font-semibold">
+                  <i className="size-2.5 flex-none" style={{ background: ESTADO[PLAZO[o.plazo].tono].color }} /><span>{o.nombre}<span className="sr-only">, {PLAZO[o.plazo].nombre}</span></span>
+                </NavLink></li>
+              ))}</ul>
+            </div>
+          )}
+          <div className="mt-auto grid gap-3">
+            <Preguntar className="boton w-full max-md:flex-col max-md:gap-0.5 max-md:px-0 max-md:text-chico" />
+            <p className="px-3 text-acero-2 max-md:hidden">{sesion.data?.nombre}</p>
+          </div>
+        </aside>
       )}
-      <main className="mx-auto max-w-[1180px] px-5 pt-8 pb-[120px] max-sm:px-4 max-sm:pt-[22px] max-sm:pb-[170px] print:p-0">
-        {afuera ? <Entrar /> : <Outlet />}
-      </main>
-      {!afuera && <nav className="fixed inset-x-0 bottom-0 z-7 grid grid-cols-4 border-t-2 border-losa bg-blanco sm:hidden print:hidden" aria-label="Secciones">{menu(false)}</nav>}
-      <Toaster position="bottom-center" mobileOffset={{ bottom: 150 }} offset={{ bottom: 32 }} containerAriaLabel="Avisos" toastOptions={{
+      <div className="min-w-0">
+        {!proyectando && <header className="flex min-h-[60px] items-center justify-between gap-3 border-b border-linea bg-blanco px-4 sm:hidden print:hidden"><Link to="/"><Marca /></Link><span className="text-acero-2">{sesion.data?.nombre}</span></header>}
+        {sesion.data?.demo && !proyectando && (
+          <p className="flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 border-b border-linea bg-blanco px-5 text-center text-chico text-acero-2 print:border-0">
+            Datos ficticios de demostración. <Link to="/demo" className="inline-flex min-h-[44px] items-center font-semibold text-acero underline underline-offset-4 print:hidden">Abrir la demo</Link>
+          </p>
+        )}
+        <main className={proyectando ? '' : 'mx-auto max-w-[1240px] px-8 pt-8 pb-20 max-md:px-6 max-sm:px-4 max-sm:pt-6 max-sm:pb-[110px] print:p-0'}>
+          {afuera ? <Entrar /> : <Outlet />}
+        </main>
+      </div>
+      {!afuera && !proyectando && (
+        <nav className="fixed inset-x-0 bottom-0 z-7 grid grid-cols-5 border-t border-losa bg-blanco sm:hidden print:hidden" aria-label="Secciones">
+          {SECCIONES.map(([ruta, icono, nombre]) => <NavLink key={ruta} to={ruta} end={ruta === '/'} className={`${ABAJO} aria-[current=page]:bg-muro aria-[current=page]:font-semibold aria-[current=page]:text-acero`}><Icono n={icono} className="size-6" /> {nombre}</NavLink>)}
+          <Preguntar className={ABAJO} />
+        </nav>
+      )}
+      <Toaster position="bottom-center" mobileOffset={{ bottom: 84 }} offset={{ bottom: 28 }} containerAriaLabel="Avisos" toastOptions={{
         unstyled: true,
         classNames: {
-          toast: 'flex w-full items-center gap-4 rounded-[6px] bg-acero px-5 py-3.5 text-blanco font-texto print:hidden',
+          toast: 'flex w-full items-center gap-4 rounded-[4px] bg-acero px-5 py-3 text-blanco font-texto print:hidden',
           title: 'text-cuerpo leading-snug',
-          actionButton: 'ml-auto min-h-[48px] flex-none rounded-[4px] bg-blanco px-4 text-cuerpo font-semibold text-acero',
-          error: 'border-l-8 border-bloqueado',
+          actionButton: 'ml-auto min-h-[44px] flex-none rounded-[4px] bg-blanco px-4 text-cuerpo font-semibold text-acero',
+          error: 'border-l-6 border-bloqueado',
         },
       }} />
-    </>
+    </div>
   )
 }

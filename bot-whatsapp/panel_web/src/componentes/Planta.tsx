@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
-import { ESTADO, palabra } from '../estados'
+import { palabra } from '../estados'
 import type { T } from '../api'
+import { Palmetas } from './Palmetas'
 
 /* Planta tipo real de ARQ-01 (30 x 9 m más pasillo). Cada recinto: nombre, x, y, ancho, alto en metros. */
 type Recinto = [string, number, number, number, number]
@@ -12,22 +13,12 @@ const TIPOS: Record<'A' | 'B', Recinto[]> = {
 const DEPTOS = [['01', 0, 'A'], ['02', 6.5, 'B'], ['03', 17, 'B'], ['04', 23.5, 'A']] as const
 /* El eje Y del plano va hacia arriba, por eso se invierte. */
 const arriba = (y: number, h: number) => 10.5 - y - h
-const C = 5, F = 9
-
-function Bano({ x, y, w, h, d }: { x: number; y: number; w: number; h: number; d: T['Casilla'] }) {
-  const puestas = Math.round((d.pct * C * F) / 100), a = w / C, b = h / F
-  return Array.from({ length: C * F }, (_, k) => (
-    <rect key={k} x={x + (k % C) * a + 0.03} y={y + (F - 1 - Math.floor(k / C)) * b + 0.03} width={a - 0.06} height={b - 0.06}
-      fill={k < puestas ? ESTADO[d.estado].relleno : '#fff'} stroke={k < puestas ? 'none' : '#B9C0C5'} strokeWidth=".03" />
-  ))
-}
-
 export function Planta({ deptos, piso, elegido, alElegir }: { deptos: T['Casilla'][]; piso: string; elegido: string; alElegir: (lote: string) => void }) {
   return (
-    <div className="overflow-x-auto bg-blanco p-3.5" tabIndex={0} role="region" aria-label="Plano, se puede mover hacia los lados">
-      <svg className="block w-full min-w-[750px] font-texto" viewBox="-.2 -.1 30.4 12.9" role="group" aria-label={`Planta del piso ${piso} con el avance de los baños`}>
-        <rect width="30" height="1.5" fill="#ECEEEF" />
-        <text x="15" y="1" fontSize=".66" textAnchor="middle" fill="#4D5B66">Pasillo exterior</text>
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Plano, se puede mover hacia los lados">
+      <svg className="block w-full min-w-[620px] font-plano" viewBox="-.2 -.1 30.4 12.9" role="group" aria-label={`Planta del piso ${piso} con el avance de los baños`}>
+        <rect width="30" height="1.5" fill="none" stroke="var(--color-veta)" strokeWidth=".06" />
+        <text x="15" y="1" fontSize=".66" textAnchor="middle" fill="var(--color-niebla)">Pasillo exterior</text>
         {DEPTOS.map(([u, x0, tipo]) => {
           const d = deptos.find((x) => x.lote === piso + u)
           if (!d) return null
@@ -40,24 +31,24 @@ export function Planta({ deptos, piso, elegido, alElegir }: { deptos: T['Casilla
                 const x = x0 + x1, yy = arriba(y, h), cx = x + w / 2, cy = yy + h / 2 + 0.15
                 return (
                   <g key={n}>
-                    <rect x={x} y={yy} width={w} height={h} fill="#fff" stroke="#9AA4AB" strokeWidth=".06" />
-                    {n.startsWith('Baño') ? <Bano x={x} y={yy} w={w} h={h} d={d} />
-                      : n !== 'Acceso' && <text x={cx} y={cy} fontSize=".66" textAnchor="middle" fill="#4D5B66" transform={h > 5 ? `rotate(-90 ${cx} ${cy - 0.1})` : undefined}>{n}</text>}
+                    <rect x={x} y={yy} width={w} height={h} fill="var(--color-hondo)" stroke="var(--color-veta)" strokeWidth=".06" />
+                    {n.startsWith('Baño') ? <Palmetas pct={d.pct} estado={d.estado} x={x} y={yy} w={w} h={h} columnas={5} filas={9} junta={0.035} />
+                      : n !== 'Acceso' && <text x={cx} y={cy} fontSize=".66" textAnchor="middle" fill="var(--color-niebla)" transform={h > 5 ? `rotate(-90 ${cx} ${cy - 0.1})` : undefined}>{n}</text>}
                   </g>
                 )
               })}
-              <rect x={x0} y="1.5" width="6.5" height="9" fill="none" stroke="#1B2730" strokeWidth={es ? 0.3 : 0.15} />
-              <rect x={x0} y="10.7" width="6.5" height="2" fill={es ? '#1B2730' : '#ECEEEF'} />
-              <g textAnchor="middle" fill={es ? '#fff' : '#1B2730'} className="font-titulo">
-                <text x={x0 + 3.25} y="11.6" fontSize=".95" fontWeight="700">{d.lote}</text>
+              <rect x={x0} y="1.5" width="6.5" height="9" fill="none" stroke={es ? '#fff' : 'var(--color-niebla)'} strokeWidth={es ? 0.26 : 0.1} />
+              <rect x={x0} y="10.7" width="6.5" height="2" fill={es ? '#fff' : 'var(--color-hondo)'} />
+              <g textAnchor="middle" fill={es ? 'var(--color-acero)' : '#fff'}>
+                <text x={x0 + 3.25} y="11.6" fontSize="1" fontWeight="600">{d.lote}</text>
                 <text x={x0 + 3.25} y="12.4" fontSize=".72" fontWeight="600">{palabra(d)}</text>
               </g>
             </g>
           )
         })}
-        <rect x="13" y="1.5" width="4" height="9" fill="#DDE1E4" stroke="#1B2730" strokeWidth=".15" />
-        {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M13.3 ${10 - i * 0.28}h3.4`} stroke="#66747F" strokeWidth=".05" />)}
-        <text x="15" y="5" fontSize=".66" textAnchor="middle" fill="#1B2730">Escalera</text>
+        <rect x="13" y="1.5" width="4" height="9" fill="none" stroke="var(--color-niebla)" strokeWidth=".1" />
+        {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M13.3 ${10 - i * 0.28}h3.4`} stroke="var(--color-veta)" strokeWidth=".05" />)}
+        <text x="15" y="5" fontSize=".66" textAnchor="middle" fill="var(--color-niebla)">Escalera</text>
       </svg>
     </div>
   )

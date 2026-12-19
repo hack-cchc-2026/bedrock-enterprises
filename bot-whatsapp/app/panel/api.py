@@ -176,6 +176,16 @@ def demo_reiniciar(tel: Dueno):
     return demo.reiniciar()
 
 
+@api.get("/demo/dia", response_model=m.Dia, dependencies=DEMO)
+def demo_dia(request: Request, tel: Dueno):
+    return con_etag(request, demo.dia())
+
+
+@api.post("/demo/dia", response_model=m.Hecho, dependencies=DEMO + ACCION)
+async def demo_avanzar(tel: Dueno):
+    return await demo.avanzar()
+
+
 @api.post("/demo/cierre", response_model=m.Hecho, dependencies=DEMO + ACCION)
 async def demo_cierre(tel: Dueno):
     return await demo.cierre()

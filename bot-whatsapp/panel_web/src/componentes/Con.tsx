@@ -9,7 +9,7 @@ export function Con<D>({ datos: q, children }: { datos: UseQueryResult<D, Error>
   if (q.error instanceof ErrorApi && q.error.estado === 401) return <Entrar />
   if (q.data === undefined)
     return q.error
-      ? <div role="alert" className="bg-blanco p-6"><h2>No se pudo abrir</h2><p className="mt-2">{q.error.message}</p>
+      ? <div role="alert" className="panel p-6"><h2>No se pudo abrir</h2><p className="mt-2">{q.error.message}</p>
           <button type="button" className="boton mt-4" onClick={() => q.refetch()}>Intentar de nuevo</button></div>
       : <p role="status" className="text-acero-2">Buscando tus datos…</p>
   return (

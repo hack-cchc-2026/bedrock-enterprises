@@ -18,11 +18,13 @@ function Fila({ t, fuerte }: { t: T['Tarea']; fuerte: boolean }) {
     if (tipo === 'resolver' && problema != null) accion.mutate(resolver(problema, obra))
   }
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-l-8 bg-blanco px-[22px] py-5 max-sm:grid-cols-1" style={{ borderColor: ESTADO[t.tono].color }}>
-      <h3><Icono n={ICONO[t.tipo]} /> {t.titulo}</h3>
-      <p className="text-acero-2">{t.consecuencia}</p>
-      <button type="button" disabled={accion.isPending} onClick={hacer}
-        className={`boton sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:min-w-[190px] ${fuerte ? 'boton-fuerte' : ''}`}>{t.boton}</button>
+    <li className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-6 py-4 max-sm:grid-cols-[44px_minmax(0,1fr)] max-sm:px-4">
+      <span className="grid size-11 place-items-center rounded-[4px]" style={{ background: ESTADO[t.tono].claro }}><Icono n={ICONO[t.tipo]} className="size-[22px]" /></span>
+      <div>
+        <h3 className="leading-snug">{t.titulo}</h3>
+        <p className="leading-snug text-acero-2">{t.consecuencia}</p>
+      </div>
+      <button type="button" disabled={accion.isPending} onClick={hacer} className={`boton sm:min-w-[172px] max-sm:col-span-full ${fuerte ? 'boton-fuerte' : ''}`}>{t.boton}</button>
     </li>
   )
 }
@@ -30,11 +32,15 @@ function Fila({ t, fuerte }: { t: T['Tarea']; fuerte: boolean }) {
 export function PorResolver({ tareas }: { tareas: T['Tarea'][] }) {
   const [todas, verTodas] = useState(false)
   const sobran = tareas.length - 4
-  if (!tareas.length) return <p className="bg-blanco p-[22px]"><Icono n="check" /> Todo al día. Cuando algo necesite tu decisión, aparece aquí.</p>
   return (
-    <div>
-      <ul className="grid gap-2.5">{(todas ? tareas : tareas.slice(0, 4)).map((t, i) => <Fila key={t.id} t={t} fuerte={!i} />)}</ul>
-      {sobran > 0 && <button type="button" className="boton mt-3.5" aria-expanded={todas} onClick={() => verTodas(!todas)}>{todas ? 'Ver menos' : `Ver ${sobran} más`}</button>}
-    </div>
+    <section className="panel">
+      <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-3 max-sm:px-4">
+        <h2>Por resolver</h2>
+        {sobran > 0 && <button type="button" className="min-h-[44px] font-semibold underline underline-offset-4" aria-expanded={todas} onClick={() => verTodas(!todas)}>{todas ? 'Ver menos' : `Ver las ${tareas.length}`}</button>}
+      </div>
+      {tareas.length
+        ? <ul className="divide-y divide-linea border-t border-linea">{(todas ? tareas : tareas.slice(0, 4)).map((t, i) => <Fila key={t.id} t={t} fuerte={!i} />)}</ul>
+        : <p className="border-t border-linea px-6 py-6 max-sm:px-4"><Icono n="check" /> Todo al día. Cuando algo necesite tu decisión, aparece aquí.</p>}
+    </section>
   )
 }

@@ -103,6 +103,15 @@ def para_maestro(plan, motivo: str, lectura) -> str:
     return entrada.para_maestro(plan, motivo, lectura)
 
 
+def para_dueno(plan, telefono: str, motivo: str, lectura) -> str | None:
+    from . import entrada
+    try:
+        return entrada.para_dueno(plan, telefono, motivo, lectura)
+    except Exception:
+        log.exception("No se pudo redactar el aviso al dueño")
+        return None
+
+
 async def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> str:
     """Foto de avance ya guardada en disco. Devuelve la respuesta para el maestro.
 
@@ -110,7 +119,16 @@ async def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str
     """
     from . import acciones
     try:
-        return await asyncio.to_thread(acciones.guardar_evidencia, telefono, msg_id, archivo, texto)
+        respuesta = await asyncio.to_thread(acciones.guardar_evidencia, telefono, msg_id, archivo, texto)
     except Exception:
         log.exception("No se pudo guardar la evidencia %s", msg_id)
         return "Recibí la foto, pero no pude guardarla. Mándamela de nuevo, por favor."
+    try:
+        from .. import terreno, whatsapp
+        from . import entrada
+        aviso = await asyncio.to_thread(entrada.aviso_foto, msg_id, telefono)
+        if aviso and terreno.permitido(aviso[0]):
+            await whatsapp.enviar_texto(*aviso)
+    except Exception:
+        log.exception("No se pudo avisar que llegó la foto %s", msg_id)
+    return respuesta

@@ -30,18 +30,7 @@ FICHAS = {
 }
 OTRAS = json.loads("""[{"codigo":"aromos","nombre":"Mirador Los Aromos","corte":"Corte 02","responsable":"00000000001","maestros":["00000000004"],"precio_m2":8000,"devolucion_pct":10,"retencion_pct":5,"saldo_anticipo":256000,"superficies":{"101":32,"102":32,"103":32,"201":32,"202":32,"203":32,"301":32,"302":32,"303":32,"401":32,"402":32,"403":32},"anteriores":["101","102"],"respaldados":["103","201"]},
 {"codigo":"central","nombre":"Edificio Central","corte":"Corte 02","responsable":"00000000001","maestros":["00000000005"],"precio_m2":7800,"devolucion_pct":20,"retencion_pct":5,"saldo_anticipo":374400,"superficies":{"101":40,"102":40,"201":40,"202":40,"301":40,"302":40,"401":40,"402":40,"501":40,"502":40},"anteriores":["101","102","201","202"],"respaldados":["301","302","401","402"]}]""")
-# obra, teléfono, lote, %, días atrás, mensaje
-PARCIALES = [("aromos", "00000000004", "202", 80, 2, "El 202 va en 80%"),
-             ("central", "00000000005", "501", 50, 1, "Dejamos el 501 a la mitad")]
-# comercio, rut, folio, total, categoría, teléfono, obra, días atrás
-BOLETAS = [
-    ("Ferretería El Maestro (ejemplo)", "11.111.111-1", "10421", 86400, "materiales_herramientas", "00000000009", "boldos", 6),
-    ("Cerámicas del Sur (ejemplo)", "22.222.222-2", "5530", 214900, "materiales_herramientas", "00000000009", "aromos", 5),
-    ("Bencinera Ruta 5 (ejemplo)", "33.333.333-3", "78112", 35000, "combustible", "00000000005", "central", 4),
-    ("Colación Doña Rosa (ejemplo)", "44.444.444-4", "902", 18600, "alimentacion", "00000000004", "aromos", 3),
-    ("Ferretería El Maestro (ejemplo)", "11.111.111-1", "10421", 86400, "materiales_herramientas", "00000000003", "boldos", 2),
-    ("Arriendo de Herramientas Norte (ejemplo)", "55.555.555-5", "3347", 42000, "materiales_herramientas", "00000000002", None, 1),
-]
+HISTORIA = json.loads((Path(__file__).parent / "demo_historia.json").read_text("utf-8"))
 FOTOS = Path(__file__).parent / "demo_fotos"
 
 
@@ -68,6 +57,34 @@ def _borrar(con):
         con.execute("DELETE FROM avisos_enviados WHERE clave LIKE ?", (f"{codigo}:%",))
 
 
+def _historia(con, plan, hace):
+    """Los mensajes que llevaron la obra hasta donde está. Van directo a la bitácora, con su fecha."""
+    va = {}
+    for i, r in enumerate(x for x in HISTORIA["reportes"] if x["obra"] == plan.codigo):
+        cuando, inc, incremento = hace(r["dias"], r["hora"]).isoformat(), r.get("problema", ""), 0
+        for lote, pct in r["avances"].items():
+            area = round(plan.superficies[lote] * 100)
+            incremento += obras._instalado(area, pct) - obras._instalado(area, va.get(lote, 0))
+            va[lote] = pct
+        lectura = obras.Lectura(estado="claro", incidencia=inc, avances=[
+            obras.Avance(departamento=x, porcentaje_acumulado=p) for x, p in r["avances"].items()])
+        msg = f"demo-{plan.codigo}-{i}"
+        con.execute("""INSERT INTO reportes (mensaje, telefono, recibido, original, obra, motivo, lectura, incremento)
+                       VALUES (?, ?, ?, ?, ?, '', ?, ?)""",
+                    (msg, r["quien"], cuando, r["texto"], plan.codigo, lectura.model_dump_json(), incremento))
+        if inc:
+            con.execute("""INSERT INTO problemas (obra, mensaje, texto, resuelto_en, resuelto_por)
+                           VALUES (?, ?, ?, ?, ?)""", (plan.codigo, msg, inc, hace(r["resuelto"]).isoformat(), JUAN))
+    con.executemany("UPDATE lotes SET porcentaje=? WHERE obra=? AND lote=? AND porcentaje<100",
+                    [(p, plan.codigo, x) for x, p in va.items()])
+    for r in (x for x in HISTORIA["respaldos"] if x["obra"] == plan.codigo):
+        con.execute("UPDATE lotes SET respaldo=?, revisado_en=? WHERE obra=? AND lote=? AND respaldo IS NOT NULL",
+                    (r["respaldo"], hace(r["dias"]).isoformat(), plan.codigo, r["lote"]))
+        con.execute("INSERT INTO evidencias (mensaje, obra, lote, archivo, nota, creado_en) VALUES (NULL, ?, ?, ?, ?, ?)",
+                    (plan.codigo, r["lote"], str(FOTOS / r["foto"]), f"{r['lote']} terminado",
+                     hace(r["dias"], "12:40").isoformat()))
+
+
 def sembrar(jefe: str | None = None, maestro: str | None = None):
     previo = json.loads(base.ajuste("demo") or "null")
     if previo:
@@ -79,7 +96,11 @@ def sembrar(jefe: str | None = None, maestro: str | None = None):
         _borrar(con)
 
     hoy, dia = base.hoy(), timedelta(1)
-    hace = lambda dias, hora=17: (base.ahora().replace(hour=hora, minute=20) - dias * dia)  # noqa: E731
+
+    def hace(dias, hora="17:20"):
+        h, mi = hora.split(":")
+        return base.ahora().replace(hour=int(h), minute=int(mi), second=0, microsecond=0) - dias * dia
+
     for datos_plan in _planes():
         if jefe:
             datos_plan["responsable"] = jefe
@@ -94,16 +115,18 @@ def sembrar(jefe: str | None = None, maestro: str | None = None):
             con.executemany("INSERT OR IGNORE INTO equipo VALUES (?, ?, ?)", [
                 (plan.codigo, JUAN, "responsable"), *([(plan.codigo, LUIS, "maestro")] if plan.codigo == "boldos" else []),
                 *[(plan.codigo, t, "maestro") for t in EQUIPO[plan.codigo]]])
-            con.execute("UPDATE lotes SET respaldo='acta de recepción', revisado_en=? WHERE obra=? AND respaldo IS NOT NULL",
-                        (hace(3).isoformat(), plan.codigo))
             bruto, devolucion, retencion, neto = datos.liquidar(
                 round(sum(plan.superficies[x] for x in plan.anteriores) * 100), plan)
+            pasos = HISTORIA["cobros"][plan.codigo]
             cobro = con.execute(
                 """INSERT INTO cobros (obra, corte, estado, detalle, bruto, devolucion, retencion, neto)
-                   VALUES (?, 'Corte 01', 'pagado', ?, ?, ?, ?, ?)""",
-                (plan.codigo, json.dumps({"entra": sorted(plan.anteriores)}), bruto, devolucion, retencion, neto)).lastrowid
-            con.execute("INSERT INTO cobro_historial VALUES (?, 'pagado', 'Dato de ejemplo', 'Juan González', ?, NULL)",
-                        (cobro, hace(8).isoformat()))
+                   VALUES (?, 'Corte 01', ?, ?, ?, ?, ?, ?)""",
+                (plan.codigo, pasos[-1][0], json.dumps({"entra": sorted(plan.anteriores)}),
+                 bruto, devolucion, retencion, neto)).lastrowid
+            con.executemany("INSERT INTO cobro_historial VALUES (?, ?, ?, 'Juan González', ?, ?)", [
+                (cobro, estado, nota, hace(dias).isoformat(), lote[0] if lote else None)
+                for estado, dias, nota, *lote in pasos])
+            _historia(con, plan, hace)
     with db.conexion() as con:
         con.execute("INSERT INTO frentes VALUES ('aromos', '203', 1, ?, ?)",
                     ("La constructora todavía no entrega el departamento.", hace(4).isoformat()))
@@ -112,30 +135,20 @@ def sembrar(jefe: str | None = None, maestro: str | None = None):
         gente += [(maestro, *PERSONAS[LUIS])] if maestro else []
         con.executemany("INSERT OR REPLACE INTO personas VALUES (?, ?, ?)", gente)
 
-    for codigo, tel, lote, pct, dias, texto in PARCIALES:
-        msg = {"id": f"demo-{codigo}-{lote}", "from": tel, "type": "text", "text": {"body": texto}}
-        with db.conexion() as con:
-            obras.recibir(con, msg["id"], tel, texto)
-            base.anotar_entrada(con, msg)
-        obras.aplicar(msg["id"], obras.Lectura(estado="claro", incidencia="", avances=[
-            obras.Avance(departamento=lote, porcentaje_acumulado=pct)]))
-        with db.conexion() as con:
-            con.execute("UPDATE reportes SET recibido=? WHERE mensaje=?", (hace(dias).isoformat(), msg["id"]))
-            con.execute("UPDATE conversaciones SET creado_en=? WHERE id=?", (hace(dias).isoformat(), msg["id"]))
-
-    for i, (comercio, rut, folio, total, categoria, tel, codigo, dias) in enumerate(BOLETAS, 1):
-        foto = FOTOS / f"boleta{i}.png"
-        fecha = hace(dias, 13)
-        id_boleta = db.guardar_boleta(f"demo-boleta-{i}", tel, PERSONAS[tel][0], str(foto) if foto.exists() else None, {
+    for i, b in enumerate(HISTORIA["boletas"], 1):
+        fecha = hace(b["dias"], "13:20")
+        id_boleta = db.guardar_boleta(f"demo-boleta-{i}", b["quien"], PERSONAS[b["quien"]][0], str(FOTOS / b["foto"]), {
             "es_documento_valido": True, "legible": True, "tipo_documento": "boleta_electronica",
-            "rut_emisor": rut, "razon_social": comercio, "folio": folio, "fecha_emision": fecha.date().isoformat(),
-            "monto_total": total, "categoria": categoria, "observaciones": "Dato ficticio de la demo"})
+            "rut_emisor": b["rut"], "razon_social": b["comercio"], "folio": b["folio"],
+            "fecha_emision": fecha.date().isoformat(), "monto_total": b["total"], "categoria": b["categoria"],
+            "items": b["items"], "observaciones": "Dato ficticio de la demo"})
         with db.conexion() as con:
             con.execute("UPDATE boletas SET recibido_en=? WHERE id=?",
                         (fecha.replace(tzinfo=None).isoformat(timespec="seconds"), id_boleta))
-            if codigo:
-                con.execute("INSERT INTO gasto_obra VALUES (?, ?)", (id_boleta, codigo))
+            if b["obra"]:
+                con.execute("INSERT INTO gasto_obra VALUES (?, ?)", (id_boleta, b["obra"]))
     with db.conexion() as con:
+        con.execute("DELETE FROM panel_ajustes WHERE clave='demo_paso'")
         con.execute("INSERT OR REPLACE INTO panel_ajustes VALUES ('demo', ?)",
                     (json.dumps({"jefe": jefe, "maestro": maestro}),))
 

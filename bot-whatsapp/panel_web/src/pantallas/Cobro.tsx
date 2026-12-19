@@ -14,7 +14,7 @@ export function Cobro() {
   const { obra = '' } = useParams()
   return (
     <>
-      <Link to="/cobros" className="inline-flex min-h-[48px] items-center gap-2 text-acero-2 print:hidden"><Icono n="atras" /> Cobros</Link>
+      <Link to="/cobros" className="-mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-acero-2 hover:text-acero print:hidden"><Icono n="atras" /> Cobros</Link>
       <Con key={obra} datos={useDatos<T['Cobro']>(`/cobros/${obra}`)}>{(c) => <Vista c={c} />}</Con>
     </>
   )
@@ -24,15 +24,14 @@ function Vista({ c }: { c: T['Cobro'] }) {
   const E = COBRO[c.estado]
   return (
     <>
-      <h1>Estado de pago, {c.nombre}</h1>
-      <p className="mt-1 text-acero-2">{c.corte.nombre}. <span className="print:hidden">{corteHablado(c.corte.fecha)}. </span><span className="hidden print:inline">Corte del {c.corte.fecha.split('-').reverse().join('-')}. </span>Constructora: {c.constructora}</p>
-      <p className="my-4"><Etiqueta tono={E.tono} icono={E.icono}>{E.nombre}</Etiqueta></p>
+      <div className="flex flex-wrap items-end justify-between gap-3"><h1>Estado de pago, {c.nombre}</h1><Etiqueta tono={E.tono} icono={E.icono}>{E.nombre}</Etiqueta></div>
+      <p className="mt-1.5 mb-6 text-acero-2">{c.corte.nombre}. <span className="print:hidden">{corteHablado(c.corte.fecha)}. </span><span className="hidden print:inline">Corte del {c.corte.fecha.split('-').reverse().join('-')}. </span>Constructora: {c.constructora}</p>
       <Frenados frenados={c.frenados} />
       {c.observacion && <Observada o={c.observacion} />}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-7 max-md:grid-cols-1 print:block">
-        <div className="grid gap-7">
-          <section className="bg-blanco p-6 print:px-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6 max-md:grid-cols-1 print:block">
+        <div className="grid gap-6">
+          <section className="panel p-6 max-sm:p-5 print:px-0">
             <h2>Qué entra</h2>
             {c.entra.length ? (
               <table className="cuenta mt-3">
@@ -43,21 +42,21 @@ function Vista({ c }: { c: T['Cobro'] }) {
             <Cuenta c={c} />
           </section>
           {c.fuera.length > 0 && (
-            <section className="bg-blanco p-6 print:hidden">
+            <section className="panel p-6 max-sm:p-5 print:hidden">
               <h2>Qué queda fuera y por qué</h2>
               <ul className="mt-3 divide-y divide-linea">{c.fuera.map((l) => (
                 <li key={l.lote} className="flex items-start gap-3 py-3">
-                  <span className="mt-0.5 rounded-[4px] p-1" style={{ background: ESTADO[l.estado].claro }}><Icono n={ESTADO[l.estado].icono} /></span>
+                  <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-[4px]" style={{ background: ESTADO[l.estado].claro }}><Icono n={ESTADO[l.estado].icono} /></span>
                   <span><strong>{l.lote}</strong>, {metros(l.m2)}<span className="block text-acero-2">{l.motivo}</span></span>
                 </li>
               ))}</ul>
             </section>
           )}
         </div>
-        <aside className="grid gap-7 print:hidden">
+        <aside className="grid gap-6 print:hidden">
           <Pasos c={c} />
           {c.historial.length > 0 && (
-            <section className="bg-blanco p-6">
+            <section className="panel p-6 max-sm:p-5">
               <h2>Historia</h2>
               <ul className="mt-2 divide-y divide-linea">{c.historial.map((h, i) => (
                 <li key={i} className="py-3"><strong>{COBRO[h.estado].nombre}</strong>{h.nota && <span className="block">{h.nota}</span>}<span className="block text-chico text-acero-2">{h.quien}, {momento(h.creado_en)}</span></li>
@@ -66,7 +65,7 @@ function Vista({ c }: { c: T['Cobro'] }) {
           )}
         </aside>
       </div>
-      <p className="mt-10 hidden print:block">Preparado con BedRock. Monto estimado, sin IVA. {c.id ? '' : 'Borrador sin aprobar.'}</p>
+      <p className="mt-10 hidden print:block">Preparado con Catena. Monto estimado, sin IVA. {c.id ? '' : 'Borrador sin aprobar.'}</p>
     </>
   )
 }
@@ -81,12 +80,12 @@ function Pasos({ c }: { c: T['Cobro'] }) {
   const cerrar = () => abrir(null)
 
   return (
-    <section className="grid gap-2.5 bg-blanco p-6">
+    <section className="grid gap-2.5 panel p-6 max-sm:p-5">
       <h2>{c.id ? '¿Qué pasó con este cobro?' : 'Revisa y aprueba'}</h2>
-      <p className="mb-1 text-acero-2">{c.id ? (pasos.length ? 'BedRock no le escribe a la constructora. Marca aquí cada paso.' : 'No queda nada por hacer.') : 'Al aprobar, el detalle queda fijo. Nadie le escribe a la constructora por ti.'}</p>
+      <p className="mb-1 text-acero-2">{c.id ? (pasos.length ? 'Catena no le escribe a la constructora. Marca aquí cada paso.' : 'No queda nada por hacer.') : 'Al aprobar, el detalle queda fijo. Nadie le escribe a la constructora por ti.'}</p>
       {pasos.map((e) => {
         const esAprobar = e === 'preparado' || e === 'por_preparar'
-        // Volver a aprobar y la observación son caminos secundarios: el naranja es para avanzar.
+        // Volver a aprobar y la observación son caminos secundarios: el botón lleno es para avanzar.
         const fuerte = e === pasos.find((x) => x !== 'observado' && (x !== 'preparado' || !c.id))
         return (
           <button key={e} type="button" disabled={accion.isPending || (esAprobar && !c.id && !c.neto)} className={`boton ${fuerte ? 'boton-fuerte' : ''}`}
@@ -104,7 +103,7 @@ function Pasos({ c }: { c: T['Cobro'] }) {
           <button type="button" className="boton" onClick={cerrar}>Todavía no</button>
         </div>
       </Dialogo>
-      <Dialogo abierto={abierto === 'observar'} alCambiar={cerrar} titulo="¿Qué observó la constructora?" detalle="BedRock busca el respaldo y te prepara la respuesta.">
+      <Dialogo abierto={abierto === 'observar'} alCambiar={cerrar} titulo="¿Qué observó la constructora?" detalle="Catena busca el respaldo y te prepara la respuesta.">
         <form className="mt-5 grid gap-2.5" onSubmit={(ev) => { ev.preventDefault(); accion.mutate(marcarCobro(c, 'observado', nota.trim(), lote || null)); cerrar() }}>
           <label htmlFor="lote">Departamento</label>
           <select id="lote" value={lote} onChange={(e) => ponerLote(e.target.value)}><option value="">Todo el cobro</option>{c.entra.map((l) => <option key={l.lote}>{l.lote}</option>)}</select>
@@ -120,7 +119,7 @@ function Pasos({ c }: { c: T['Cobro'] }) {
 function Observada({ o }: { o: T['Observacion'] }) {
   const copiar = () => navigator.clipboard.writeText(o.respuesta).then(() => toast('Respuesta copiada. Pégala en el correo o en WhatsApp.'), () => toast.error('No se pudo copiar. Mantén apretado el texto para copiarlo.'))
   return (
-    <section className="my-6 border-l-8 border-bloqueado bg-blanco p-[22px] print:hidden">
+    <section className="my-6 border border-bloqueado bg-blanco p-6 print:hidden">
       <h2>La constructora observó {o.lote ? `el ${o.lote}` : 'el cobro'}</h2>
       <p className="mt-2">«{o.nota}»</p>
       <p className="mt-2 text-acero-2">{o.respaldo ? `Respaldo guardado: ${o.respaldo}` : 'No hay un respaldo guardado para esto.'}</p>

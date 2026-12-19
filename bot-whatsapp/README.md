@@ -269,6 +269,23 @@ Para sumar teléfonos reales a las obras de ejemplo:
 
 Volver a correrlo, o apretar «Reiniciar demo», borra solo las obras de ejemplo y los datos de teléfonos `000`.
 
+### Simular un día de obra
+
+En `/panel/demo`, el botón **Empezar el día** avanza paso a paso y muestra el chat y la obra que cambian. Todo cabe en una pantalla de 1280 × 720.
+
+También se puede desde otra terminal, con la misma base:
+
+```bash
+.venv/bin/python -m app.panel.simular            # Enter avanza al paso siguiente
+.venv/bin/python -m app.panel.simular --auto 6   # avanza solo cada 6 segundos
+```
+
+Son 16 pasos, de las 8:10 a las 18:00: audio, avance, boleta, boleta repetida, cobro frenado, mensaje dudoso, fotos, revisión, aprobación y cierre. Cada mensaje pasa por el mismo código que uno real. Con clave los textos y las boletas los lee Claude; sin ella se usa la lectura escrita en el guion. El audio trae su texto escrito, porque no hay una grabación.
+
+- `app/panel/demo_dia.json`: el guion del día.
+- `app/panel/demo_historia.json`: lo que pasó antes (27 mensajes, 12 boletas, respaldos y cobros).
+- `app/panel/demo_fotos/`: baños y boletas ficticios, marcados en la imagen.
+
 ### Con obras reales
 
 1. Importa la obra con `app.bitacora importar`, como en el piloto.

@@ -1,4 +1,4 @@
-# BedRock
+# Catena
 
 Equipo **BedRock Enterprises**, Hack 2026 CChC (18 al 20 de diciembre de 2026), Track 3: cadena de valor.
 
@@ -8,7 +8,7 @@ Una pyme subcontratista de cerámica termina trabajo que después no puede cobra
 
 ## La solución
 
-Los maestros siguen escribiendo por WhatsApp como siempre. BedRock ordena esos mensajes como avance por departamento y le muestra al dueño qué resolver hoy, cuánto puede cobrar y qué le falta.
+Los maestros siguen escribiendo por WhatsApp como siempre. Catena ordena esos mensajes como avance por departamento y le muestra al dueño qué resolver hoy, cuánto puede cobrar y qué le falta.
 
 - **WhatsApp.** «Terminamos el 202 y dejamos el 204 a la mitad» queda anotado en la obra. El dueño y los maestros también preguntan: «¿cómo va Los Boldos?», «¿qué falta para el corte?».
 - **Panel web.** Inicio con lo que hay que resolver, la obra por pisos y departamentos, los cobros, los gastos y un botón para preguntar. El dueño corrige, revisa respaldos y aprueba.
@@ -31,7 +31,7 @@ En Windows, el último comando es:
 $env:MODO_DEMO="1"; $env:TRANSCRIPCION="off"; powershell -ExecutionPolicy Bypass -File .\iniciar.ps1
 ```
 
-La consola muestra un enlace de entrada. Ábrelo y anda a `/panel/demo`: escribe como Luis, mira cómo se colocan las palmetas y pregunta como Juan. Todas las personas, obras, boletas y montos son ficticios.
+La consola muestra un enlace de entrada. Ábrelo, anda a `/panel/demo` y aprieta **Empezar el día**: son 16 pasos, desde el primer audio de la mañana hasta el cierre. También puedes escribir tú como Luis o como Juan. Todas las personas, obras, boletas y montos son ficticios.
 
 Sin `ANTHROPIC_API_KEY`, la demo lee los mensajes con reglas simples y responde con plantillas. La pantalla lo avisa. Con la clave usa Claude.
 
@@ -71,4 +71,4 @@ La configuración completa está en [`bot-whatsapp/README.md`](bot-whatsapp/READ
 
 **Herramientas de IA:** Claude (API de Anthropic) lee mensajes y boletas y redacta respuestas. Whisper transcribe audios. Claude Code y Codex ayudaron a programar.
 
-**De terceros:** ECC (habilidades para agentes, en `third_party/`), FastAPI, Pydantic, SQLite, faster-whisper, React, Vite, Tailwind CSS, diálogo y avisos al estilo de shadcn/ui (Radix UI y Sonner), TanStack Query, React Router, Lucide y la tipografía Barlow.
+**De terceros:** ECC (habilidades para agentes, en `third_party/`), FastAPI, Pydantic, SQLite, faster-whisper, React, Vite, Tailwind CSS, diálogo y avisos al estilo de shadcn/ui (Radix UI y Sonner), TanStack Query, React Router y la tipografía Barlow.

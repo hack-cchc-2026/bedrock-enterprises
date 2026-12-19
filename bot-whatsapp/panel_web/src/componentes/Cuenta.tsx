@@ -1,5 +1,6 @@
 import type { T } from '../api'
 import { metros, pesos } from '../formato'
+import { Icono } from './Icono'
 
 export function Cuenta({ c }: { c: T['Cobro'] }) {
   return (
@@ -17,12 +18,13 @@ export function Cuenta({ c }: { c: T['Cobro'] }) {
 export function Frenados({ frenados }: { frenados: T['Frenado'][] }) {
   if (!frenados.length) return null
   return (
-    <section className="my-6 border-l-8 border-respaldo bg-respaldo-c p-[22px] print:hidden">
-      <h2>BedRock frenó {frenados.length === 1 ? 'un cobro repetido' : `${frenados.length} cobros repetidos`}</h2>
-      <ul className="mt-2 grid gap-3">{frenados.map((f, i) => (
+    <section className="my-6 flex gap-4 border border-respaldo bg-respaldo-c px-6 py-5 print:hidden max-sm:px-4">
+      <Icono n="alto" className="mt-0.5 size-6" />
+      <div><h2 className="text-h3">Catena frenó {frenados.length === 1 ? 'un cobro repetido' : `${frenados.length} cobros repetidos`}</h2>
+      <ul className="mt-1 grid gap-2">{frenados.map((f, i) => (
         <li key={i}>El <strong>{f.lote}</strong> ya se cobró en un corte anterior. Eran <strong>{pesos(f.bruto)}</strong> en bruto.
           <span className="block text-chico">«{f.mensaje.texto}», {f.mensaje.quien}</span></li>
-      ))}</ul>
+      ))}</ul></div>
     </section>
   )
 }

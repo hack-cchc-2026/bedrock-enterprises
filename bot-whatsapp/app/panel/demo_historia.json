@@ -1,0 +1,705 @@
+{
+ "reportes": [
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 14,
+   "hora": "17:20",
+   "texto": "Partimos hoy en Los Boldos. El 101 quedó a la mitad",
+   "avances": {
+    "101": 50
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 13,
+   "hora": "17:10",
+   "texto": "Terminamos el 101 y el 102 va en 40%",
+   "avances": {
+    "101": 100,
+    "102": 40
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000008",
+   "dias": 12,
+   "hora": "17:25",
+   "texto": "Listo el 102. Faltan crucetas de 3 milímetros",
+   "avances": {
+    "102": 100
+   },
+   "problema": "Faltan crucetas de 3 milímetros",
+   "resuelto": 11
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 11,
+   "hora": "17:05",
+   "texto": "El 103 quedó terminado y el 104 a la mitad",
+   "avances": {
+    "103": 100,
+    "104": 50
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 10,
+   "hora": "16:50",
+   "texto": "Terminamos el 104. Primer piso completo",
+   "avances": {
+    "104": 100
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 7,
+   "hora": "17:30",
+   "texto": "Partimos el 201, va en 60%",
+   "avances": {
+    "201": 60
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 6,
+   "hora": "17:15",
+   "texto": "Terminado el 201",
+   "avances": {
+    "201": 100
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000008",
+   "dias": 5,
+   "hora": "12:05",
+   "texto": "Se cortó el agua en el piso 2, no pudimos fraguar",
+   "avances": {},
+   "problema": "Se cortó el agua en el piso 2",
+   "resuelto": 4
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 4,
+   "hora": "17:20",
+   "texto": "El 203 va en 70%",
+   "avances": {
+    "203": 70
+   }
+  },
+  {
+   "obra": "boldos",
+   "quien": "00000000002",
+   "dias": 3,
+   "hora": "17:40",
+   "texto": "Terminamos el 203, quedó con fragüe",
+   "avances": {
+    "203": 100
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000004",
+   "dias": 26,
+   "hora": "17:15",
+   "texto": "Partimos en Los Aromos, el 101 va en 50%",
+   "avances": {
+    "101": 50
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000004",
+   "dias": 24,
+   "hora": "17:05",
+   "texto": "Listo el 101",
+   "avances": {
+    "101": 100
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000006",
+   "dias": 22,
+   "hora": "17:35",
+   "texto": "Terminamos el 102",
+   "avances": {
+    "102": 100
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000004",
+   "dias": 15,
+   "hora": "16:40",
+   "texto": "El 103 va a la mitad. Se acabó el fragüe gris",
+   "avances": {
+    "103": 50
+   },
+   "problema": "Se acabó el fragüe gris",
+   "resuelto": 13
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000004",
+   "dias": 12,
+   "hora": "17:20",
+   "texto": "Terminado el 103",
+   "avances": {
+    "103": 100
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000004",
+   "dias": 8,
+   "hora": "17:10",
+   "texto": "Partimos el 201, quedó en 40%",
+   "avances": {
+    "201": 40
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000006",
+   "dias": 5,
+   "hora": "17:45",
+   "texto": "Listo el 201",
+   "avances": {
+    "201": 100
+   }
+  },
+  {
+   "obra": "aromos",
+   "quien": "00000000004",
+   "dias": 2,
+   "hora": "17:20",
+   "texto": "El 202 va en 80%",
+   "avances": {
+    "202": 80
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 33,
+   "hora": "17:00",
+   "texto": "Terminamos el 101",
+   "avances": {
+    "101": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 31,
+   "hora": "17:10",
+   "texto": "Listo el 102",
+   "avances": {
+    "102": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000007",
+   "dias": 29,
+   "hora": "17:20",
+   "texto": "Terminado el 201",
+   "avances": {
+    "201": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 27,
+   "hora": "16:55",
+   "texto": "Terminamos el 202, segundo piso listo",
+   "avances": {
+    "202": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 20,
+   "hora": "17:15",
+   "texto": "Listo el 301",
+   "avances": {
+    "301": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000007",
+   "dias": 16,
+   "hora": "17:30",
+   "texto": "Terminamos el 302",
+   "avances": {
+    "302": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 12,
+   "hora": "17:05",
+   "texto": "Terminado el 401",
+   "avances": {
+    "401": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 7,
+   "hora": "17:25",
+   "texto": "Listo el 402, quedó con fragüe",
+   "avances": {
+    "402": 100
+   }
+  },
+  {
+   "obra": "central",
+   "quien": "00000000005",
+   "dias": 1,
+   "hora": "17:20",
+   "texto": "Dejamos el 501 a la mitad",
+   "avances": {
+    "501": 50
+   }
+  }
+ ],
+ "respaldos": [
+  {
+   "obra": "boldos",
+   "lote": "201",
+   "dias": 5,
+   "respaldo": "foto y acta de recepción",
+   "foto": "bano_boldos_201.jpg"
+  },
+  {
+   "obra": "boldos",
+   "lote": "203",
+   "dias": 2,
+   "respaldo": "foto",
+   "foto": "bano_boldos_203.jpg"
+  },
+  {
+   "obra": "aromos",
+   "lote": "103",
+   "dias": 11,
+   "respaldo": "acta de recepción",
+   "foto": "bano_aromos_103.jpg"
+  },
+  {
+   "obra": "aromos",
+   "lote": "201",
+   "dias": 4,
+   "respaldo": "foto",
+   "foto": "bano_aromos_201.jpg"
+  },
+  {
+   "obra": "central",
+   "lote": "301",
+   "dias": 19,
+   "respaldo": "foto y acta de recepción",
+   "foto": "bano_central_301.jpg"
+  },
+  {
+   "obra": "central",
+   "lote": "302",
+   "dias": 15,
+   "respaldo": "foto",
+   "foto": "bano_central_302.jpg"
+  },
+  {
+   "obra": "central",
+   "lote": "401",
+   "dias": 11,
+   "respaldo": "libro de obra",
+   "foto": "bano_central_401.jpg"
+  },
+  {
+   "obra": "central",
+   "lote": "402",
+   "dias": 6,
+   "respaldo": "foto",
+   "foto": "bano_central_402.jpg"
+  }
+ ],
+ "cobros": {
+  "boldos": [
+   [
+    "preparado",
+    9,
+    "Aprobado por Juan"
+   ],
+   [
+    "presentado",
+    9,
+    ""
+   ],
+   [
+    "aprobado",
+    7,
+    ""
+   ],
+   [
+    "facturado",
+    7,
+    "Factura 118"
+   ],
+   [
+    "pagado",
+    2,
+    ""
+   ]
+  ],
+  "aromos": [
+   [
+    "preparado",
+    20,
+    "Aprobado por Juan"
+   ],
+   [
+    "presentado",
+    20,
+    ""
+   ],
+   [
+    "aprobado",
+    17,
+    ""
+   ],
+   [
+    "facturado",
+    16,
+    "Factura 112"
+   ]
+  ],
+  "central": [
+   [
+    "preparado",
+    25,
+    "Aprobado por Juan"
+   ],
+   [
+    "presentado",
+    25,
+    ""
+   ],
+   [
+    "observado",
+    24,
+    "Falta la foto del fragüe en el 202",
+    "202"
+   ],
+   [
+    "presentado",
+    23,
+    "Se mandó la foto"
+   ],
+   [
+    "aprobado",
+    21,
+    ""
+   ],
+   [
+    "facturado",
+    21,
+    "Factura 109"
+   ],
+   [
+    "pagado",
+    6,
+    ""
+   ]
+  ]
+ },
+ "boletas": [
+  {
+   "comercio": "Ferretería El Maestro (ejemplo)",
+   "rut": "11.111.111-1",
+   "folio": "10421",
+   "dias": 13,
+   "quien": "00000000009",
+   "obra": "boldos",
+   "categoria": "materiales_herramientas",
+   "foto": "boleta1.png",
+   "total": 84870,
+   "items": [
+    {
+     "descripcion": "Adhesivo cerámico 25 kg",
+     "cantidad": 8,
+     "precio_unitario": 6990,
+     "precio_total": 55920
+    },
+    {
+     "descripcion": "Crucetas 3 mm, bolsa",
+     "cantidad": 4,
+     "precio_unitario": 2490,
+     "precio_total": 9960
+    },
+    {
+     "descripcion": "Disco diamantado 4 1/2",
+     "cantidad": 1,
+     "precio_unitario": 18990,
+     "precio_total": 18990
+    }
+   ]
+  },
+  {
+   "comercio": "Cerámicas del Sur (ejemplo)",
+   "rut": "22.222.222-2",
+   "folio": "5530",
+   "dias": 13,
+   "quien": "00000000009",
+   "obra": "aromos",
+   "categoria": "materiales_herramientas",
+   "foto": "boleta2.png",
+   "total": 210780,
+   "items": [
+    {
+     "descripcion": "Fragüe gris 5 kg",
+     "cantidad": 10,
+     "precio_unitario": 5490,
+     "precio_total": 54900
+    },
+    {
+     "descripcion": "Adhesivo flexible 25 kg",
+     "cantidad": 12,
+     "precio_unitario": 12990,
+     "precio_total": 155880
+    }
+   ]
+  },
+  {
+   "comercio": "Bencinera Ruta 5 (ejemplo)",
+   "rut": "33.333.333-3",
+   "folio": "78112",
+   "dias": 9,
+   "quien": "00000000005",
+   "obra": "central",
+   "categoria": "combustible",
+   "foto": "boleta3.png",
+   "total": 35000,
+   "items": [
+    {
+     "descripcion": "Gasolina 93",
+     "cantidad": 1,
+     "precio_unitario": 35000,
+     "precio_total": 35000
+    }
+   ]
+  },
+  {
+   "comercio": "Colación Doña Rosa (ejemplo)",
+   "rut": "44.444.444-4",
+   "folio": "902",
+   "dias": 8,
+   "quien": "00000000004",
+   "obra": "aromos",
+   "categoria": "alimentacion",
+   "foto": "boleta4.png",
+   "total": 18600,
+   "items": [
+    {
+     "descripcion": "Menú del día",
+     "cantidad": 4,
+     "precio_unitario": 4650,
+     "precio_total": 18600
+    }
+   ]
+  },
+  {
+   "comercio": "Ferretería El Maestro (ejemplo)",
+   "rut": "11.111.111-1",
+   "folio": "10421",
+   "dias": 2,
+   "quien": "00000000003",
+   "obra": "boldos",
+   "categoria": "materiales_herramientas",
+   "foto": "boleta5.png",
+   "total": 84870,
+   "items": [
+    {
+     "descripcion": "Adhesivo cerámico 25 kg",
+     "cantidad": 8,
+     "precio_unitario": 6990,
+     "precio_total": 55920
+    },
+    {
+     "descripcion": "Crucetas 3 mm, bolsa",
+     "cantidad": 4,
+     "precio_unitario": 2490,
+     "precio_total": 9960
+    },
+    {
+     "descripcion": "Disco diamantado 4 1/2",
+     "cantidad": 1,
+     "precio_unitario": 18990,
+     "precio_total": 18990
+    }
+   ]
+  },
+  {
+   "comercio": "Arriendo de Herramientas Norte (ejemplo)",
+   "rut": "55.555.555-5",
+   "folio": "3347",
+   "dias": 1,
+   "quien": "00000000002",
+   "obra": null,
+   "categoria": "materiales_herramientas",
+   "foto": "boleta6.png",
+   "total": 42000,
+   "items": [
+    {
+     "descripcion": "Cortadora de cerámica, por día",
+     "cantidad": 2,
+     "precio_unitario": 21000,
+     "precio_total": 42000
+    }
+   ]
+  },
+  {
+   "comercio": "Ferretería El Maestro (ejemplo)",
+   "rut": "11.111.111-1",
+   "folio": "10498",
+   "dias": 11,
+   "quien": "00000000009",
+   "obra": "boldos",
+   "categoria": "materiales_herramientas",
+   "foto": "boleta7.png",
+   "total": 14940,
+   "items": [
+    {
+     "descripcion": "Crucetas 3 mm, bolsa",
+     "cantidad": 6,
+     "precio_unitario": 2490,
+     "precio_total": 14940
+    }
+   ]
+  },
+  {
+   "comercio": "Seguridad Total (ejemplo)",
+   "rut": "66.666.666-6",
+   "folio": "2210",
+   "dias": 20,
+   "quien": "00000000009",
+   "obra": "central",
+   "categoria": "materiales_herramientas",
+   "foto": "boleta8.png",
+   "total": 58870,
+   "items": [
+    {
+     "descripcion": "Guantes",
+     "cantidad": 6,
+     "precio_unitario": 2990,
+     "precio_total": 17940
+    },
+    {
+     "descripcion": "Lentes de seguridad",
+     "cantidad": 4,
+     "precio_unitario": 3490,
+     "precio_total": 13960
+    },
+    {
+     "descripcion": "Rodilleras",
+     "cantidad": 3,
+     "precio_unitario": 8990,
+     "precio_total": 26970
+    }
+   ]
+  },
+  {
+   "comercio": "Bencinera Ruta 5 (ejemplo)",
+   "rut": "33.333.333-3",
+   "folio": "78340",
+   "dias": 5,
+   "quien": "00000000002",
+   "obra": "boldos",
+   "categoria": "combustible",
+   "foto": "boleta9.png",
+   "total": 28000,
+   "items": [
+    {
+     "descripcion": "Gasolina 93",
+     "cantidad": 1,
+     "precio_unitario": 28000,
+     "precio_total": 28000
+    }
+   ]
+  },
+  {
+   "comercio": "Estacionamiento Centro (ejemplo)",
+   "rut": "77.777.777-7",
+   "folio": "4471",
+   "dias": 6,
+   "quien": "00000000009",
+   "obra": "central",
+   "categoria": "peajes_estacionamiento",
+   "foto": "boleta10.png",
+   "total": 6400,
+   "items": [
+    {
+     "descripcion": "Estacionamiento",
+     "cantidad": 1,
+     "precio_unitario": 6400,
+     "precio_total": 6400
+    }
+   ]
+  },
+  {
+   "comercio": "Ferretería El Maestro (ejemplo)",
+   "rut": "11.111.111-1",
+   "folio": "10533",
+   "dias": 4,
+   "quien": "00000000009",
+   "obra": "boldos",
+   "categoria": "materiales_herramientas",
+   "foto": "boleta11.png",
+   "total": 35900,
+   "items": [
+    {
+     "descripcion": "Fragüe blanco 5 kg",
+     "cantidad": 6,
+     "precio_unitario": 4990,
+     "precio_total": 29940
+    },
+    {
+     "descripcion": "Esponja para fragüe",
+     "cantidad": 4,
+     "precio_unitario": 1490,
+     "precio_total": 5960
+    }
+   ]
+  },
+  {
+   "comercio": "Colación Doña Rosa (ejemplo)",
+   "rut": "44.444.444-4",
+   "folio": "931",
+   "dias": 1,
+   "quien": "00000000005",
+   "obra": "central",
+   "categoria": "alimentacion",
+   "foto": "boleta12.png",
+   "total": 13950,
+   "items": [
+    {
+     "descripcion": "Menú del día",
+     "cantidad": 3,
+     "precio_unitario": 4650,
+     "precio_total": 13950
+    }
+   ]
+  }
+ ]
+}

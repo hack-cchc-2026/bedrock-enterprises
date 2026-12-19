@@ -52,6 +52,8 @@ export interface Accion {
   /** Lo que se ve de inmediato. Si el servidor rechaza, vuelve atrás. */
   antes?: (qc: QueryClient) => void
   deshacer?: Accion
+  /** No hace falta decir «listo»: el resultado se ve en la pantalla. */
+  callado?: boolean
 }
 
 export function useAccion() {
@@ -65,8 +67,8 @@ export function useAccion() {
       return previo
     },
     onSuccess: (r, a) => {
-      const { deshacer } = a
-      toast(r.mensaje, deshacer && { duration: 8000, action: { label: 'Deshacer', onClick: () => mutacion.mutate(deshacer) } })
+      const { deshacer, callado } = a
+      if (!callado) toast(r.mensaje, deshacer && { duration: 8000, action: { label: 'Deshacer', onClick: () => mutacion.mutate(deshacer) } })
     },
     onError: (e, _a, previo) => {
       previo?.forEach(([clave, dato]) => qc.setQueryData(clave, dato))
@@ -174,3 +176,10 @@ export function marcarCobro(c: T['Cobro'], estado: T['Cobro']['estado'], nota = 
   }
 }
 export const aprobar = (c: T['Cobro']): Accion => ({ ruta: `/cobros/${c.obra}/aprobar`, cuerpo: { neto: c.neto } })
+
+export const pasarAnterior = (c: T['CobroAnterior'], estado: T['Cobro']['estado']): Accion => ({
+  ruta: `/cobros/${c.id}/estado`,
+  cuerpo: { estado, nota: '', lote: null, deshacer: false },
+  antes: (qc) => cambiar<T['Cobros']>(qc, '/cobros', (x) => ({ ...x, anteriores: x.anteriores.map((a) => (a.id === c.id ? { ...a, estado } : a)) })),
+  deshacer: { ruta: `/cobros/${c.id}/estado`, cuerpo: { estado: c.estado, nota: '', lote: null, deshacer: true } },
+})

@@ -12,12 +12,34 @@ const TRAZOS = {
   reloj: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></>,
   caja: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
   atras: <path d="M15 5l-7 7 7 7" />,
+  pregunta: <path d="M4 5h16v12h-9l-4 4v-4H4zM9.8 9.2a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .7-1 1.2M12 14.6v.1" />,
+  audio: <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" />,
 }
 export type NombreIcono = keyof typeof TRAZOS
+
+/** Solo el trazo, para dibujarlo dentro de otro SVG. */
+export function Trazo({ n }: { n: NombreIcono }) {
+  return TRAZOS[n]
+}
 
 export function Icono({ n, className = 'size-[1.15em]' }: { n: NombreIcono; className?: string }) {
   return (
     <svg className={`inline-block flex-none align-[-.2em] ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TRAZOS[n]}</svg>
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TRAZOS[n]}</svg>
+  )
+}
+
+/** Dos eslabones cruzados. `claro` es para fondos oscuros. */
+export function Marca({ claro }: { claro?: boolean }) {
+  const tinta = claro ? '#fff' : 'var(--color-acero)'
+  return (
+    <span className="flex items-center gap-2.5 text-[25px] leading-none font-semibold tracking-[-.035em]" style={{ color: tinta }}>
+      <svg viewBox="0 0 34 22" className="h-[20px] w-[31px]" fill="none" strokeWidth="4.4" aria-hidden="true">
+        <rect x="2.2" y="2.2" width="17.6" height="17.6" rx="5" stroke={tinta} />
+        <rect x="14.2" y="2.2" width="17.6" height="17.6" rx="5" stroke="var(--color-cono)" />
+        <path d="M19.8 11v3.8a5 5 0 0 1-5 5H13" stroke={tinta} />
+      </svg>
+      Catena
+    </span>
   )
 }

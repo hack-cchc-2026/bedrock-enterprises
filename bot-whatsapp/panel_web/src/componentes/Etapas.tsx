@@ -1,20 +1,18 @@
 import type { T } from '../api'
+import { Cadena } from './Cadena'
 
-const TONO = {
-  hecha: 'border-acero text-acero',
-  ahora: 'border-cono text-acero font-semibold',
-  falta: 'border-losa text-acero-2',
-}
+const COLOR = { hecha: 'var(--color-acero)', ahora: 'var(--color-cono)', falta: 'var(--color-losa)' }
 
 export function Etapas({ etapas }: { etapas: T['Etapa'][] }) {
   return (
-    <ol className="mt-6 mb-8 grid grid-cols-[repeat(var(--n),1fr)] gap-1 max-sm:grid-cols-1 max-sm:gap-0" style={{ '--n': etapas.length }}>
-      {etapas.map((e) => (
-        <li key={e.nombre} aria-current={e.estado === 'ahora' ? 'step' : undefined}
-          className={`border-t-8 pt-2.5 leading-tight max-sm:flex max-sm:justify-between max-sm:gap-3 max-sm:border-t-0 max-sm:border-l-8 max-sm:px-3.5 max-sm:py-2 ${TONO[e.estado]}`}>
-          {e.nombre}<span className="block text-chico font-normal">{e.detalle}</span>
-        </li>
-      ))}
-    </ol>
+    <Cadena className="my-7 max-sm:my-5" eslabones={etapas.map((e) => ({
+      clave: e.nombre, color: COLOR[e.estado], ahora: e.estado === 'ahora',
+      contenido: (
+        <p className={`leading-tight max-sm:flex max-sm:justify-between max-sm:gap-3 ${e.estado === 'falta' ? 'text-acero-2' : ''}`}>
+          <span className={e.estado === 'ahora' ? 'font-semibold' : ''}>{e.nombre}</span>
+          <span className="block text-chico text-acero-2 sm:mt-0.5">{e.detalle}</span>
+        </p>
+      ),
+    }))} />
   )
 }
