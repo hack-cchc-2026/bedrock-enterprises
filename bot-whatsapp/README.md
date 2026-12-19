@@ -44,7 +44,7 @@ El `.env` está en `.gitignore`: **no lo subas nunca**.
 
 ### 2. Levantar el bot y el túnel
 
-En una terminal:
+En Mac o Linux, en una terminal:
 
 ```bash
 bash iniciar.sh          # crea el entorno virtual la primera vez y levanta el bot en :8000
@@ -58,17 +58,32 @@ bash tunel.sh            # te da una URL https://algo.trycloudflare.com
 
 Prueba en el navegador `https://TU-URL.trycloudflare.com/`: tiene que mostrar `{"ok":true}`.
 
-<details>
-<summary>En Windows (sin bash)</summary>
+#### En Windows
+
+Instala [Python](https://www.python.org/downloads/) (marca **"Add python.exe to PATH"** en el instalador). Después, en PowerShell dentro de `bot-whatsapp`:
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\uvicorn app.main:app --port 8000
-# en otra terminal:
-cloudflared tunnel --url http://localhost:8000
+copy .env.example .env
+notepad .env
 ```
-</details>
+
+Ojo: al guardar en el Bloc de notas elige **"Todos los archivos"**, para que no quede como `.env.txt`.
+
+En una ventana de PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\iniciar.ps1
+```
+
+En otra ventana:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tunel.ps1
+```
+
+La primera vez, `tunel.ps1` instala `cloudflared` con `winget`. Después hay que cerrar la ventana y correrlo de nuevo.
+
+Whisper (los audios) funciona igual en Windows. Si al arrancar aparece un error de DLL de `ctranslate2`, instala el [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe) y vuelve a correr `iniciar.ps1`.
 
 ### 3. Apuntar el webhook de Meta a tu túnel
 
