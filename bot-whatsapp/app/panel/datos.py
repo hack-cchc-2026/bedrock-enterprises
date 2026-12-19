@@ -278,7 +278,7 @@ def cobro_de(v) -> m.Cobro:
         pasos = con.execute("SELECT * FROM cobro_historial WHERE cobro=? ORDER BY rowid",
                             (v.cobro["id"],)).fetchall()
     c.id, c.estado, c.siguientes = v.cobro["id"], v.cobro["estado"], SIGUIENTES[v.cobro["estado"]]
-    c.frenados = _frenados(v)
+    c.frenados, c.trabado = _frenados(v), v.trabado  # lo único que sigue vivo tras aprobar
     c.historial = [m.PasoCobro(**{k: p[k] for k in ("estado", "nota", "quien", "creado_en")}) for p in pasos]
     if c.estado == "observado":
         c.observacion = _observacion(v, next(p for p in reversed(pasos) if p["estado"] == "observado"))

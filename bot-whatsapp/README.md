@@ -238,3 +238,48 @@ sus lotes. Los avisos son de mejor esfuerzo y no hay reenvío automático fuera 
 la ventana de WhatsApp. Consultar `obra` para recuperar el estado actual. Las
 rectificaciones de avances ya registrados y la apertura del siguiente corte quedan
 fuera del piloto.
+
+## Panel del dueño
+
+El panel está en `/panel` y lo sirve este mismo servidor, con las pantallas ya compiladas en `panel_web/dist`.
+
+### Demo
+
+```bash
+MODO_DEMO=1 bash iniciar.sh
+```
+
+La primera vez carga tres obras ficticias. En la consola aparece un enlace de entrada que dura 30 minutos, y `/panel/demo` simula los chats de Luis y Juan. Los mensajes pasan por `terreno.encolar` y `procesar_mensaje`, igual que los reales. Usa otra base si ya tienes datos: `DB_PATH=demo.db`.
+
+Para sumar teléfonos reales a las obras de ejemplo:
+
+```bash
+.venv/bin/python -m app.panel.sembrar --jefe 569XXXXXXXX --maestro 569XXXXXXXX
+```
+
+Volver a correrlo, o apretar «Reiniciar demo», borra solo las obras de ejemplo y los datos de teléfonos `000`.
+
+### Con obras reales
+
+1. Importa la obra con `app.bitacora importar`, como en el piloto.
+2. Agrega sus fechas: `.venv/bin/python -m app.panel.ficha CODIGO --inicio 2026-12-01 --termino 2027-01-15 --corte 2026-12-30 --constructora "Nombre" --descripcion "Cerámica de baños"`. Sin esta ficha la obra no aparece en el panel.
+3. Define `PANEL_URL` con la URL del túnel, sin `/` al final. El dueño escribe **panel** por WhatsApp y recibe su enlace.
+4. Con `VIGIA=1`, los avisos también salen por WhatsApp si la persona escribió en las últimas 24 horas. Con 0 quedan solo en el panel.
+
+### Cambiar las pantallas
+
+Hace falta Node 22 o más nuevo. Con el servidor en el puerto 8000:
+
+```bash
+cd panel_web
+npm install
+npm run dev      # http://localhost:5173/panel/
+npm run tipos    # regenera src/tipos.ts desde la API
+npm run build    # actualiza dist, que sí se sube al repo
+```
+
+### Ganchos para la entrada de WhatsApp
+
+`await panel.guardar_evidencia(telefono, msg_id, archivo, texto)` recibe una foto de avance ya guardada, ubica la obra y el departamento, y devuelve la respuesta para el maestro. No valida el respaldo. `await panel.responder(telefono, texto)` contesta una consulta, o devuelve `None` si el teléfono no tiene obra.
+
+El `Dockerfile` copia solo `app/`. Para servir el panel desde Docker hay que copiar también `panel_web/dist` y `ejemplos`.
