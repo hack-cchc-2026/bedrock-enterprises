@@ -8,13 +8,13 @@ import { Proceso, TONO } from './Proceso'
 import type { Reproductor } from './reproductor'
 import type { T } from '../api'
 
-/** La obra en vivo. Cuando llega un mensaje, la cámara va al departamento del que habla. */
+/** La obra en vivo. Cuando llega un mensaje, se marcan los departamentos de los que habla. */
 export function Escenario({ vivo, r, puede, className }: { vivo: T['Vivo']; r: Reproductor; puede: boolean; className: string }) {
   const ir = useNavigate()
-  const { obra, suceso: s, cerca, pasos, cifras } = r
+  const { obra, suceso: s, marcar, pasos, cifras } = r
   if (!obra || !cifras) return null
   const tarde = cifras.termino ? dias(obra.contrato, cifras.termino) : 0
-  const foco = cerca && s && pasos.length ? s.lotes : []
+  const marcados = marcar && s && pasos.length ? s.lotes : []
   const otros = vivo.sucesos.filter((x) => x.id !== s?.id && x.tono).slice(0, 3)
   return (
     <section aria-label="La obra en vivo" className={`grid grid-cols-[minmax(0,1fr)_380px] max-md:grid-cols-1 ${className}`}>
@@ -28,7 +28,7 @@ export function Escenario({ vivo, r, puede, className }: { vivo: T['Vivo']; r: R
             {vivo.obras.map((o) => <button key={o.codigo} type="button" aria-pressed={o.codigo === obra.codigo} onClick={() => r.verObra(o.codigo)} className="min-h-9 rounded-[7px] px-2.5 text-chico font-semibold text-noche-4 transition-colors hover:text-blanco aria-pressed:bg-blanco aria-pressed:text-noche max-sm:px-2.5">{o.corto}</button>)}
           </div>
         </div>
-        <div className="-mx-7 mt-3 flex min-h-0 flex-1 items-center overflow-hidden px-7 pb-3 max-sm:-mx-4 max-sm:px-4 max-md:py-4"><Edificio key={obra.codigo} deptos={r.deptos} foco={foco} quien={cerca ? s?.quien : undefined} alElegir={(l) => ir(`/obras/${obra.codigo}?depto=${l}`)} className="h-full max-h-full max-md:h-auto" /></div>
+        <div className="-mx-7 mt-3 flex min-h-0 flex-1 items-center overflow-hidden px-7 pb-3 max-sm:-mx-4 max-sm:px-4 max-md:py-4"><Edificio key={obra.codigo} deptos={r.deptos} marcados={marcados} marca={(r.cambio && s?.tono) || 'leyendo'} alElegir={(l) => ir(`/obras/${obra.codigo}?depto=${l}`)} className="h-full max-h-full max-md:h-auto" /></div>
         <div className="z-1 -mx-7 border-t border-noche-2 bg-noche px-7 pt-3 max-sm:-mx-4 max-sm:px-4"><Cifras c={cifras} antes={s && r.cambio ? s.antes : null} /></div>
       </div>
       <div className="flex min-h-0 flex-col border-l border-linea bg-blanco">

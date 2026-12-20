@@ -43,7 +43,7 @@ function Vista({ o }: { o: T['Obra'] }) {
         <div><h1>{o.nombre}</h1><p className="mt-1 text-tinta-2">{o.constructora}</p></div>
         <Etiqueta tono={plazo.tono} icono={plazo.icono}>{plazo.nombre}</Etiqueta>
       </div>
-      <div role="tablist" aria-label="Partes de la obra" className="mt-5 mb-6 flex gap-6 overflow-x-auto border-b border-linea">
+      <div role="tablist" aria-label="Partes de la obra" className="mt-5 mb-6 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-linea">
         {(Object.keys(PESTANAS) as Pestana[]).map((k) => (
           <button key={k} type="button" role="tab" id={`t-${k}`} aria-selected={k === ver} aria-controls="parte" onClick={() => poner('ver', k)}
             className="-mb-px min-h-[46px] flex-none border-b-2 border-transparent font-medium text-tinta-2 -outline-offset-3 transition-colors hover:text-tinta aria-selected:border-cobalto aria-selected:text-cobalto">{PESTANAS[k]}</button>

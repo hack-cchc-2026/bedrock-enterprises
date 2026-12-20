@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { T } from '../api'
 
 type Suceso = T['Suceso']
-const RECIENTE = 90_000, COLGADO = 240_000, CERCA = 9000
+const RECIENTE = 90_000, COLGADO = 240_000, MARCADO = 20_000
 const edad = (s: Suceso) => Date.now() - +new Date(s.creado_en)
 const cerrado = (s: Suceso) => s.terminado || edad(s) > COLGADO
 
@@ -13,9 +13,9 @@ const cerrado = (s: Suceso) => s.terminado || edad(s) > COLGADO
 export function useReproductor(vivo: T['Vivo']) {
   const { sucesos, obras } = vivo
   const ultimo = sucesos[0]
-  const [ahora, poner] = useState(() => ({ id: ultimo?.id, n: ultimo && edad(ultimo) < RECIENTE ? 0 : Infinity, cerca: !!ultimo && edad(ultimo) < RECIENTE }))
+  const [ahora, poner] = useState(() => ({ id: ultimo?.id, n: ultimo && edad(ultimo) < RECIENTE ? 0 : Infinity, marca: !!ultimo && edad(ultimo) < RECIENTE }))
   const [elegida, elegir] = useState<string>()
-  const [vistos, marcar] = useState(() => sucesos.map((x) => x.id))
+  const [vistos, recordar] = useState(() => sucesos.map((x) => x.id))
 
   const s = sucesos.find((x) => x.id === ahora.id)
   const listo = !s || (cerrado(s) && ahora.n >= s.pasos.length)
@@ -23,9 +23,9 @@ export function useReproductor(vivo: T['Vivo']) {
 
   // Antes de pintar: si no, por un instante se verían los números de después
   if (nuevo && listo) {
-    marcar([...vistos, nuevo.id])
+    recordar([...vistos, nuevo.id])
     elegir(undefined)
-    poner({ id: nuevo.id, n: 0, cerca: true })
+    poner({ id: nuevo.id, n: 0, marca: true })
   }
 
   const falta = !!s && ahora.n < s.pasos.length
@@ -36,10 +36,10 @@ export function useReproductor(vivo: T['Vivo']) {
   }, [falta, ahora.n, ahora.id])
 
   useEffect(() => {
-    if (!listo || !ahora.cerca) return
-    const t = setTimeout(() => poner((a) => ({ ...a, cerca: false })), CERCA)
+    if (!listo || !ahora.marca) return
+    const t = setTimeout(() => poner((a) => ({ ...a, marca: false })), MARCADO)
     return () => clearTimeout(t)
-  }, [listo, ahora.cerca, ahora.id])
+  }, [listo, ahora.marca, ahora.id])
 
   const obra = obras.find((o) => o.codigo === (elegida ?? s?.obra)) ?? obras[0]
   const pasos = s ? s.pasos.slice(0, ahora.n) : []
@@ -51,11 +51,11 @@ export function useReproductor(vivo: T['Vivo']) {
   const por = new Map(foto?.map(([lote, estado, pct]) => [lote, { estado, pct }]))
 
   return {
-    obra, suceso: s, pasos, listo, cambio, cerca: ahora.cerca && !elegida,
+    obra, suceso: s, pasos, listo, cambio, marcar: ahora.marca && !elegida,
     deptos: obra?.departamentos.map((d) => ({ ...d, ...por.get(d.lote) })) ?? [],
     cifras: !s || !obra ? obra?.cifras : !cambio ? s.antes : siguiente ? s.despues ?? obra.cifras : obra.cifras,
-    verObra: (codigo: string) => { elegir(codigo); poner({ id: sucesos.find((x) => x.obra === codigo)?.id, n: Infinity, cerca: false }) },
-    repetir: (id: string) => { elegir(undefined); poner({ id, n: 0, cerca: true }) },
+    verObra: (codigo: string) => { elegir(codigo); poner({ id: sucesos.find((x) => x.obra === codigo)?.id, n: Infinity, marca: false }) },
+    repetir: (id: string) => { elegir(undefined); poner({ id, n: 0, marca: true }) },
   }
 }
 export type Reproductor = ReturnType<typeof useReproductor>

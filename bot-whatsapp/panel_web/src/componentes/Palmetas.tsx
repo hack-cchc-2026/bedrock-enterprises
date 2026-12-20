@@ -17,7 +17,7 @@ export function Palmetas({ pct, estado, x, y, w, h, columnas, filas, junta = 0.7
     const px = x + (k % columnas) * a + junta, py = y + (filas - 1 - Math.floor(k / columnas)) * b + junta
     return (
       <g key={k} className={nueva ? 'nueva' : undefined} style={nueva ? { animationDelay: `${((k - v.desde) * 1500) / total}ms` } : undefined}>
-        <rect x={px} y={py} width={ancho} height={alto} rx={junta} fill={puesta ? color : 'none'} stroke={puesta ? 'none' : noche ? 'var(--color-noche-3)' : 'var(--color-linea)'} strokeWidth={junta} />
+        <rect x={px} y={py} width={ancho} height={alto} rx={junta} fill={puesta ? color : 'none'} stroke={puesta ? 'none' : noche ? 'var(--color-noche-3)' : '#cdd6e7'} strokeWidth={junta} />
         {/* El dibujo del azulejo: dos cuartos de círculo que se unen con los del lado */}
         {puesta && <path d={`M${px} ${py + alto / 2}A${ancho / 2} ${alto / 2} 0 0 0 ${px + ancho / 2} ${py}H${px}zM${px + ancho} ${py + alto / 2}A${ancho / 2} ${alto / 2} 0 0 0 ${px + ancho / 2} ${py + alto}H${px + ancho}z`} fill="#fff" opacity=".34" />}
       </g>
