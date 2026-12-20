@@ -285,6 +285,8 @@ def test_la_revision_no_se_salta_al_codigo_ni_habla_de_plata(obra):
     assert "no está en" in r[LUIS]
     r = obra.mandar("Terminamos el 202", avances=[("202", 100)], decide=("preguntar", "¿Sabías que la multa es de $3.347?"))
     assert "$" not in r[LUIS] and "202: terminado" in r[LUIS]  # se descarta la pregunta y sigue el camino normal
+    r = obra.mandar("Terminamos el 905", avances=[("905", 100)], decide=("preguntar", "¿Cuál terminaron, el 205 o el 303?"))
+    assert "205" not in r[LUIS]  # la IA tampoco puede nombrar uno que no existe
     # Anota y pregunta a la vez; si la IA decide que no hace falta la fecha, no se pregunta
     r = obra.mandar("No hay cancha en el 301", aviso("cancha", departamentos=["301"]), decide=("anotar", ""))
     assert "¿" not in r[LUIS] and "Anotado" in r[LUIS]

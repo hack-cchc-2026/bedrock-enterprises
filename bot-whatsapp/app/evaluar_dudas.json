@@ -15,5 +15,11 @@
  {"t": "No nos entregaron el piso 3, lo entregan el miércoles. Mientras tanto seguimos en el 202 y el 204", "p": false},
  {"t": "cortaron el agua en toda la obra, el lunes no se trabaja y el martes volvemos", "p": false},
  {"t": "hay que rehacer 6 metros del baño del 201, quedó mal nivelado", "p": false},
- {"t": "nos cerraron el piso 3, no sabemos hasta cuándo, pero seguimos en el 202", "p": false}
+ {"t": "nos cerraron el piso 3, no sabemos hasta cuándo, pero seguimos en el 202", "p": false},
+ {"t": "dejamos listos el 301 y el 302", "p": false},
+ {"t": "el 303 va en 30%", "p": false},
+ {"t": "Rosa no viene el lunes", "p": false},
+ {"t": "se rompió una cañería en el 204 y no podemos entrar", "p": true},
+ {"t": "estamos todos parados", "p": true},
+ {"t": "terminamos casi todo el piso 3", "p": true}
 ]

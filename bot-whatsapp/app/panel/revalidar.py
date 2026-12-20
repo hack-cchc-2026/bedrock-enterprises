@@ -31,14 +31,15 @@ decision:
 
 Pregunta cuando, por ejemplo:
 - Falta algo que cambia días o a quién mover: hasta cuándo, qué departamentos, si están parados, cuánto queda.
-- Algo no calza: dice que no tiene dónde trabajar y quedan departamentos disponibles; dice que es grave y el efecto es cero; el
-  avance es un salto raro; la fecha tiene dos lecturas posibles.
+- Algo no calza: dice que no tiene dónde trabajar y quedan departamentos disponibles; dice que es grave y el efecto es cero; la fecha tiene dos lecturas posibles.
 - El sistema no puede anotarlo. Pregunta justo lo que falta, usando los departamentos y nombres reales.
 No preguntes lo que ya dijo, lo que se deduce de los datos, ni algo que no cambiaría nada. Que no haya foto o que falte el motivo
 no es razón para preguntar. Si ya dijo que no sabe, acéptalo y anota.
+Créele al maestro cuando es claro: si nombra el departamento y cuánto lleva, se anota, aunque pase de 0% a terminado, porque pueden
+pasar días sin avisar. Si dice que siguen trabajando igual, un material que falta no necesita preguntas.
 
-pregunta: una sola, corta y fácil de responder caminando por la obra, en español de Chile, tuteando. Nombra el departamento, el día o
-la persona, y da opciones si ayuda. Nada de plata ni de explicar el sistema. Vacía si decision es anotar.
+pregunta: una sola cosa, la que más cambia el resultado, corta y fácil de responder caminando por la obra, en español de Chile, tuteando. Nombra el departamento, el día o
+la persona, y da opciones si ayuda, solo entre los departamentos de la lista que no están terminados. Nada de plata ni de explicar el sistema. Vacía si decision es anotar.
 anterior_sin_responder: true solo si había una pregunta anterior y este mensaje habla de otra cosa.
 por_que: en una frase, qué podía salir mal."""
 
@@ -123,6 +124,10 @@ async def revisar(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectu
     d.pregunta = d.pregunta.strip()[:300]
     if d.decision != "anotar" and (not d.pregunta or MONTOS.search(d.pregunta)):
         log.warning("La pregunta de la revisión no se puede mandar")
+        return None
+    conocidos = set(plan.superficies) | set(re.findall(r"\d{3,4}", texto))
+    if set(re.findall(r"\b\d{3,4}\b", d.pregunta)) - conocidos:
+        log.warning("La pregunta nombra un departamento que no existe")
         return None
     log.info("Revisión: %s. %s", d.decision, d.por_que)
     return d
