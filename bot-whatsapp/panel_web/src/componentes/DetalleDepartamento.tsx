@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { bloquear, corregir, pedirFoto, quitarRespaldo, revisar, subirFoto, TIPOS_RESPALDO, useAccion, type T } from '../api'
+import { bloquear, corregir, pedirFoto, quitarRespaldo, revisar, subirFoto, useAccion, type T } from '../api'
 import { ESTADO, palabra } from '../estados'
 import { metros, momento, pesos, pila } from '../formato'
 import { Etiqueta } from './Etiqueta'
 
-const BOTON_RESPALDO = { foto: 'Vi la foto', acta: 'Tengo el acta', 'libro de obra': 'Está en el libro de obra' }
+// Sin foto también se puede revisar, pero queda escrito cómo
+const OTRA_VIA = { acta: ['Tengo el acta', 'Número del acta'], 'libro de obra': ['Está en el libro de obra', 'Folio o fecha'], 'en terreno': ['Lo vi en terreno', 'Quién lo revisó'] } as const
 
 function explicar(d: T['Departamento']) {
   switch (d.estado) {
@@ -23,6 +24,8 @@ export function DetalleDepartamento({ obra, maestro, d }: { obra: string; maestr
   const [pct, ponerPct] = useState<number | null>(null)
   const [motivo, ponerMotivo] = useState('')
   const [revisando, revisarAhora] = useState(false)
+  const [via, ponerVia] = useState<keyof typeof OTRA_VIA>('acta')
+  const [referencia, ponerReferencia] = useState('')
   const E = ESTADO[d.estado]
   const abierto = !d.en_cobro && d.estado !== 'reconocido'
   const hacer = accion.mutate
@@ -53,8 +56,17 @@ export function DetalleDepartamento({ obra, maestro, d }: { obra: string; maestr
             <>
               <button type="button" className="boton boton-fuerte" disabled={accion.isPending} onClick={() => hacer(pedirFoto(obra, d.lote))}>Pedir foto a {pila(maestro)}</button>
               {revisando
-                ? <fieldset className="grid gap-2 border border-linea p-3.5"><legend className="px-1.5 font-semibold">¿Qué revisaste?</legend>
-                    {TIPOS_RESPALDO.map((t) => <button key={t} type="button" className="boton" disabled={accion.isPending} onClick={() => { revisarAhora(false); hacer(revisar(obra, d.lote, t)) }}>{BOTON_RESPALDO[t]}</button>)}
+                ? <fieldset className="grid gap-2.5 border border-linea p-3.5"><legend className="px-1.5 font-semibold">¿Qué revisaste?</legend>
+                    {d.evidencias.length > 0
+                      ? <button type="button" className="boton" disabled={accion.isPending} onClick={() => { revisarAhora(false); hacer(revisar(obra, d.lote, 'foto')) }}>Vi la foto y está bien</button>
+                      : <p className="text-acero-2">No ha llegado ninguna foto. Si lo revisaste de otra forma, anota cómo.</p>}
+                    <form className="grid gap-2.5 border-t border-linea pt-3" onSubmit={(e) => { e.preventDefault(); revisarAhora(false); hacer(revisar(obra, d.lote, via, referencia.trim())) }}>
+                      <label htmlFor="via">{d.evidencias.length > 0 ? 'O lo revisaste de otra forma' : 'Cómo lo revisaste'}</label>
+                      <select id="via" value={via} onChange={(e) => ponerVia(e.target.value as keyof typeof OTRA_VIA)}>{Object.entries(OTRA_VIA).map(([k, [nombre]]) => <option key={k} value={k}>{nombre}</option>)}</select>
+                      <label htmlFor="referencia">{OTRA_VIA[via][1]}</label>
+                      <input id="referencia" required maxLength={120} value={referencia} onChange={(e) => ponerReferencia(e.target.value)} />
+                      <button className="boton" disabled={accion.isPending || !referencia.trim()}>Registrar la revisión</button>
+                    </form>
                   </fieldset>
                 : <button type="button" className="boton" onClick={() => revisarAhora(true)}>Ya lo revisé</button>}
             </>

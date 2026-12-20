@@ -102,6 +102,8 @@ async def atender(msg: dict) -> bool:
             respuesta = "\n\n".join(resumen_texto(p) for p in planes)
         elif not elegido or (comando == "validar" and len(campos) != 4):
             respuesta = "Usa obra CODIGO o validar CODIGO DEPTO REFERENCIA."
+        elif comando == "validar" and panel.falta_la_foto(elegido.codigo, campos[2], campos[3]):
+            respuesta = f"No ha llegado ninguna foto del {campos[2]}. Si lo revisaste de otra forma, escribe cuál, por ejemplo acta-17."
         elif comando == "validar" and not obras.validar(elegido, campos[2], campos[3]):
             respuesta = "Sin cambios. Revisa el departamento, avance y respaldo anterior."
         else:

@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from .. import config, db, extractor, obras
-from . import base, datos, estimacion, imprevistos
+from . import base, consultas, datos, estimacion, imprevistos
 
 log = logging.getLogger("panel")
 TOPE = 2  # preguntas seguidas por el mismo asunto; después lo ve el jefe
@@ -110,7 +110,7 @@ def situacion(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectura, 
 
 async def revisar(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectura | None, objecion: str = "") -> Decision | None:
     """None si no hace falta o la IA no responde: ahí siguen las preguntas fijas del código."""
-    if not lectura or lectura.estado == "otro" or not datos.ver(plan):
+    if not lectura or lectura.estado == "otro" or not consultas.con_clave() or not datos.ver(plan):
         return None
     try:
         r = await extractor._cliente_claude().messages.create(

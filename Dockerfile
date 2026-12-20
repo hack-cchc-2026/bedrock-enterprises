@@ -5,6 +5,7 @@ COPY bot-whatsapp/requirements-nube.txt .
 RUN pip install --no-cache-dir -r requirements-nube.txt
 COPY bot-whatsapp/app ./app
 COPY bot-whatsapp/ejemplos ./ejemplos
+COPY bot-whatsapp/evaluacion ./evaluacion
 COPY bot-whatsapp/panel_web/dist ./panel_web/dist
 # Los datos viven en /data: ahí va montado el volumen. Los audios se transcriben afuera (Groq), sin Whisper local.
 ENV DB_PATH=/data/boletas.db ARCHIVOS_DIR=/data/archivos \

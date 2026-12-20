@@ -38,10 +38,21 @@ def respaldo(tel: str, codigo: str, lote: str, d: m.RespaldoEntrada) -> m.Hecho:
             con.execute("UPDATE lotes SET respaldo=NULL, revisado_en=NULL WHERE obra=? AND lote=? AND anterior=0",
                         (codigo, lote))
         return m.Hecho(mensaje=f"El {lote} quedó otra vez sin respaldo.")
+    if d.tipo == "foto" and not hay_foto(codigo, lote):
+        raise HTTPException(409, f"No ha llegado ninguna foto del {lote}. Pídela o súbela. Si lo revisaste de otra forma, anota cómo.")
+    if d.tipo != "foto" and not re.search(r"\w", d.referencia):
+        raise HTTPException(422, "Escribe el número del acta, el folio o quién lo revisó. Así se puede comprobar después.")
     referencia = d.tipo + (f": {d.referencia.strip()}" if d.referencia.strip() else "")
     if not obras.validar(v.plan, lote, referencia):
         raise HTTPException(409, f"El {lote} todavía no está terminado o ya tiene respaldo.")
     return m.Hecho(mensaje=f"El {lote} quedó listo para cobrar.")
+
+
+def hay_foto(codigo: str, lote: str) -> bool:
+    """La fila y también el archivo: una foto que no se puede abrir no respalda nada."""
+    with db.conexion() as con:
+        filas = con.execute("SELECT archivo FROM evidencias WHERE obra=? AND lote=?", (codigo, lote)).fetchall()
+    return any(os.path.isfile(f["archivo"]) for f in filas)
 
 
 def rendimiento(tel: str, codigo: str, persona: str, d: m.RendimientoEntrada) -> m.Hecho:

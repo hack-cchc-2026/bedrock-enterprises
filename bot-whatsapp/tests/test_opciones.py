@@ -9,6 +9,7 @@ from app import config, whatsapp
 
 @pytest.fixture
 def meta(monkeypatch, tmp_path):
+    monkeypatch.setattr("app.config.WHATSAPP_TOKEN", "prueba")
     monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "t.db"))
     llegan, rechaza = [], set()
 

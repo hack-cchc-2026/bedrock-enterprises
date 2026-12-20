@@ -1325,7 +1325,7 @@ export interface components {
              * @default foto
              * @enum {string}
              */
-            tipo: "foto" | "acta" | "libro de obra";
+            tipo: "foto" | "acta" | "libro de obra" | "en terreno";
             /**
              * Referencia
              * @default

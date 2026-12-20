@@ -90,12 +90,12 @@ def test_corte_boldos(piloto):
     p.mandar("tres", "Listo el 102", lectura(("102", 100)))
     assert "corte anterior" in p.salidas[-1][1]
     assert p.resumen()["instalado_m2"] == 278.52
-    for comando in ["validar boldos 202 foto-1", "obra boldos"]:
+    for comando in ["validar boldos 202 acta-17", "obra boldos"]:
         p.mandar(comando, comando)
         assert "$" not in p.salidas[-1][1]
     assert p.resumen()["neto_estimado"] == 420525
     for i, depto in enumerate(["202", "204", "202"]):
-        p.mandar(f"revisar-{i}", f"validar boldos {depto} foto-{i}", remitente=JEFE)
+        p.mandar(f"revisar-{i}", f"validar boldos {depto} acta-{i}", remitente=JEFE)
         assert p.resumen()["neto_estimado"] == 623025
         if i == 0:
             print(p.salidas[-1][1])

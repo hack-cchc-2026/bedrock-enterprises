@@ -96,7 +96,7 @@ function enDepto(obra: string, lote: string, f: (d: Depto) => Partial<Depto>) {
 const rutaDepto = (obra: string, lote: string) => `/obras/${obra}/departamentos/${lote}`
 
 type TipoRespaldo = T['RespaldoEntrada']['tipo']
-export const TIPOS_RESPALDO: TipoRespaldo[] = ['foto', 'acta', 'libro de obra']
+export const TIPOS_RESPALDO: TipoRespaldo[] = ['foto', 'acta', 'libro de obra', 'en terreno']
 
 function ponerRespaldo(obra: string, lote: string, tipo: TipoRespaldo, referencia = ''): Accion {
   return {
@@ -112,14 +112,14 @@ function sacarRespaldo(obra: string, lote: string): Accion {
     antes: enDepto(obra, lote, () => ({ estado: 'respaldo', respaldo: null })),
   }
 }
-export const revisar = (obra: string, lote: string, tipo: TipoRespaldo): Accion =>
-  ({ ...ponerRespaldo(obra, lote, tipo), deshacer: sacarRespaldo(obra, lote) })
+export const revisar = (obra: string, lote: string, tipo: TipoRespaldo, referencia = ''): Accion =>
+  ({ ...ponerRespaldo(obra, lote, tipo, referencia), deshacer: sacarRespaldo(obra, lote) })
 
 export function quitarRespaldo(obra: string, d: Depto): Accion {
   const ref = d.respaldo?.referencia ?? ''
   const tipo = TIPOS_RESPALDO.find((t) => ref.toLowerCase().startsWith(t)) ?? 'foto'
   const resto = ref.toLowerCase().startsWith(tipo) ? ref.slice(tipo.length).replace(/^[\s:·,.-]+/, '') : ref
-  return { ...sacarRespaldo(obra, d.lote), deshacer: ponerRespaldo(obra, d.lote, tipo, resto) }
+  return { ...sacarRespaldo(obra, d.lote), deshacer: ponerRespaldo(obra, d.lote, tipo, resto || (tipo === 'foto' ? '' : 'sin número')) }
 }
 
 const ponerAvance = (obra: string, lote: string, porcentaje: number): Accion => ({

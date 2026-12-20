@@ -461,8 +461,8 @@ class Hecho(BaseModel):
 
 
 class RespaldoEntrada(BaseModel):
-    tipo: Literal["foto", "acta", "libro de obra"] = "foto"
-    referencia: str = Field("", max_length=120)
+    tipo: Literal["foto", "acta", "libro de obra", "en terreno"] = "foto"
+    referencia: str = Field("", max_length=120)  # obligatoria si no es la foto: número de acta, folio o quién lo vio
     quitar: bool = False
 
 

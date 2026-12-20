@@ -155,6 +155,16 @@ def anotar_imprevistos(plan, telefono: str, msg_id: str, texto: str, lectura) ->
         return None
 
 
+def falta_la_foto(codigo: str, lote: str, referencia: str) -> bool:
+    """«validar boldos 202 foto» por WhatsApp, sin que haya llegado ninguna."""
+    from . import acciones
+    try:
+        return referencia.strip().lower().startswith("foto") and not acciones.hay_foto(codigo, lote)
+    except Exception:
+        log.exception("No se pudo buscar la foto")
+        return False
+
+
 def solo_falta_fecha(pregunta: str | None) -> bool:
     from . import imprevistos
     return pregunta in imprevistos.HASTA_CUANDO.values()

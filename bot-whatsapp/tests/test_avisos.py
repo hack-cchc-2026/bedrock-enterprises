@@ -55,6 +55,7 @@ def obra(tmp_path, monkeypatch):
         n = [0]
 
         def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None, decide=None):
+            monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "prueba" if decide else "")  # sin clave no hay revisión
             sigue["decision"] = decide and dict(decision=decide[0], pregunta=decide[1], anterior_sin_responder=len(decide) > 2, por_que="")
             sigue["lectura"] = dict(estado=estado, incidencia=incidencia, imprevistos=list(avisos), avances=[
                 dict(departamento=x, porcentaje_acumulado=p) for x, p in avances])

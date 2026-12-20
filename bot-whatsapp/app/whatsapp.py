@@ -82,6 +82,9 @@ async def enviar_opciones(telefono: str, texto: str, botones=(), lista=(), boton
 
 async def _enviar(telefono: str, contenido: dict, responder_a: str | None = None) -> str | None:
     """El id que le puso Meta, o None si lo rechazó."""
+    if not config.WHATSAPP_TOKEN:
+        log.warning("Falta WHATSAPP_TOKEN: el mensaje queda solo en el panel")
+        return None
     cuerpo = {"messaging_product": "whatsapp", "to": telefono, **contenido}
     if responder_a:
         cuerpo["context"] = {"message_id": responder_a}  # aparece como "respuesta" al mensaje
@@ -102,7 +105,7 @@ async def _enviar(telefono: str, contenido: dict, responder_a: str | None = None
 
 async def marcar_leido(message_id: str) -> None:
     """Pone los dos ticks azules para que el trabajador sepa que llegó."""
-    if message_id.startswith("sim-"):
+    if message_id.startswith("sim-") or not config.WHATSAPP_TOKEN:
         return
     async with httpx.AsyncClient(timeout=15) as cliente:
         await cliente.post(
