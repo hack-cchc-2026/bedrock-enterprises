@@ -1348,6 +1348,11 @@ export interface components {
             nombre: string;
             /** Demo */
             demo: boolean;
+            /**
+             * Visita
+             * @default false
+             */
+            visita: boolean;
         };
         /** Tarea */
         Tarea: {

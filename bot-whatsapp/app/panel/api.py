@@ -45,7 +45,7 @@ def con_etag(request: Request, modelo: BaseModel) -> Response:
 
 @api.get("/sesion", response_model=m.Sesion)
 def sesion(request: Request, tel: Dueno):
-    return con_etag(request, m.Sesion(nombre=datos.nombre(tel), demo=demo.activa()))
+    return con_etag(request, m.Sesion(nombre=datos.nombre(tel), demo=demo.activa(), visita=getattr(request.state, "visita", False)))
 
 
 @api.get("/push/clave")

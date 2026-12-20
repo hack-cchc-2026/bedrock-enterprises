@@ -17,7 +17,8 @@ export function Armazon() {
   const { pathname } = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [pathname])
   const afuera = sesion.error instanceof ErrorApi && sesion.error.estado === 401
-  const avisos = useAvisos(!!sesion.data && !afuera)
+  const visita = !!sesion.data?.visita
+  const avisos = useAvisos(!!sesion.data && !afuera && !visita)
   // La demo se proyecta: usa todo el ancho y deja el menú fuera.
   const proyectando = pathname === '/demo' && !afuera
 
@@ -43,14 +44,19 @@ export function Armazon() {
           )}
           <div className="mt-auto grid gap-3">
             {avisos}
-            <Preguntar className="boton w-full max-md:flex-col max-md:gap-0.5 max-md:px-0 max-md:text-chico" />
+            {!visita && <Preguntar className="boton w-full max-md:flex-col max-md:gap-0.5 max-md:px-0 max-md:text-chico" />}
             <p className="px-3 text-acero-2 max-md:hidden">{sesion.data?.nombre}</p>
           </div>
         </aside>
       )}
       <div className="min-w-0">
         {!proyectando && <header className="flex min-h-[60px] items-center justify-between gap-3 border-b border-linea bg-blanco px-4 sm:hidden print:hidden"><Link to="/"><Marca /></Link>{avisos}<span className="text-acero-2 max-[440px]:hidden">{sesion.data?.nombre}</span></header>}
-        {sesion.data?.demo && !proyectando && (
+        {visita && !proyectando && (
+          <p className="flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 border-b border-linea bg-blanco px-5 py-2 text-center text-chico text-acero-2 print:border-0">
+            Estás mirando el panel de {sesion.data?.nombre}. Los datos de las obras son ficticios y solo el jefe puede hacer cambios.
+          </p>
+        )}
+        {sesion.data?.demo && !visita && !proyectando && (
           <p className="flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 border-b border-linea bg-blanco px-5 text-center text-chico text-acero-2 print:border-0">
             Datos ficticios de demostración. <Link to="/demo" className="inline-flex min-h-[44px] items-center font-semibold text-acero underline underline-offset-4 print:hidden">Abrir la demo</Link>
           </p>
@@ -60,9 +66,9 @@ export function Armazon() {
         </main>
       </div>
       {!afuera && !proyectando && (
-        <nav className="fixed inset-x-0 bottom-0 z-7 grid grid-cols-5 border-t border-losa bg-blanco sm:hidden print:hidden" aria-label="Secciones">
+        <nav className={`fixed inset-x-0 bottom-0 z-7 grid ${visita ? 'grid-cols-4' : 'grid-cols-5'} border-t border-losa bg-blanco sm:hidden print:hidden`} aria-label="Secciones">
           {SECCIONES.map(([ruta, icono, nombre]) => <NavLink key={ruta} to={ruta} end={ruta === '/'} className={`${ABAJO} aria-[current=page]:bg-muro aria-[current=page]:font-semibold aria-[current=page]:text-acero`}><Icono n={icono} className="size-6" /> {nombre}</NavLink>)}
-          <Preguntar className={ABAJO} />
+          {!visita && <Preguntar className={ABAJO} />}
         </nav>
       )}
       <Toaster position="bottom-center" mobileOffset={{ bottom: 84 }} offset={{ bottom: 28 }} containerAriaLabel="Avisos" toastOptions={{

@@ -1,9 +1,12 @@
 """Entrada sin contraseña: enlace firmado con HMAC que deja una cookie."""
 import hashlib
 import hmac
+import json
+import os
+import re
 import time
 
-from fastapi import Cookie, HTTPException
+from fastapi import Cookie, HTTPException, Request
 
 from .. import config, obras
 from . import base
@@ -31,11 +34,30 @@ def leer(ficha: str | None, uso: str) -> str | None:
     return tel
 
 
-def dueno(panel: str | None = Cookie(None, include_in_schema=False)) -> str:
+# El chat del dueño trae enlaces que dan su acceso: quien solo mira no lo puede leer
+PRIVADO = re.compile(r"/panel/api/(demo/|archivo/c|push/)")
+
+
+def jefe_de_la_demo() -> str | None:
+    """Con MODO_DEMO, /panel se puede mirar sin entrar. Se cierra con PANEL_ABIERTO=0. Fuera de la demo, nunca."""
+    if os.getenv("MODO_DEMO") != "1" or os.getenv("PANEL_ABIERTO", "1") == "0":
+        return None
+    tel = (json.loads(base.ajuste("demo") or "null") or {}).get("jefe") or "00000000001"
+    return tel if obras.asignaciones(tel, "responsable") else None
+
+
+def dueno(request: Request, panel: str | None = Cookie(None, include_in_schema=False)) -> str:
     tel = leer(panel, "sesion")
-    if not tel or not obras.asignaciones(tel, "responsable"):
+    if tel and obras.asignaciones(tel, "responsable"):
+        return tel
+    if not (visto := jefe_de_la_demo()):
         raise HTTPException(401, "Escribe «panel» por WhatsApp para entrar")
-    return tel
+    ruta = request.url.path
+    # Simular no guarda nada
+    if PRIVADO.match(ruta) or not (request.method == "GET" or ruta.endswith("/simular")):
+        raise HTTPException(403, "Estás mirando el panel. Solo el jefe puede hacer cambios.")
+    request.state.visita = True
+    return visto
 
 
 def enlace(tel: str, origen: str | None = None, obra: str | None = None) -> str:

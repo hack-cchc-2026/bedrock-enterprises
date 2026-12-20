@@ -12,6 +12,7 @@ EstadoCobro = Literal["por_preparar", "preparado", "presentado", "observado", "a
 class Sesion(BaseModel):
     nombre: str
     demo: bool
+    visita: bool = False  # mira sin entrar: no puede cambiar nada
 
 
 # --- Inicio ---------------------------------------------------------------

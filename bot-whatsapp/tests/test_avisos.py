@@ -23,6 +23,8 @@ def obra(tmp_path, monkeypatch):
     monkeypatch.delenv("DEMO_EQUIPO", raising=False)
     monkeypatch.delenv("MODO_DEMO", raising=False)
     monkeypatch.setattr(base, "hoy", lambda: date(2026, 12, 21))  # lunes
+    real = base.ahora  # los datos de ejemplo se fechan con el reloj: sin fijar el día, las pruebas cambian cada noche
+    monkeypatch.setattr(base, "ahora", lambda: real().replace(year=2026, month=12, day=19))
     salidas, sistemas, sigue, botones_de, revisiones = [], [], {}, {}, []
 
     async def enviar(destino, texto):
