@@ -81,10 +81,21 @@ def _falta(v, dueno):
     return "\n".join(lineas)
 
 
+def ritmo_dicho(v) -> str:
+    r = datos.ritmo(v)
+    if not r.termino:
+        return ""
+    d = abs(r.desfase)
+    contra = "justo en la fecha del contrato" if not d else (
+        f"{d} día{'s' if d > 1 else ''} {'después' if r.desfase > 0 else 'antes'} de lo que dice el contrato")
+    return f" Llevan {numero(r.m2_dia)} m² por día hábil. A ese ritmo terminan cerca del {r.termino.day} de " \
+           f"{base.MESES[r.termino.month - 1]}, {contra}."
+
+
 def _plazo(v, _dueno):
     return (f"*{v.corto}* va {PLAZOS[v.plazo]}: lleva {numero(round(v.avance))}% y debería ir en "
             f"{numero(round(v.esperado))}%. Termina {cuando(v.termino)}. Quedan {numero(v.faltan)} m²: "
-            f"hay que hacer {numero(v.meta)} m² por día de lunes a viernes.")
+            f"hay que hacer {numero(v.meta)} m² por día de lunes a viernes." + ritmo_dicho(v))
 
 
 def _problemas(v, _dueno):
@@ -164,7 +175,7 @@ def herramientas(tel: str, vistas: list, dueno: bool) -> dict:
         "estado_obra": ("Cómo va una obra: avance, plazo y departamentos por estado", False, en(_estado)),
         "ver_departamento": ("Estado de un departamento. Sin obra, lo busca en todas", True, depto),
         "falta_para_corte": ("Qué falta para el próximo corte", False, en(_falta)),
-        "plazo": ("Si va atrasada o adelantada, cuándo termina y la meta diaria", False, en(_plazo)),
+        "plazo": ("Si va atrasada o adelantada, cuándo termina según contrato y según el ritmo real, y la meta diaria", False, en(_plazo)),
         "problemas": ("Problemas abiertos que avisaron los maestros", False, en(_problemas)),
         "quien_reporto": ("Quién escribió hoy. No es asistencia", False, en(_reportaron)),
     }
@@ -248,7 +259,7 @@ TEMAS = [
     (r"problema|material|adhesivo", "problemas"),
     (r"que (me |nos )?falta|falta.*corte|corte", "falta_para_corte"),
     (r"cobr|plata|pago|pagar|cuanto|monto", "cobro"),
-    (r"atras|adelant|plazo|termina|fecha|meta|cuando", "plazo"),
+    (r"atras|adelant|ritmo|plazo|termina|fecha|meta|cuando", "plazo"),
     (r"como va|como van|estado|avance|obra|resumen", "estado_obra"),
 ]
 

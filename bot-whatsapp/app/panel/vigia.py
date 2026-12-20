@@ -55,7 +55,7 @@ def pendientes(tel: str) -> list[tuple[str, str]]:
             salida.append((f"{v.codigo}:atraso:{tel}:{v.termino}",
                            f"*{v.nombre} va atrasada.* Lleva {numero(round(v.avance))}% y a esta fecha debería ir en "
                            f"{numero(round(v.esperado))}%. Para terminar {cuando(v.termino)} hay que hacer "
-                           f"{numero(v.meta)} m² por día."))
+                           f"{numero(v.meta)} m² por día." + consultas.ritmo_dicho(v)))
         if v.fecha_corte - hoy == timedelta(1):
             salida.append((f"{v.codigo}:corte:{tel}:{v.fecha_corte}",
                            consultas._falta(v, True) + f"\nListo para cobrar: {pesos(v.listo)}."))

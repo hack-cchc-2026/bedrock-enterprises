@@ -1,5 +1,6 @@
 """Todo número del panel sale de aquí, y aquí sale de obras.resumen."""
 import json
+import math
 import os
 import re
 from datetime import date, timedelta
@@ -143,6 +144,31 @@ def reportes(codigo: str) -> list[dict]:
             """SELECT mensaje, telefono, recibido, original, motivo, lectura, incremento FROM reportes
                WHERE obra=? AND motivo!='Fuera de alcance' ORDER BY recibido DESC""", (codigo,)).fetchall()
     return [{**f, "lectura": json.loads(f["lectura"]) if f["lectura"] else None} for f in filas]
+
+
+def ritmo(v) -> m.Ritmo:
+    """m² por día hábil de toda la cuadrilla, y cuándo terminaría si sigue igual. Es un promedio, sin IA.
+
+    Los días parados cuentan: si hubo días sin cancha, el ritmo baja y la fecha se corre.
+    """
+    por_dia = {}
+    for r in reportes(v.codigo):
+        d = base.local(r["recibido"]).date()
+        por_dia[d] = por_dia.get(d, 0) + (r["incremento"] or 0)
+    con_avance, hoy = sum(x > 0 for x in por_dia.values()), base.hoy()
+    # Hoy cuenta solo si ya anotaron avance: en la mañana no se castiga el ritmo
+    ultimo = hoy if por_dia.get(hoy, 0) > 0 else hoy - timedelta(1)
+    habiles, hecho = dias_habiles(v.inicio, ultimo), v.resumen["instalado_m2"]
+    if con_avance < 3 or not habiles or hecho <= 0:
+        return m.Ritmo(dias_con_avance=con_avance, m2_dia=None, termino=None, desfase=None)
+    por_habil = hecho / habiles
+    if v.faltan <= 0:
+        return m.Ritmo(dias_con_avance=con_avance, m2_dia=round(por_habil, 1), termino=None, desfase=None)
+    quedan, fin = math.ceil(round(v.faltan / por_habil, 6)), ultimo
+    while quedan:
+        fin += timedelta(1)
+        quedan -= fin.weekday() < 5
+    return m.Ritmo(dias_con_avance=con_avance, m2_dia=round(por_habil, 1), termino=fin, desfase=(fin - v.termino).days)
 
 
 def _mensaje(personas, r) -> m.Mensaje:
@@ -452,7 +478,7 @@ def obra(tel: str, codigo: str) -> m.Obra:
         tiene_plano=codigo == "boldos", etapas=_etapas(v, len(pactado.versiones) - 1), departamentos=deptos, cobro=cobro_de(v),
         problemas=problemas(codigo), reportaron_hoy=reportaron_hoy(codigo),
         actividad=[m.Actividad(**_actividad(personas, r)) for r in rs[:12]],
-        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado)
+        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado, ritmo=ritmo(v))
 
 
 # --- Inicio ---------------------------------------------------------------

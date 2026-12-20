@@ -224,6 +224,13 @@ class GastoObra(BaseModel):
     cantidad: int
 
 
+class Ritmo(BaseModel):
+    dias_con_avance: int
+    m2_dia: float | None = Field(description="Por día hábil, toda la cuadrilla. Vacío si hay menos de 3 días con avance")
+    termino: date | None = Field(description="Cuándo terminaría si sigue igual")
+    desfase: int | None = Field(description="Días corridos contra el contrato. Positivo es atraso")
+
+
 # --- Contrato -------------------------------------------------------------
 CampoContrato = Literal["precio_m2", "devolucion_pct", "retencion_pct", "termino", "pago", "multa", "vanos", "materiales"]
 
@@ -277,6 +284,7 @@ class Obra(BaseModel):
     actividad: list[Actividad]
     gastos: GastoObra
     contrato: Contrato
+    ritmo: Ritmo
 
 
 # --- Gastos ---------------------------------------------------------------

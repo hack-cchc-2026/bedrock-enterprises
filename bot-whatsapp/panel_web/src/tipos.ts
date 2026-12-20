@@ -961,6 +961,27 @@ export interface components {
             actividad: components["schemas"]["Actividad"][];
             gastos: components["schemas"]["GastoObra"];
             contrato: components["schemas"]["Contrato"];
+            ritmo: components["schemas"]["Ritmo"];
+        };
+        /** Ritmo */
+        Ritmo: {
+            /** Dias Con Avance */
+            dias_con_avance: number;
+            /**
+             * M2 Dia
+             * @description Por día hábil, toda la cuadrilla. Vacío si hay menos de 3 días con avance
+             */
+            m2_dia: number | null;
+            /**
+             * Termino
+             * @description Cuándo terminaría si sigue igual
+             */
+            termino: string | null;
+            /**
+             * Desfase
+             * @description Días corridos contra el contrato. Positivo es atraso
+             */
+            desfase: number | null;
         };
         /** Condicion */
         Condicion: {

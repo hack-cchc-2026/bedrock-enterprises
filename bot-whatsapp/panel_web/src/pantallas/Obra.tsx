@@ -12,7 +12,7 @@ import { Icono } from '../componentes/Icono'
 import { Mensajes } from '../componentes/Mensajes'
 import { Planta } from '../componentes/Planta'
 import { COBRO, PLAZO, porPiso } from '../estados'
-import { dia, metros, momento, pct, pesos, plural } from '../formato'
+import { dia, fechaCorta, metros, momento, pct, pesos, plural } from '../formato'
 
 export function Obra() {
   const { codigo = '' } = useParams()
@@ -84,7 +84,7 @@ function Vista({ o }: { o: T['Obra'] }) {
             <h2>Plazo</h2>
             <p className="mt-3">Va en <strong>{pct(o.avance_pct)}</strong> y hoy debería ir en <strong>{pct(o.esperado_pct)}</strong>, la marca naranja.</p>
             <Avance hecho={o.avance_pct} debe={o.esperado_pct} />
-            {o.faltan_m2 > 0 && <p className="text-acero-2">Para terminar {dia(o.termino)} hay que instalar <strong className="text-acero">{metros(o.meta_dia_m2)} por día</strong>, de lunes a viernes. Faltan {metros(o.faltan_m2)}.</p>}
+            {o.faltan_m2 > 0 && <Ritmo o={o} />}
           </section>
           <section className="panel p-6 max-sm:p-5">
             <h2>Problemas abiertos</h2>
@@ -115,6 +115,26 @@ function Vista({ o }: { o: T['Obra'] }) {
             : 'Esta obra no tiene boletas.'} <Link to="/gastos" className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4">Ver gastos</Link></p>
         </section>
       </div>
+    </>
+  )
+}
+
+function Ritmo({ o }: { o: T['Obra'] }) {
+  const { m2_dia, termino, desfase, dias_con_avance } = o.ritmo
+  const d = Math.abs(desfase ?? 0)
+  return (
+    <>
+      <table className="cuenta">
+        <thead><tr><th scope="col"><span className="sr-only">Dato</span></th><th scope="col">Por día hábil</th><th scope="col">Termina</th></tr></thead>
+        <tbody>
+          <tr><td>Para cumplir</td><td className="text-right"><strong>{metros(o.meta_dia_m2)}</strong></td><td><strong>{fechaCorta(o.termino)}</strong></td></tr>
+          {m2_dia !== null && termino && <tr><td>Al ritmo que llevan</td><td className="text-right"><strong>{metros(m2_dia)}</strong></td><td><strong>{fechaCorta(termino)}</strong></td></tr>}
+        </tbody>
+      </table>
+      <p className={`mt-2 ${(desfase ?? 0) > 0 ? 'bg-respaldo-c -mx-3 px-3 py-2' : ''}`}>{termino
+        ? d ? <>Terminarían <strong>{plural(d, 'día', 'días')} {desfase! > 0 ? 'después' : 'antes'}</strong> de lo pactado.</> : 'Terminarían justo en la fecha pactada.'
+        : 'Con tres días de avance anotado, Catena calcula cuándo terminarían.'}</p>
+      <p className="mt-2 text-chico text-acero-2">Faltan {metros(o.faltan_m2)}.{termino && ` Es el promedio de toda la cuadrilla desde que partió la obra, con avance anotado en ${plural(dias_con_avance, 'día', 'días')}.`}</p>
     </>
   )
 }
