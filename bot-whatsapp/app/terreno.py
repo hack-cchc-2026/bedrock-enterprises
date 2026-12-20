@@ -134,6 +134,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
                                         "ejemplo: «" + obras.asignaciones(telefono, "maestro")[0].codigo + ": terminamos el 202».")
         return True
 
+    elegida = panel.opcion_elegida(plan, telefono, texto)  # contestó con el número de una opción
+    texto = elegida or texto
     if notificar:
         panel.anotar_paso("empezar", msg_id, plan.codigo, panel.nombre(telefono), texto)
     try:
@@ -147,6 +149,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
         if notificar and config.ANTHROPIC_API_KEY and not msg_id.startswith("sim-"):
             return await _guardado(msg_id, telefono, texto, plan)
     antes, dicho_antes = panel.previo(plan) if notificar else None, panel.dicho_antes(plan, telefono)
+    if elegida:
+        dicho_antes = f"{dicho_antes} / {elegida}"
     # Segunda mirada: otra lectura decide si alcanza para anotar o hay que preguntar
     decision, agotado = None, False
     if notificar and lectura and lectura.estado != "otro":
@@ -168,13 +172,15 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
     agotado = agotado and bool(pregunta)
     if agotado:
         pregunta = None
+    opciones = panel.opciones_de(pregunta, decision)
     if lectura:
-        panel.recordar_pregunta(plan, telefono, texto, lectura, pregunta, bool(decision and decision.anterior_sin_responder))
+        panel.recordar_pregunta(plan, telefono, texto, lectura, pregunta, bool(decision and decision.anterior_sin_responder), opciones)
+    al_maestro = pregunta and panel.con_opciones(pregunta, opciones)
     if notificar and telefono != plan.responsable:
         if frena or (motivo and decision and pregunta):  # no se anotó: basta la pregunta
-            respuesta = pregunta or "Gracias. Le pedí a tu jefe que lo vea contigo."
+            respuesta = al_maestro or "Gracias. Le pedí a tu jefe que lo vea contigo."
         else:
-            respuesta = "\n".join(x for x in (panel.para_maestro(plan, motivo, lectura, cambio), pregunta) if x)
+            respuesta = ("\n\n" if opciones else "\n").join(x for x in (panel.para_maestro(plan, motivo, lectura, cambio), al_maestro) if x)
         await whatsapp.enviar_texto(telefono, respuesta)
     if not notificar or not permitido(plan.responsable):
         panel.anotar_paso("cerrar", msg_id, plan, None)

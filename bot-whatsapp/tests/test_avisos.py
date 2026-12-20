@@ -58,10 +58,11 @@ def obra(tmp_path, monkeypatch):
         sembrar.sembrar(JEFE, LUIS)
         n = [0]
 
-        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None, decide=None, corrige=False, clase="obra", compra=None):
+        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None, decide=None, corrige=False, clase="obra", compra=None, opciones=()):
             sigue.update({"clase": clase, "compra": compra})
             monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "prueba" if decide or compra else "")  # sin clave no hay revisión
-            sigue["decision"] = decide and dict(decision=decide[0], pregunta=decide[1], anterior_sin_responder=len(decide) > 2, por_que="")
+            sigue["decision"] = decide and dict(decision=decide[0], pregunta=decide[1], anterior_sin_responder=decide[2:] == ("sigue",), por_que="",
+                                                         opciones=[dict(texto=t, peor=p) for t, p in opciones])
             sigue["lectura"] = dict(estado=estado, incidencia=incidencia, corrige=corrige, imprevistos=list(avisos), avances=[
                 dict(departamento=x, porcentaje_acumulado=p) for x, p in avances])
             n[0] += 1
@@ -304,3 +305,26 @@ def test_la_respuesta_puede_no_repetir_el_departamento(obra):
     obra.mandar("el 204 avanzó harto", avances=[("204", 80)], estado="revisar", decide=("preguntar", "¿Cuánto llevan del 204, más o menos?"))
     r = obra.mandar("como la mitad", avances=[("204", 50)], decide=("anotar", ""))
     assert "204: 50% hecho" in r[LUIS]
+
+
+def test_la_peor_opcion_va_destacada_y_se_responde_con_el_numero(obra):
+    r = obra.mandar("nos cerraron una parte del piso 3", aviso("cancha", departamentos=["301"], hasta="2026-12-23"),
+                    decide=("preguntar", "¿Qué está cerrado en el piso 3?"), opciones=[("Solo el 301", False), ("Todo el piso 3", True)])
+    assert r[LUIS] == "¿Qué está cerrado en el piso 3?\n\n1. Solo el 301\n🔴 *2. Todo el piso 3 (lo más grave)*\n\nResponde con el número."
+    r = obra.mandar("2", aviso("cancha", departamentos=PISO3, hasta="2026-12-23"), decide=("anotar", ""))
+    assert "Mensaje de Luis Soto: «Todo el piso 3»" in obra.revisiones[-1] and "1. Solo el 301. 2. Todo el piso 3." in obra.sistemas[-1]
+    assert [d.lote for d in obra.obra().departamentos if d.estado == "bloqueado"] == PISO3 and "piso 3" in r[JEFE]
+    assert not imprevistos.pendiente(LUIS, "imprevisto")
+
+
+def test_las_opciones_pasan_los_mismos_filtros(obra):
+    def preguntar(opciones):
+        return obra.mandar("el baño quedó más o menos", estado="revisar", decide=("preguntar", "¿Cuál es?"), opciones=opciones)[LUIS]
+    assert "$" not in preguntar([("El 301", False), ("El 302, son $200.000", True)])  # sin plata
+    assert "909" not in preguntar([("El 301", False), ("El 909", True)])  # ni departamentos inventados
+    assert "🔴" not in preguntar([("El 301", True), ("El 302", True)])  # si dan lo mismo, no se destaca ninguna
+
+
+def test_la_pregunta_fija_tambien_destaca_la_peor(obra):
+    r = obra.mandar("Falta pegamento", aviso("material", motivo="Falta pegamento"))
+    assert "1. Podemos seguir en otra cosa" in r[LUIS] and "🔴 *2. Estamos parados (lo más grave)*" in r[LUIS] and "$" not in r[LUIS]
