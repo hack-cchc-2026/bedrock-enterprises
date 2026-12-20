@@ -98,7 +98,7 @@ def test_falta_material_pregunta_y_la_respuesta_cierra_el_ciclo(obra):
     r = obra.mandar("No, estamos parados. Llega el miércoles",
                     aviso("material", detiene="si", hasta="2026-12-22", motivo="Se acabó el adhesivo"))
     assert "Catena le acaba de preguntar" in obra.sistemas[-1]
-    assert "*Ojo con esto*" in r[JEFE] and "Ganancia: antes $" in r[JEFE] and "Consigue el material antes" in r[JEFE] and "$" not in r[LUIS]
+    assert "*Ojo con esto*" in r[JEFE] and "Te cuesta *$" in r[JEFE] and "% de lo que ganas" in r[JEFE] and "/panel/aviso/" in r[JEFE] and "$" not in r[LUIS]
     peor = obra.ver()
     assert peor.dinero.utilidad < antes.dinero.utilidad and peor.dias == antes.dias + 2
     r = obra.mandar("Ya llegó el adhesivo", aviso("material", "cerrar"))
@@ -194,7 +194,7 @@ def test_elige_obra_y_las_preguntas_son_de_esa(obra):
     r = obra.mandar("Obras", de=JEFE)
     assert "¿Qué obra" in r[JEFE] and obra.botones[JEFE] == ["obra:boldos", "obra:aromos", "obra:central", "obra:", "conviene"]
     r = obra.mandar("Los Aromos", de=JEFE, toca="obra:aromos")
-    assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "*Esta obra pierde plata*" in r[JEFE] and "Al partir" not in r[JEFE].split("*En números*")[1].split("al partir")[0]
+    assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "*Esta obra pierde plata*" in r[JEFE] and "&obra=aromos" in r[JEFE]
     r = obra.mandar("¿cuánto puedo cobrar?", de=JEFE)
     assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "Boldos" not in r[JEFE]
     assert obra.mandar("¿cómo va Los Boldos?", de=JEFE)[JEFE].startswith("🟦 *LOS BOLDOS*")

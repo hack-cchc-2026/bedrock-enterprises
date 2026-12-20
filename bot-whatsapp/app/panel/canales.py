@@ -7,7 +7,7 @@ import re
 from fastapi import HTTPException
 
 from .. import db, obras
-from . import base, consultas, datos, estimacion, imprevistos, recomendar
+from . import acceso, base, consultas, datos, estimacion, imprevistos, recomendar
 from .base import pesos
 
 COLORES = "🟦🟧🟩🟪🟨🟫⬛"
@@ -105,19 +105,18 @@ def abrir(tel: str, codigo: str) -> dict:
         lineas = [f"{titulo(x)}\n{_resumen(x)}" for x in sorted(vistas, key=lambda x: COLORES.index(color(x.codigo)))]
         return {"texto": "*Tus obras*\n\n" + "\n\n".join(lineas) + "\n\n" + consultas._total(vistas),
                 "botones": [("menu", "Elegir una obra")]}
-    e, partes = estimacion.estimar(v), [titulo(v)]
-    numeros = [f"Avance: *{base.numero(round(v.avance))}%*, a esta fecha debería ir en {base.numero(round(v.esperado))}%"]
+    e, lineas = estimacion.estimar(v), [titulo(v)]
     if e.evaluacion:
-        x = e.evaluacion
-        partes[0] += f"\n{estimacion.CIRCULO[x.nivel]} *{x.titulo}*"
-        partes.append(" ".join(y for y in (x.detalle, estimacion.negocio(v, e.dinero.utilidad)) if y))
-        numeros.append(f"Ganancia: al partir {estimacion.gana(e.dinero.plan)}, hoy *{estimacion.gana(e.dinero.utilidad)}*")
+        lineas.append(f"{estimacion.CIRCULO[e.evaluacion.nivel]} *{e.evaluacion.titulo}*")
+        lineas.append(f"Ganancia: *{estimacion.gana(e.dinero.utilidad)}* (al partir, {estimacion.gana(e.dinero.plan)})")
     if e.termino:
-        numeros.append(f"Término: contrato {estimacion.fecha(v.termino)}, hoy *{estimacion.fecha(e.termino)}*")
-    partes.append("*En números*\n" + "\n".join([*numeros, f"Listo para cobrar: *{pesos(v.listo)}*"]))
-    if pendientes := [t for t in datos.tareas(tel, [v]) if t.tipo not in ("atraso", "gasto")][:3]:
-        partes.append("*Por resolver*\n" + "\n".join(f"- {t.titulo}" for t in pendientes))
-    return {"texto": "\n\n".join(partes), "botones": [("menu", "Cambiar de obra")] if len(vistas) > 1 else []}
+        tarde = f"{estimacion.n_dias(abs(e.desfase))} {'tarde' if e.desfase > 0 else 'antes'}" if e.desfase else "a tiempo"
+        lineas.append(f"Término: *{estimacion.fecha(e.termino)}*, {tarde}")
+    lineas.append(f"Para cobrar: *{pesos(v.listo)}*")
+    if n := sum(t.tipo not in ("atraso", "gasto") for t in datos.tareas(tel, [v])):
+        lineas.append(f"Tienes {n} cosa{'s' if n > 1 else ''} por resolver.")
+    return {"texto": "\n".join(lineas) + f"\n\nVer la obra completa:\n{acceso.enlace(tel, obra=codigo)}",
+            "botones": ([("menu", "Cambiar de obra")] if len(vistas) > 1 else []) + [("conviene", "¿Qué me conviene?")]}
 
 
 def _es_dueno(tel: str) -> bool:

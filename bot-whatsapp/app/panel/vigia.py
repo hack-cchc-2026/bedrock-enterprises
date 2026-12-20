@@ -48,13 +48,11 @@ def texto_cierre(tel: str) -> str:
 
 def _atraso(v) -> str:
     e = estimacion.estimar(v)
-    t = f"🔴 *Va atrasada*\n\nLleva {numero(round(v.avance))}% y a esta fecha debería ir en {numero(round(v.esperado))}%."
+    t = f"🔴 *Va atrasada*\nLleva {numero(round(v.avance))}% y a esta fecha debería ir en {numero(round(v.esperado))}%."
     if e.termino and e.desfase > 0:
-        t += f" Al ritmo que llevan termina el {estimacion.fecha(e.termino)}, {e.desfase} días tarde."
-    if e.evaluacion:
-        t += f"\n\n*Qué significa*\n{e.evaluacion.titulo}. {e.evaluacion.detalle}"
-    return t + (f"\n\n*Qué puedes hacer*\n- Para llegar a la fecha tendrían que hacer {numero(round(v.meta, 1))} m² por día. "
-                f"Hoy hacen unos {numero(e.m2_usado)}.")
+        t += f"\nTermina el {estimacion.fecha(e.termino)}, {estimacion.n_dias(e.desfase)} tarde"
+        t += f", con {estimacion.gana(e.dinero.utilidad)}." if e.dinero and e.dinero.utilidad < 0 else "."
+    return t + "\n👉 Escribe *¿qué me conviene?* y te digo qué hacer."
 
 
 def pendientes(tel: str) -> list[tuple[str, str]]:

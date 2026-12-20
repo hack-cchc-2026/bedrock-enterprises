@@ -3,7 +3,7 @@ import logging
 import re
 
 from .. import config, db, extractor, obras
-from . import acciones, base, consultas, datos, estimacion, imprevistos
+from . import acciones, avisos, base, consultas, datos, estimacion, imprevistos
 
 log = logging.getLogger("panel")
 
@@ -170,7 +170,7 @@ def previo(plan: obras.Plan) -> dict | None:
 
 
 def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None,
-               cambio: dict | None = None, antes: dict | None = None) -> str | None:
+               cambio: dict | None = None, antes: dict | None = None, original: str = "") -> str | None:
     """None si la obra no tiene ficha en el panel: ahí sigue el resumen del piloto."""
     v = datos.ver(plan)
     if not v:
@@ -196,7 +196,8 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
     if problema and not r["hechos"]:
         que.append(problema)
     if lectura.avances and antes:
-        num.append(f"Avance: antes {base.numero(round(antes['avance']))}%, ahora *{base.numero(round(v.avance))}%*")
+        num.append({"nombre": "Avance", "antes": f"{base.numero(round(antes['avance']))}%", "ahora": f"{base.numero(round(v.avance))}%",
+                    "nota": f"A esta fecha debería ir en {base.numero(round(v.esperado))}%"})
         sin = [x for x in (v.lotes[a.departamento] for a in lectura.avances) if x.estado == "respaldo"]
         if sin:
             lotes = " y el ".join(x.lote for x in sin)
@@ -204,11 +205,14 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
     if cambio and cambio["pregunta"]:
         hacer.append(f"Espera su respuesta. Le pregunté: «{cambio['pregunta']}»")
     conviene = None
-    if r["hechos"] and (r["despues"].dias or 0) >= (r["antes"].dias or 0):  # algo se complicó
+    abiertos = {f["id"] for f in imprevistos.abiertos(plan.codigo)}
+    if r["tocados"] & abiertos and (r["despues"].dias or 0) >= (r["antes"].dias or 0):  # algo se complicó
         from . import recomendar
         conviene = recomendar.para_aviso(plan.responsable, plan.codigo)
         cambio["propuesta"] = conviene and conviene.id
-    return imprevistos.aviso(quien, r, que, num, hacer, conviene=conviene, problema=bool(problema and not r["hechos"]))
+    x = imprevistos.detalle(quien, r, que, num, hacer, conviene=conviene, problema=bool(problema and not r["hechos"]))
+    enlace = avisos.guardar(plan, x, original, deshacer=(cambio or {}).get("id"), propuesta=(cambio or {}).get("propuesta"))
+    return imprevistos.corto(x, enlace)
 
 
 def aviso_foto(msg_id: str, telefono: str) -> tuple[obras.Plan, str] | None:

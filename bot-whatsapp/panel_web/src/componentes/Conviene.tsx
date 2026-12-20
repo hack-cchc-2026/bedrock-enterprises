@@ -2,7 +2,7 @@ import { aplicarMedida, useAccion, useDatos, type T } from '../api'
 import { fechaCorta, pesos } from '../formato'
 import { Icono } from './Icono'
 
-const gana = (n: number) => (n < 0 ? `pierde ${pesos(-n)}` : `gana ${pesos(n)}`)
+export const gana = (n: number) => (n < 0 ? `pierde ${pesos(-n)}` : `gana ${pesos(n)}`)
 
 /** Lo que más conviene mirando todas las obras juntas. Lo calcula el servidor; aquí solo se muestra y se aplica. */
 export function Conviene() {

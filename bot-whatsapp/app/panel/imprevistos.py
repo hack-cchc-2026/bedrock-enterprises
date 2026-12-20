@@ -348,18 +348,21 @@ def al_maestro(r: dict) -> str:
     return "\n".join(lineas)
 
 
-def numeros(v, a, d) -> list[str]:
-    """Antes y ahora. Solo lo que cambió, salvo que no haya cambiado nada."""
-    lineas = []
+def filas(v, a, d) -> list[dict]:
+    """Antes y ahora de la obra."""
+    f = []
     if a.dinero and d.dinero:
-        antes, ahora = a.dinero.utilidad, d.dinero.utilidad
-        lineas.append(f"Ganancia: antes {estimacion.gana(antes)}, ahora *{estimacion.gana(ahora)}*" if antes != ahora else
-                      f"Ganancia: {estimacion.gana(ahora)}, igual que antes")
+        f.append({"nombre": "Ganancia", "antes": estimacion.gana(a.dinero.utilidad), "ahora": estimacion.gana(d.dinero.utilidad),
+                  "nota": f"Al partir esperabas {estimacion.gana(d.dinero.plan)}"})
     if a.termino and d.termino:
-        pactado = f" (contrato: {estimacion.fecha(v.termino)})"
-        lineas.append((f"Término: antes {estimacion.fecha(a.termino)}, ahora *{estimacion.fecha(d.termino)}*" if a.termino != d.termino
-                       else f"Término: {estimacion.fecha(d.termino)}, igual que antes") + pactado)
-    return lineas
+        f.append({"nombre": "Término", "antes": estimacion.fecha(a.termino), "ahora": estimacion.fecha(d.termino),
+                  "nota": f"El contrato dice {estimacion.fecha(v.termino)}"})
+    return f
+
+
+def numeros(v, a, d) -> list[str]:
+    return [f"{x['nombre']}: antes {x['antes']}, ahora *{x['ahora']}*" if x["antes"] != x["ahora"] else
+            f"{x['nombre']}: {x['ahora']}, igual que antes" for x in filas(v, a, d)]
 
 
 def significa(a, d) -> tuple[str, str]:
@@ -387,8 +390,9 @@ def que_hacer(r: dict, hay_medida=False) -> list[str]:
         cerrados = {x for f in nuevos for x in f["lotes"]}
         libres = sorted((x for x in v.lotes.values() if x.pct < 100 and x.estado != "bloqueado" and x.lote not in cerrados),
                         key=lambda x: (-x.pct, x.lote))
-        lista.append(f"Que sigan en el {' y el '.join(x.lote for x in libres[:2])}." if libres else
-                     "No queda otro departamento donde seguir.")
+        if libres or not hay_medida:
+            lista.append(f"Que sigan en el {' y el '.join(x.lote for x in libres[:2])}." if libres else
+                         "No queda otro departamento donde seguir. Aprovecha esos días en otra obra si puedes.")
         if dias > 0:
             lista.append("Pide más plazo a la constructora: la zona la entrega ella. Quedó anotado desde qué día falta.")
     if "material" in tipos and d.dinero and d.dinero.dia_parado:
@@ -407,20 +411,39 @@ def que_hacer(r: dict, hay_medida=False) -> list[str]:
     return lista
 
 
-def aviso(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), problema=False, conviene=None) -> str:
-    """El mensaje al dueño, siempre con la misma forma."""
-    titulo, detalle = significa(r["antes"], r["despues"])
+def detalle(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), problema=False, conviene=None) -> dict:
+    """Todo lo que se sabe del aviso. WhatsApp muestra lo esencial y la página, completo."""
+    a, d = r["antes"], r["despues"]
+    titulo, explica = significa(a, d)
     if problema and titulo.startswith("🟢"):
         titulo = "🟡 *Avanzaron, pero hay un problema*" if extra_num else "🟡 *Hay un problema*"
-    partes = [titulo, "*Qué pasó*\n" + "\n".join([f"{quien} avisó:", *[f"- {x}" for x in (*extra_que, *r["hechos"])]]),
-              f"*Qué significa*\n{detalle}"]
-    if n := [*extra_num, *numeros(r["v"], r["antes"], r["despues"])]:
-        partes.append("*En números*\n" + "\n".join(n))
-    if conviene:
-        partes.append(f"💡 *Lo que más te conviene*\n{conviene.que} {conviene.por}\nEn total ganas *{pesos(conviene.mejora)}* más.")
-    if h := [*que_hacer(r, bool(conviene)), *extra_hacer]:
-        partes.append("*Qué puedes hacer*\n" + "\n".join(f"- {x}" for x in h))
-    return "\n\n".join(partes)
+    circulo, titulo = titulo.split(" ", 1)
+    plata = d.dinero.utilidad - a.dinero.utilidad if a.dinero and d.dinero else None
+    return {"nivel": next(k for k, x in estimacion.CIRCULO.items() if x == circulo), "titulo": titulo.strip("*"), "quien": quien,
+            "que": [*extra_que, *r["hechos"]], "significa": explica,
+            "numeros": [*extra_num, *filas(r["v"], a, d)], "plata": plata,
+            "parte": abs(plata) / a.dinero.utilidad if plata and a.dinero.utilidad > 0 else None,
+            "tarde": d.desfase if (d.desfase or 0) > 0 and (d.desfase or 0) > (a.desfase or 0) else 0,
+            "conviene": conviene.model_dump(mode="json") if conviene else None,
+            "hacer": [*extra_hacer, *que_hacer(r, bool(conviene))]}
+
+
+def corto(x: dict, enlace: str | None = None) -> str:
+    """Lo que se alcanza a leer en la notificación: qué tan grave, qué pasó, cuánto y qué hacer."""
+    que = "; ".join(x["que"])
+    lineas = [f"{estimacion.CIRCULO[x['nivel']]} *{x['titulo']}*", f"{x['quien']}: {que[:180]}{'…' if len(que) > 180 else ''}."]
+    if x["plata"]:
+        parte = f", el {round(x['parte'] * 100) or 1}% de lo que ganas en esta obra" if x["parte"] and x["parte"] < 10 else ""
+        lineas.append(f"{'Te cuesta' if x['plata'] < 0 else 'Ganas'} *{pesos(abs(x['plata']))}*{' más' if x['plata'] > 0 else ''}"
+                      + (parte if x["plata"] < 0 else "") + "."
+                      + (f" Terminan {estimacion.n_dias(x['tarde'])} tarde." if x["tarde"] else ""))
+    elif x["tarde"]:
+        lineas.append(f"Terminan {estimacion.n_dias(x['tarde'])} tarde.")
+    if x["conviene"]:
+        lineas.append(f"💡 {x['conviene']['corto']} Ganas *{pesos(x['conviene']['mejora'])}* más en total.")
+    elif x["hacer"]:
+        lineas.append(f"👉 {x['hacer'][0]}")
+    return "\n".join(lineas) + (f"\n\nVer números y soluciones:\n{enlace}" if enlace else "")
 
 
 # --- Anular lo último -----------------------------------------------------
@@ -499,7 +522,8 @@ def desde_chat(tel: str, accion: str, plan: obras.Plan, d: dict) -> str:
     if not r["deshacer"]:
         return "Eso ya estaba así. No cambió nada."
     guardar_deshacer(tel, plan.codigo, r["deshacer"])
-    return aviso("Tú", r).replace("Tú avisó:", "Quedó anotado:") + "\n\nPara deshacerlo, escribe *anular*."
+    return corto(detalle("Quedó anotado", r)) + "\n" + "\n".join(numeros(r["v"], r["antes"], r["despues"])) + \
+        "\nPara deshacerlo, escribe *anular*."
 
 
 def simular_chat(tel: str, plan: obras.Plan, d: dict) -> str:

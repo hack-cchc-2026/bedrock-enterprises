@@ -1074,10 +1074,32 @@ export interface components {
             /** @enum {string} */
             tipo: "mover" | "sabado" | "plazo";
             que: string;
+            /** @description Para la notificación */
+            corto: string;
             por: string;
             /** @description Cuánto más gana el negocio completo */
             mejora: number;
             obras: components["schemas"]["AntesDespues"][];
+        };
+        /** AvisoDetalle: se abre con su llave, sin sesión */
+        AvisoDetalle: {
+            obra: string;
+            codigo: string;
+            /** @enum {string} */
+            nivel: "rojo" | "amarillo" | "verde";
+            titulo: string;
+            quien: string;
+            original: string;
+            creado_en: string;
+            que: string[];
+            significa: string;
+            numeros: { nombre: string; antes: string; ahora: string; nota: string }[];
+            conviene: components["schemas"]["Recomendacion"] | null;
+            hacer: string[];
+            anulado: boolean;
+            aplicado: boolean;
+            se_anula: boolean;
+            se_aplica: boolean;
         };
         /** Recomendaciones */
         Recomendaciones: {

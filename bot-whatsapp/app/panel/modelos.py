@@ -297,9 +297,37 @@ class Recomendacion(BaseModel):
     id: int | None = Field(description="Para aplicarla. Vacío si la tiene que hacer el dueño, como pedir plazo")
     tipo: Literal["mover", "sabado", "plazo"]
     que: str
+    corto: str = Field(description="Para la notificación")
     por: str
     mejora: int = Field(description="Cuánto más gana el negocio completo")
     obras: list[AntesDespues]
+
+
+class FilaAviso(BaseModel):
+    nombre: str
+    antes: str
+    ahora: str
+    nota: str
+
+
+class AvisoDetalle(BaseModel):
+    """La página de un aviso. Se abre con su llave, sin sesión, y no da acceso a nada más."""
+    obra: str
+    codigo: str
+    nivel: Literal["rojo", "amarillo", "verde"]
+    titulo: str
+    quien: str
+    original: str
+    creado_en: str
+    que: list[str]
+    significa: str
+    numeros: list[FilaAviso]
+    conviene: Recomendacion | None
+    hacer: list[str]
+    anulado: bool
+    aplicado: bool
+    se_anula: bool
+    se_aplica: bool
 
 
 class Recomendaciones(BaseModel):

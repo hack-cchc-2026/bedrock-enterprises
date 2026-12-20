@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS imprevistos (
     mensaje TEXT, quien TEXT,            -- si llegó por WhatsApp
     pago TEXT NOT NULL DEFAULT 'dia', grupo TEXT   -- grupo: las dos mitades de mover a alguien de obra
 );
+CREATE TABLE IF NOT EXISTS avisos_detalle (   -- la página de cada aviso; la llave va en el enlace
+    llave TEXT PRIMARY KEY, telefono TEXT NOT NULL, obra TEXT NOT NULL, datos TEXT NOT NULL, original TEXT NOT NULL,
+    deshacer INTEGER, propuesta INTEGER, creado_en TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS propuestas (
     id INTEGER PRIMARY KEY AUTOINCREMENT, telefono TEXT NOT NULL, datos TEXT NOT NULL, creado_en TEXT NOT NULL
 );

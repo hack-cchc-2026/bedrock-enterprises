@@ -38,6 +38,6 @@ def dueno(panel: str | None = Cookie(None, include_in_schema=False)) -> str:
     return tel
 
 
-def enlace(tel: str, origen: str | None = None) -> str:
+def enlace(tel: str, origen: str | None = None, obra: str | None = None) -> str:
     origen = origen or config.PANEL_URL or "http://localhost:8000"
-    return f"{origen.rstrip('/')}/panel/entrar?t={firmar(tel, 'enlace')}"
+    return f"{origen.rstrip('/')}/panel/entrar?t={firmar(tel, 'enlace')}" + (f"&obra={obra}" if obra else "")

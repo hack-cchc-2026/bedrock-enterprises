@@ -8,6 +8,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { Armazon } from './componentes/Armazon'
+import { Aviso } from './pantallas/Aviso'
 import { Cobro } from './pantallas/Cobro'
 import { Cobros } from './pantallas/Cobros'
 import { Demo } from './pantallas/Demo'
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={datos}>
       <BrowserRouter basename="/panel">
         <Routes>
+          <Route path="aviso/:llave" element={<Aviso />} />
           <Route element={<Armazon />}>
             <Route index element={<Inicio />} />
             <Route path="obras" element={<Obras />} />

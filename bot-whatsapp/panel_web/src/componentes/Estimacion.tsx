@@ -84,7 +84,7 @@ function Efecto({ dias: n, plata }: { dias: number | null; plata: number | null 
   )
 }
 
-const NIVEL = { rojo: { tono: 'bloqueado', icono: 'alto', fondo: 'bg-bloqueado-c' }, amarillo: { tono: 'respaldo', icono: 'reloj', fondo: 'bg-respaldo-c' }, verde: { tono: 'listo', icono: 'check', fondo: 'bg-listo-c' } } as const
+export const NIVEL = { rojo: { tono: 'bloqueado', icono: 'alto', fondo: 'bg-bloqueado-c' }, amarillo: { tono: 'respaldo', icono: 'reloj', fondo: 'bg-respaldo-c' }, verde: { tono: 'listo', icono: 'check', fondo: 'bg-listo-c' } } as const
 
 /** Qué significa la cifra para esta obra. Las palabras las decide el servidor, igual que en WhatsApp. */
 function Significa({ e, className = '' }: { e: T['Evaluacion']; className?: string }) {

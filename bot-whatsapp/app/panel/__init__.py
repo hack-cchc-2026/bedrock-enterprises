@@ -192,10 +192,10 @@ def previo(plan) -> dict | None:
         return None
 
 
-def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None, antes=None) -> str | None:
+def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None, antes=None, original="") -> str | None:
     from . import entrada
     try:
-        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio, antes)
+        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio, antes, original)
     except Exception:
         log.exception("No se pudo redactar el aviso al dueño")
         return None

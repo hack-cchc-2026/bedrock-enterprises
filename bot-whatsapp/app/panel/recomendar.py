@@ -30,6 +30,14 @@ def _nombres(tels) -> str:
     return n[0] if len(n) == 1 else f"{', '.join(n[:-1])} y {n[-1]}"
 
 
+def _corto(x: optimizador.Medida, vistas) -> str:
+    destino = vistas[x.obra].corto
+    if x.tipo == "mover":
+        quien = datos.nombre(x.personas[0]) if len(x.personas) == 1 else f"{len(x.personas)} personas"
+        return f"Mueve a {quien} a {destino} {estimacion.n_dias(x.dias)}."
+    return f"Trabaja los sábados en {destino}." if x.tipo == "sabado" else f"Pide {estimacion.n_dias(x.dias)} más de plazo en {destino}."
+
+
 def _hablado(x: optimizador.Medida, vistas) -> tuple[str, str]:
     """(qué hacer, por qué)."""
     destino = vistas[x.obra].corto
@@ -69,7 +77,7 @@ def recomendar(tel: str, foco: str | None = None, cuantas=3) -> list[m.Recomenda
         accion = {"tipo": x.tipo, "obra": x.obra, "origen": x.origen, "personas": list(x.personas),
                   "desde": x.desde and x.desde.isoformat(), "hasta": x.hasta and x.hasta.isoformat()}
         salida.append(m.Recomendacion(
-            id=_guardar(tel, accion) if x.tipo != "plazo" else None, tipo=x.tipo, que=que, por=por, mejora=x.mejora,
+            id=_guardar(tel, accion) if x.tipo != "plazo" else None, tipo=x.tipo, que=que, corto=_corto(x, vistas), por=por, mejora=x.mejora,
             obras=[m.AntesDespues(obra=vistas[c].corto, antes=x.antes[c].utilidad, despues=x.despues[c].utilidad,
                                   termino_antes=x.antes[c].termino, termino_despues=x.despues[c].termino) for c in x.antes]))
     return salida
@@ -160,9 +168,7 @@ async def avisar_equipo(tel: str, deshacer: int) -> str:
 
 # --- En palabras, para WhatsApp -------------------------------------------
 def _linea(r: m.Recomendacion) -> str:
-    cambios = "\n".join(
-        f"{x.obra}: antes {estimacion.gana(x.antes)}, ahora {estimacion.gana(x.despues)}" for x in r.obras if x.antes != x.despues)
-    return f"{r.que}\n{r.por}\n*En total ganas {pesos(r.mejora)} más.*" + (f"\n{cambios}" if len(r.obras) > 1 else "")
+    return f"{r.que}\nGanas *{pesos(r.mejora)}* más en total."
 
 
 def _pierden(vistas) -> list[tuple[str, int]]:
@@ -205,4 +211,5 @@ def para_aviso(tel: str, codigo: str) -> m.Recomendacion | None:
 
 
 def para_chat(tel: str) -> str:
-    return re.sub(r"[*]", "", mensaje(tel)["texto"]) + "\nPara aplicarlo, que escriba «qué me conviene» y toque el botón."
+    por = "\n".join(r.por for r in recomendar(tel))
+    return re.sub(r"[*]", "", mensaje(tel)["texto"]) + f"\n{por}" + "\nPara aplicarlo, que escriba «qué me conviene» y toque el botón."

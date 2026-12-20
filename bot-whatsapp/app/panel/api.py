@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import mimetypes
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -9,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import acceso, acciones, consultas, contrato, datos, demo, estimacion, push, recomendar
+from . import acceso, acciones, avisos, consultas, contrato, datos, demo, estimacion, push, recomendar
 from . import modelos as m
 
 DIST = Path(__file__).resolve().parents[2] / "panel_web" / "dist"
@@ -72,6 +73,22 @@ def desactivar_push(tel: Dueno, destino: push.Destino):
 @api.get("/inicio", response_model=m.Inicio)
 def inicio(request: Request, tel: Dueno):
     return con_etag(request, datos.inicio(tel))
+
+
+# La llave del enlace reemplaza a la sesión, y solo sirve para ese aviso
+@api.get("/avisos/{llave}", response_model=m.AvisoDetalle)
+def aviso(request: Request, llave: str):
+    return con_etag(request, avisos.leer(llave))
+
+
+@api.post("/avisos/{llave}/aplicar", response_model=m.Hecho, dependencies=ACCION)
+def aplicar_aviso(llave: str):
+    return avisos.aplicar(llave)
+
+
+@api.post("/avisos/{llave}/anular", response_model=m.Hecho, dependencies=ACCION)
+def anular_aviso(llave: str):
+    return avisos.anular(llave)
 
 
 @api.get("/recomendaciones", response_model=m.Recomendaciones)
@@ -278,11 +295,12 @@ paginas = APIRouter(include_in_schema=False)
 
 
 @paginas.get("/panel/entrar")
-def entrar(request: Request, t: str = ""):
+def entrar(request: Request, t: str = "", obra: str = ""):
     tel = acceso.leer(t, "enlace")
     if not tel:
         return RedirectResponse("/panel/?enlace=vencido", 303)
-    r = RedirectResponse("/panel/", 303)
+    destino = f"obras/{obra}" if re.fullmatch(r"[a-z][a-z0-9_-]{0,29}", obra) else ""
+    r = RedirectResponse(f"/panel/{destino}", 303)
     r.set_cookie("panel", acceso.firmar(tel, "sesion"), max_age=acceso.DURA["sesion"], path="/panel",
                  httponly=True, samesite="lax", secure=request.url.scheme == "https")
     r.headers["Referrer-Policy"] = "no-referrer"

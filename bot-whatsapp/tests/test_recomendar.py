@@ -23,7 +23,7 @@ def test_el_aviso_trae_la_medida_y_se_aplica_con_un_toque(obra):  # noqa: F811
     antes = ganancias()
     r = parar(obra)[JEFE]
     con_parada = ganancias()
-    assert "*Lo que más te conviene*" in r and "a Los Aromos" in r and len(r) <= 1024
+    assert "💡 Mueve a" in r and "a Los Aromos" in r and len(r) < 420
     assert obra.botones[JEFE][0].startswith("hacer:") and len(obra.botones[JEFE]) == 3
     hacer = obra.botones[JEFE][0]
     r = obra.mandar("x", de=JEFE, toca=hacer)[JEFE]
@@ -86,3 +86,36 @@ def test_pregunta_que_conviene(obra):  # noqa: F811
     with db.conexion() as con:
         con.execute("DELETE FROM parametros_obra")
     assert "necesito saber cuánto le pagas" in obra.mandar("qué me conviene", de=JEFE)[JEFE]
+
+
+def test_la_pagina_del_aviso(obra):  # noqa: F811
+    from fastapi.testclient import TestClient
+    from app import main
+    r = parar(obra)[JEFE]
+    llave = r.rsplit("/panel/aviso/", 1)[1]
+    web = TestClient(main.app)  # sin sesión: basta la llave
+    a = web.get(f"/panel/api/avisos/{llave}").json()
+    assert a["original"].startswith("Nos cerraron") and a["conviene"]["que"].startswith("Mueve a") and a["se_aplica"] and a["se_anula"]
+    assert [x["nombre"] for x in a["numeros"]] == ["Ganancia", "Término"] and LUIS not in str(a) and JEFE not in str(a)
+    assert web.get("/panel/api/obras/boldos").status_code == 401  # no abre el resto del panel
+    for mala in ("x" * 22, "../inicio", llave[:-1]):
+        assert web.get(f"/panel/api/avisos/{mala}").status_code in (401, 404)
+    assert web.post(f"/panel/api/avisos/{llave}/aplicar").status_code == 403  # falta el encabezado
+    antes = ganancias()
+    assert web.post(f"/panel/api/avisos/{llave}/aplicar", headers={"X-Panel": "1"}).status_code == 200
+    assert sum(ganancias().values()) > sum(antes.values())
+    a = web.get(f"/panel/api/avisos/{llave}").json()
+    assert a["aplicado"] and not a["se_aplica"]
+    assert web.post(f"/panel/api/avisos/{llave}/aplicar", headers={"X-Panel": "1"}).status_code == 404
+    with db.conexion() as con:
+        con.execute("UPDATE avisos_detalle SET creado_en='2026-12-01T00:00:00+00:00'")
+    assert web.get(f"/panel/api/avisos/{llave}").status_code == 404
+
+
+def test_el_enlace_a_la_obra_no_lleva_a_otro_sitio(obra):  # noqa: F811
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.panel import acceso
+    web, t = TestClient(main.app), acceso.firmar(JEFE, "enlace")
+    ir = lambda o: web.get("/panel/entrar", params={"t": t, "obra": o}, follow_redirects=False).headers["location"]  # noqa: E731
+    assert ir("boldos") == "/panel/obras/boldos" and ir("//malo.cl") == ir("../x") == ir("") == "/panel/"
