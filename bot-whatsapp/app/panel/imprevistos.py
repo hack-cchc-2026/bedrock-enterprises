@@ -58,7 +58,7 @@ def foto_pendiente(tel: str, texto: str) -> str | None:
     if not p or not n:
         return None
     from . import acciones
-    respuesta = acciones.guardar_evidencia(tel, p["datos"]["mensaje"], p["datos"]["archivo"], n[1])
+    respuesta = acciones.guardar_evidencia(tel, p["datos"]["mensaje"], p["datos"]["archivo"], n[1], confirmado=True)
     if respuesta.startswith("Listo"):
         olvidar(tel)
     return respuesta

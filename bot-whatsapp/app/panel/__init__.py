@@ -209,6 +209,15 @@ async def segunda_mirada(plan, telefono: str, texto: str, lectura, objecion: str
         return None, False
 
 
+def pedir_fotos(plan, telefono: str, msg_id: str, lectura) -> str:
+    from . import entrada
+    try:
+        return entrada.pedir_fotos(plan, telefono, msg_id, lectura) if lectura else ""
+    except Exception:
+        log.exception("No se pudo pedir la foto")
+        return ""
+
+
 def opciones_de(pregunta, decision) -> list:
     from . import revalidar
     return revalidar.opciones_de(pregunta, decision)
@@ -300,7 +309,7 @@ async def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str
     from . import acciones
     try:
         respuesta = await asyncio.to_thread(acciones.guardar_evidencia, telefono, msg_id, archivo, texto)
-        if "¿De qué departamento es?" in respuesta:
+        if "¿De qué departamento es" in respuesta:
             from . import imprevistos
             imprevistos.recordar(telefono, "foto", None, {"mensaje": msg_id, "archivo": archivo})
     except Exception:

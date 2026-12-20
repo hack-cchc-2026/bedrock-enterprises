@@ -11,7 +11,7 @@ export const TONO: Record<Tono, { icono: NombreIcono; fondo: string; color: stri
   duda: { icono: 'pregunta', fondo: 'bg-respaldo-c', color: 'text-tinta' },
   freno: { icono: 'alto', fondo: 'bg-respaldo-c', color: 'text-tinta' },
 }
-const ICONO: Record<string, NombreIcono> = { aviso: 'campana', pregunto: 'pregunta', recomienda: 'idea', espera: 'reloj' }
+const ICONO: Record<string, NombreIcono> = { aviso: 'campana', foto: 'camara', pregunto: 'pregunta', recomienda: 'idea', espera: 'reloj' }
 /** Lo que el servidor está haciendo después del último paso que anotó. */
 const HACIENDO: Record<string, string> = { '': 'Leyendo el mensaje', entendio: 'Comparándolo con la obra', reviso: 'Calculando', calculo: 'Avisando' }
 

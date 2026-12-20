@@ -1,5 +1,6 @@
 """Entrada de WhatsApp para el piloto de avance por departamento."""
 import logging
+import re
 
 from . import config, extractor, obras, panel, whatsapp
 
@@ -176,17 +177,22 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
     if lectura:
         panel.recordar_pregunta(plan, telefono, texto, lectura, pregunta, bool(decision and decision.anterior_sin_responder), opciones)
     al_maestro = pregunta and panel.con_opciones(pregunta, opciones)
+    fotos = ""
     if notificar and telefono != plan.responsable:
         if frena or (motivo and decision and pregunta):  # no se anotó: basta la pregunta
             respuesta = al_maestro or "Gracias. Le pedí a tu jefe que lo vea contigo."
         else:
             respuesta = ("\n\n" if opciones else "\n").join(x for x in (panel.para_maestro(plan, motivo, lectura, cambio), al_maestro) if x)
+            fotos = panel.pedir_fotos(plan, telefono, msg_id, lectura) if not motivo else ""
+            respuesta = "\n\n".join(x for x in (respuesta, fotos) if x)
         await whatsapp.enviar_texto(telefono, respuesta)
     if not notificar or not permitido(plan.responsable):
         panel.anotar_paso("cerrar", msg_id, plan, None)
         return True
     aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio, antes, texto, pregunta, agotado)
     panel.anotar_paso("resuelto", msg_id, plan, motivo, lectura, cambio, antes, pregunta)
+    if pedida := re.match(r"📷 \*Mándame una foto (.+)\*", fotos):
+        panel.anotar_paso("paso", msg_id, "foto", "Pidió la foto", pedida[1].capitalize())
     if aviso:
         await panel.enviar_al_dueno(plan, aviso, cambio)
     panel.anotar_paso("cerrar", msg_id, plan, aviso)
