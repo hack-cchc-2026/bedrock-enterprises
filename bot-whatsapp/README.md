@@ -288,11 +288,21 @@ Volver a correrlo, o apretar «Reiniciar demo», borra solo las obras de ejemplo
 2. **Falla la nube:** `MODO_DEMO=1 bash iniciar.sh` en un computador. No necesita claves.
 3. **Falla todo:** tener a mano la grabación.
 
-Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene saldo, si el token de WhatsApp vence y cuándo llegó el último mensaje. Reiniciar la demo desde `/panel/demo` deja las obras de ejemplo como al partir.
+Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene saldo, si el token de WhatsApp vence y cuándo llegó el último mensaje. Reiniciar la demo desde `/panel/demo` (`Mayús` + `R`) deja las obras de ejemplo como al partir.
 
 ### Simular un día de obra
 
-En `/panel/demo`, **Buena**, **Mala** y **Dudosa** mandan un mensaje del maestro y la obra reacciona. Si la IA no responde se usa la lectura escrita en `app/panel/demo.py`. **Día completo** recorre los 16 pasos del guion. Todo cabe en una pantalla de 1280 × 720.
+`/panel/demo` se maneja con el teclado, para que en la pantalla solo se vea la obra:
+
+| Tecla | Qué hace |
+|---|---|
+| `1` | Noticia buena |
+| `2` | Noticia mala |
+| `3` | Mensaje dudoso |
+| `→` | Paso siguiente del día completo (16 pasos) |
+| `Mayús` + `R` | Reinicia las obras de ejemplo |
+
+Si la IA no responde se usa la lectura escrita en `app/panel/demo.py`. Todo cabe en una pantalla de 1280 × 720.
 
 También se puede desde otra terminal, con la misma base:
 

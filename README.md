@@ -36,8 +36,8 @@ $env:ANTHROPIC_API_KEY=""
 powershell -ExecutionPolicy Bypass -File .\iniciar.ps1
 ```
 
-1. Abre el enlace firmado que imprime la consola. Dura 30 minutos. Entra en **Demo** (`/panel/demo`). **Buena**, **Mala** y **Dudosa** mandan un mensaje del maestro: se ve cómo lo lee Catena, qué cambia en el edificio y qué aviso recibe el jefe.
-2. **Día completo** recorre los [16 pasos](bot-whatsapp/app/panel/demo_dia.json). Al terminar, compara la boleta repetida con el total de gastos y abre la ficha de un departamento antes y después de revisar la foto.
+1. Abre el enlace firmado que imprime la consola. Dura 30 minutos. Entra en **Demo** (`/panel/demo`). Las teclas `1`, `2` y `3` mandan un mensaje bueno, malo o dudoso del maestro: se ve cómo lo lee Catena, qué cambia en el edificio y qué aviso recibe el jefe.
+2. La flecha derecha avanza por los [16 pasos](bot-whatsapp/app/panel/demo_dia.json). Al terminar, compara la boleta repetida con el total de gastos y abre la ficha de un departamento antes y después de revisar la foto.
 3. En **Cobros → Edificio Central**, comprueba que la aprobación interna y la presentación son pasos distintos. Al terminar el guion debe figurar **Presentado a la constructora** por **CLP 936.000**.
 4. Para escribir mensajes propios, usa WhatsApp. Usa una base aislada para la demo. Reiniciar vuelve a cargar las obras de ejemplo.
 

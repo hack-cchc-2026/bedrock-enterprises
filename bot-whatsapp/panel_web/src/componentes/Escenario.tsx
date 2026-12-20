@@ -9,7 +9,7 @@ import type { Reproductor } from './reproductor'
 import type { T } from '../api'
 
 /** La obra en vivo. Cuando llega un mensaje, la cámara va al departamento del que habla. */
-export function Escenario({ vivo, r, puede, className, children }: { vivo: T['Vivo']; r: Reproductor; puede: boolean; className: string; children?: ReactNode }) {
+export function Escenario({ vivo, r, puede, className }: { vivo: T['Vivo']; r: Reproductor; puede: boolean; className: string }) {
   const ir = useNavigate()
   const { obra, suceso: s, cerca, pasos, cifras } = r
   if (!obra || !cifras) return null
@@ -39,7 +39,6 @@ export function Escenario({ vivo, r, puede, className, children }: { vivo: T['Vi
             {otros.map((x) => <Fila key={x.id} s={x} texto={x.titulo} alVer={r.repetir} />)}
           </ul>
         )}
-        {children}
       </div>
     </section>
   )
