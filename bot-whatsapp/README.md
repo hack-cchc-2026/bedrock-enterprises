@@ -303,7 +303,7 @@ Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene
 | `→` | Paso siguiente del día completo (16 pasos) |
 | `Mayús` + `R` | Reinicia las obras de ejemplo |
 
-Si la IA no responde se usa la lectura escrita en `app/panel/demo.py`. Todo cabe en una pantalla de 1280 × 720.
+Estos mensajes usan la lectura escrita en `app/panel/demo.py` y no llaman a la IA: ensayar no gasta saldo. Los que llegan por WhatsApp sí la usan. Todo cabe en una pantalla de 1280 × 720.
 
 También se puede desde otra terminal, con la misma base:
 
@@ -312,7 +312,7 @@ También se puede desde otra terminal, con la misma base:
 .venv/bin/python -m app.panel.simular --auto 6   # avanza solo cada 6 segundos
 ```
 
-Son 16 pasos, de las 8:10 a las 18:00: audio, avance, boleta, boleta repetida, cobro frenado, mensaje dudoso, fotos, revisión, aprobación y cierre. Cada mensaje pasa por el mismo código que uno real. Con clave los textos y las boletas los lee Claude; sin ella se usa la lectura escrita en el guion. El audio trae su texto escrito, porque no hay una grabación.
+Son 16 pasos, de las 8:10 a las 18:00: audio, avance, boleta, boleta repetida, cobro frenado, mensaje dudoso, fotos, revisión, aprobación y cierre. Cada mensaje pasa por el mismo código que uno real. La lectura viene del guion, sin llamar a la IA.
 
 - `app/panel/demo_dia.json`: el guion del día.
 - `app/panel/demo_historia.json`: lo que pasó antes (27 mensajes, 12 boletas, respaldos y cobros).

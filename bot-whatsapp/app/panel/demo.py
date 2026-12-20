@@ -1,7 +1,6 @@
 """Demo sin Meta (MODO_DEMO=1). Los mensajes simulados recorren el mismo camino que los reales."""
 import json
 from datetime import timedelta
-import logging
 import mimetypes
 import os
 import re
@@ -16,7 +15,6 @@ from .. import config, db, extractor, obras, terreno, transcriptor
 from . import acceso, base, consultas, registrar_entrada, sembrar
 from . import modelos as m
 
-log = logging.getLogger("panel")
 
 QUIEN = {"juan": "00000000001", "luis": "00000000002"}
 _simulado: ContextVar[bool] = ContextVar("simulado", default=False)
@@ -58,15 +56,10 @@ def iniciar():
 
 # --- Lectura sin Claude ---------------------------------------------------
 def _con_respaldo(original):
-    """Si Claude no está, los mensajes simulados se leen con reglas. Los reales nunca."""
+    """Los mensajes simulados se leen con el guion o con reglas, sin gastar saldo. Los reales, siempre con Claude."""
     async def interpretar(texto, plan, contexto=""):
         if not _simulado.get():
             return await original(texto, plan, contexto)
-        if consultas.con_clave():
-            try:
-                return await original(texto, plan, contexto)
-            except Exception as e:
-                log.warning("Claude no pudo leer el mensaje de la demo (%s): se usan reglas", type(e).__name__)
         if "lectura" in guion.get():
             return obras.Lectura.model_validate(guion.get()["lectura"])
         return leer_con_reglas(texto, plan)
@@ -82,17 +75,10 @@ def _con_dictado(original):
 
 
 def _con_boleta(original):
-    """Las boletas del guion las lee Claude. Sin Claude, se usan los datos con que se dibujó la imagen."""
+    """Las boletas del guion usan los datos con que se dibujó la imagen."""
     async def analizar_boleta(contenido, mime, texto_extra=None):
         if "boleta" not in guion.get():
             return await original(contenido, mime, texto_extra)
-        if consultas.con_clave():
-            try:
-                leida = await original(contenido, mime, texto_extra)
-                if leida.get("es_documento_valido") and leida.get("legible"):
-                    return leida
-            except Exception as e:
-                log.warning("Claude no pudo leer la boleta del guion (%s)", type(e).__name__)
         return dict(guion.get()["boleta"])
     return analizar_boleta
 
@@ -231,7 +217,7 @@ async def avanzar() -> m.Hecho:
 
 
 def noticia(tareas, cual: str) -> m.Hecho:
-    """Un mensaje de Luis para presentar: una buena noticia, su foto, una mala o algo dudoso. Lo lee la IA; si no responde, se usa la lectura escrita aquí."""
+    """Un mensaje de Luis para presentar: una buena noticia, su foto, una mala o algo dudoso. Usa la lectura escrita aquí: ensayar no gasta saldo."""
     hasta = base.hoy() + timedelta((2 - base.hoy().weekday()) % 7 + 7)  # el miércoles de la semana siguiente
     textos = {
         "buena": ("Jefe, terminamos el 202 y dejamos el 204 a la mitad", dict(avances=[

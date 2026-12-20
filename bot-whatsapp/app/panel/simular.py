@@ -87,7 +87,7 @@ async def ejecutar(p: dict) -> list[tuple[str, str]]:
 
 async def _correr(a):
     from .. import db
-    from . import base, consultas, demo, sembrar
+    from . import base, demo, sembrar
     db.iniciar()
     base.iniciar()
     demo.iniciar()
@@ -96,7 +96,6 @@ async def _correr(a):
         print(f"Ojo: la demo tiene un dueño real (termina en {jefe[-4:]}). Los avisos le llegan a su WhatsApp.")
     if a.desde == 1:
         demo.reiniciar()
-    print("Lee los mensajes:", "Claude" if consultas.con_clave() else "el guion, porque no hay clave de Claude", "\n")
     lista = pasos()
     for n, p in enumerate(lista, 1):
         if n < a.desde:

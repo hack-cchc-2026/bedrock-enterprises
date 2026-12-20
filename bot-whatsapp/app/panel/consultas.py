@@ -240,7 +240,9 @@ def _historial(tel: str, texto: str) -> list[dict]:
 
 
 def con_clave() -> bool:
-    return bool(config.ANTHROPIC_API_KEY) and not config.ANTHROPIC_API_KEY.startswith("PEGA_")
+    """False también en los mensajes simulados: ensayar la demo no gasta saldo."""
+    from . import demo
+    return not demo.simulando() and bool(config.ANTHROPIC_API_KEY) and not config.ANTHROPIC_API_KEY.startswith("PEGA_")
 
 
 async def _con_claude(texto, historial, h, vistas, dueno) -> str:
