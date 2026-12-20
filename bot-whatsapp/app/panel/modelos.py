@@ -231,6 +231,21 @@ class Ritmo(BaseModel):
     desfase: int | None = Field(description="Días corridos contra el contrato. Positivo es atraso")
 
 
+class Integrante(BaseModel):
+    id: str
+    nombre: str
+    oficio: str
+    m2_dia: float | None = Field(description="Lo que el dueño espera por día hábil. 0 es que no instala")
+    ultimo_en: str | None
+
+
+class Cuadrilla(BaseModel):
+    m2_dia: float
+    termino: date | None = Field(description="Cuándo terminan si cada uno cumple")
+    desfase: int | None
+    personas: list[Integrante]
+
+
 # --- Contrato -------------------------------------------------------------
 CampoContrato = Literal["precio_m2", "devolucion_pct", "retencion_pct", "termino", "pago", "multa", "vanos", "materiales"]
 
@@ -285,6 +300,7 @@ class Obra(BaseModel):
     gastos: GastoObra
     contrato: Contrato
     ritmo: Ritmo
+    cuadrilla: Cuadrilla
 
 
 # --- Gastos ---------------------------------------------------------------
@@ -352,6 +368,10 @@ class CambioEntrada(BaseModel):
     campo: CampoContrato
     valor: str = Field(min_length=1, max_length=160)
     motivo: str = Field(min_length=3, max_length=200)
+
+
+class RendimientoEntrada(BaseModel):
+    m2_dia: float | None = Field(ge=0, le=100, description="Vacío lo deja sin definir")
 
 
 class GastoEntrada(BaseModel):

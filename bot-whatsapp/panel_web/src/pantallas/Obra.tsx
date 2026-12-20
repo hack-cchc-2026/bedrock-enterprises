@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { resolver, useAccion, useDatos, type T } from '../api'
 import { Con } from '../componentes/Con'
 import { Contrato } from '../componentes/Contrato'
+import { Cuadrilla } from '../componentes/Cuadrilla'
 import { Cuenta } from '../componentes/Cuenta'
 import { DetalleDepartamento } from '../componentes/DetalleDepartamento'
 import { Edificio, Leyenda } from '../componentes/Edificio'
@@ -98,6 +99,7 @@ function Vista({ o }: { o: T['Obra'] }) {
         </div>
       </div>
 
+      <Cuadrilla o={o} />
       <Contrato o={o} />
 
       <div className="mt-6 grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1">

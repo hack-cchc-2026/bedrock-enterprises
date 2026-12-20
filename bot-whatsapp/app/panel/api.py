@@ -57,6 +57,11 @@ def obra(request: Request, codigo: str, tel: Dueno):
     return con_etag(request, datos.obra(tel, codigo))
 
 
+@api.post("/obras/{codigo}/cuadrilla/{persona}", response_model=m.Hecho, dependencies=ACCION)
+def rendimiento(codigo: str, persona: str, datos_: m.RendimientoEntrada, tel: Dueno):
+    return acciones.rendimiento(tel, codigo, persona, datos_.m2_dia)
+
+
 @api.post("/obras/{codigo}/contrato", response_model=m.Hecho, dependencies=ACCION)
 def cambiar_contrato(codigo: str, datos_: m.CambioEntrada, tel: Dueno):
     return contrato.cambiar(tel, codigo, datos_)

@@ -962,6 +962,37 @@ export interface components {
             gastos: components["schemas"]["GastoObra"];
             contrato: components["schemas"]["Contrato"];
             ritmo: components["schemas"]["Ritmo"];
+            cuadrilla: components["schemas"]["Cuadrilla"];
+        };
+        /** Integrante */
+        Integrante: {
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Oficio */
+            oficio: string;
+            /**
+             * M2 Dia
+             * @description Lo que el dueño espera por día hábil. 0 es que no instala
+             */
+            m2_dia: number | null;
+            /** Ultimo En */
+            ultimo_en: string | null;
+        };
+        /** Cuadrilla */
+        Cuadrilla: {
+            /** M2 Dia */
+            m2_dia: number;
+            /**
+             * Termino
+             * @description Cuándo terminan si cada uno cumple
+             */
+            termino: string | null;
+            /** Desfase */
+            desfase: number | null;
+            /** Personas */
+            personas: components["schemas"]["Integrante"][];
         };
         /** Ritmo */
         Ritmo: {

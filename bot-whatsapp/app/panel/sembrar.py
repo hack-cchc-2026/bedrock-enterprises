@@ -48,7 +48,7 @@ def _borrar(con):
     mensajes = [f[0] for f in con.execute(f"SELECT mensaje FROM reportes WHERE obra IN ({marcas})", codigos)]
     con.executemany("DELETE FROM conversaciones WHERE id=?", [(x,) for x in mensajes])
     con.execute(f"DELETE FROM cobro_historial WHERE cobro IN (SELECT id FROM cobros WHERE obra IN ({marcas}))", codigos)
-    for tabla in ("contratos", "cobros", "gasto_obra", "problemas", "evidencias", "frentes", "ficha_obra", "reportes",
+    for tabla in ("rendimientos", "contratos", "cobros", "gasto_obra", "problemas", "evidencias", "frentes", "ficha_obra", "reportes",
                   "lotes", "equipo", "obras"):
         con.execute(f"DELETE FROM {tabla} WHERE obra IN ({marcas})", codigos)
     con.execute("DELETE FROM gasto_obra WHERE boleta IN (SELECT id FROM boletas WHERE telefono LIKE '000%')")
@@ -173,6 +173,11 @@ def sumar_equipo():
             if obra != "jefe":  # un maestro en una sola obra: así no hay que escribir cuál es
                 con.execute("DELETE FROM equipo WHERE telefono=? AND rol='maestro' AND obra IN (?, ?, ?)", (tel, *FICHAS))
                 con.execute("INSERT INTO equipo VALUES (?, ?, 'maestro')", (obra, tel))
+    # Lo que se espera de cada uno, ficticio. Lo que el dueño ya cambió no se toca
+    with db.conexion() as con:
+        con.execute("""INSERT OR IGNORE INTO rendimientos
+                       SELECT obra, telefono, CASE WHEN oficio NOT LIKE '%eramista%' THEN 0 WHEN obra='central' THEN 14 ELSE 10 END
+                       FROM equipo JOIN personas USING (telefono) WHERE rol='maestro' AND obra IN (?, ?, ?)""", tuple(FICHAS))
 
 
 def main():

@@ -146,6 +146,38 @@ def reportes(codigo: str) -> list[dict]:
     return [{**f, "lectura": json.loads(f["lectura"]) if f["lectura"] else None} for f in filas]
 
 
+def _terminaria(faltan: float, m2_dia: float, desde: date) -> date:
+    """Desde el día siguiente, de lunes a viernes y siempre al mismo ritmo."""
+    quedan, fin = math.ceil(round(faltan / m2_dia, 6)), desde
+    while quedan:
+        fin += timedelta(1)
+        quedan -= fin.weekday() < 5
+    return fin
+
+
+def cuadrilla(v) -> m.Cuadrilla:
+    """Quiénes trabajan en la obra y lo que el dueño espera de cada uno por día."""
+    with db.conexion() as con:
+        filas = con.execute(
+            """SELECT e.telefono, p.nombre, p.oficio, r.m2_dia FROM equipo e
+               LEFT JOIN personas p USING (telefono)
+               LEFT JOIN rendimientos r ON r.obra=e.obra AND r.telefono=e.telefono
+               WHERE e.obra=? AND e.rol='maestro'
+               ORDER BY coalesce(r.m2_dia, -1) DESC, e.telefono LIKE '000%', p.nombre""", (v.codigo,)).fetchall()
+    ultimos, hoy = {}, base.hoy()
+    for r in reportes(v.codigo):  # del más nuevo al más viejo
+        ultimos.setdefault(r["telefono"], r["recibido"])
+    total = sum(f["m2_dia"] or 0 for f in filas)
+    ya_hoy = any((r["incremento"] or 0) > 0 and base.local(r["recibido"]).date() == hoy for r in reportes(v.codigo))
+    fin = _terminaria(v.faltan, total, hoy if ya_hoy else hoy - timedelta(1)) if total and v.faltan > 0 else None
+    return m.Cuadrilla(
+        m2_dia=round(total, 1), termino=fin, desfase=(fin - v.termino).days if fin else None,
+        personas=[m.Integrante(
+            id=base.ficha_de(f["telefono"]), nombre=f["nombre"] or f"Teléfono terminado en {f['telefono'][-4:]}",
+            oficio=f["oficio"] or "Sin oficio anotado", m2_dia=f["m2_dia"], ultimo_en=ultimos.get(f["telefono"]))
+            for f in filas])
+
+
 def ritmo(v) -> m.Ritmo:
     """m² por día hábil de toda la cuadrilla, y cuándo terminaría si sigue igual. Es un promedio, sin IA.
 
@@ -164,10 +196,7 @@ def ritmo(v) -> m.Ritmo:
     por_habil = hecho / habiles
     if v.faltan <= 0:
         return m.Ritmo(dias_con_avance=con_avance, m2_dia=round(por_habil, 1), termino=None, desfase=None)
-    quedan, fin = math.ceil(round(v.faltan / por_habil, 6)), ultimo
-    while quedan:
-        fin += timedelta(1)
-        quedan -= fin.weekday() < 5
+    fin = _terminaria(v.faltan, por_habil, ultimo)
     return m.Ritmo(dias_con_avance=con_avance, m2_dia=round(por_habil, 1), termino=fin, desfase=(fin - v.termino).days)
 
 
@@ -478,7 +507,8 @@ def obra(tel: str, codigo: str) -> m.Obra:
         tiene_plano=codigo == "boldos", etapas=_etapas(v, len(pactado.versiones) - 1), departamentos=deptos, cobro=cobro_de(v),
         problemas=problemas(codigo), reportaron_hoy=reportaron_hoy(codigo),
         actividad=[m.Actividad(**_actividad(personas, r)) for r in rs[:12]],
-        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado, ritmo=ritmo(v))
+        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado, ritmo=ritmo(v),
+        cuadrilla=cuadrilla(v))
 
 
 # --- Inicio ---------------------------------------------------------------

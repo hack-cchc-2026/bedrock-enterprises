@@ -1,4 +1,6 @@
 """Tablas del panel y fechas en hora de Chile. No toca el esquema de db.py."""
+import hashlib
+import hmac
 import secrets
 from datetime import date, datetime, timezone
 from uuid import uuid4
@@ -16,6 +18,9 @@ CREATE TABLE IF NOT EXISTS ficha_obra (
 CREATE TABLE IF NOT EXISTS contratos (
     obra TEXT NOT NULL REFERENCES obras, numero INTEGER NOT NULL, fecha TEXT NOT NULL,
     motivo TEXT NOT NULL, condiciones TEXT NOT NULL, PRIMARY KEY (obra, numero)
+);
+CREATE TABLE IF NOT EXISTS rendimientos (   -- m² por día hábil que el dueño espera de cada uno
+    obra TEXT NOT NULL REFERENCES obras, telefono TEXT NOT NULL, m2_dia REAL NOT NULL, PRIMARY KEY (obra, telefono)
 );
 CREATE TABLE IF NOT EXISTS personas (telefono TEXT PRIMARY KEY, nombre TEXT NOT NULL, oficio TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS frentes (
@@ -77,6 +82,11 @@ def ajuste(clave: str, crear=None) -> str | None:
 
 def secreto() -> bytes:
     return ajuste("secreto", secrets.token_hex(32)).encode()
+
+
+def ficha_de(telefono: str) -> str:
+    """Identifica a una persona en el panel sin mostrar su teléfono."""
+    return hmac.new(secreto(), telefono.encode(), hashlib.sha256).hexdigest()[:12]
 
 
 # --- Fechas ---------------------------------------------------------------

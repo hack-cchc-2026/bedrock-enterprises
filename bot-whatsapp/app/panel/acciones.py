@@ -43,6 +43,22 @@ def respaldo(tel: str, codigo: str, lote: str, d: m.RespaldoEntrada) -> m.Hecho:
     return m.Hecho(mensaje=f"El {lote} quedó listo para cobrar.")
 
 
+def rendimiento(tel: str, codigo: str, persona: str, m2_dia: float | None) -> m.Hecho:
+    datos.mi_obra(tel, codigo)
+    with db.conexion() as con:
+        equipo = [f[0] for f in con.execute("SELECT telefono FROM equipo WHERE obra=? AND rol='maestro'", (codigo,))]
+    quien = next((t for t in equipo if base.ficha_de(t) == persona), None)
+    if not quien:
+        raise HTTPException(404, "No encontramos a esa persona en la obra")
+    with db.conexion() as con:
+        if m2_dia is None:
+            con.execute("DELETE FROM rendimientos WHERE obra=? AND telefono=?", (codigo, quien))
+        else:
+            con.execute("INSERT OR REPLACE INTO rendimientos VALUES (?, ?, ?)", (codigo, quien, m2_dia))
+    return m.Hecho(mensaje=f"{datos.nombre(quien)}: " + (
+        "sin avance definido." if m2_dia is None else f"{base.numero(m2_dia)} m² por día." if m2_dia else "no instala."))
+
+
 def corregir(tel: str, codigo: str, lote: str, porcentaje: int) -> m.Hecho:
     v = datos.mi_obra(tel, codigo)
     x = _lote(v, lote)

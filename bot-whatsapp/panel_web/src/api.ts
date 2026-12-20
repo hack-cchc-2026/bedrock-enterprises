@@ -151,6 +151,10 @@ export const resolver = (id: number, obra?: string | null): Accion => ({
   deshacer: { ruta: `/problemas/${id}/resolver`, cuerpo: { resuelto: false } },
 })
 
+const ponerRendimiento = (obra: string, persona: string, m2_dia: number | null): Accion => ({ ruta: `/obras/${obra}/cuadrilla/${persona}`, cuerpo: { m2_dia } })
+export const esperar = (obra: string, p: T['Integrante'], m2_dia: number): Accion =>
+  ({ ...ponerRendimiento(obra, p.id, m2_dia), deshacer: ponerRendimiento(obra, p.id, p.m2_dia) })
+
 export const cambiarContrato = (o: T['Obra'], campo: T['Condicion']['campo'], valor: string, motivo: string): Accion => ({
   ruta: `/obras/${o.codigo}/contrato`,
   cuerpo: { campo, valor, motivo },
