@@ -42,7 +42,7 @@ export function Marca({ claro }: { claro?: boolean }) {
         <rect x="14.2" y="2.2" width="17.6" height="17.6" rx="5" stroke="var(--color-cobalto)" />
         <path d="M19.8 11v3.8a5 5 0 0 1-5 5H13" stroke={tinta} />
       </svg>
-      Catena
+      Katena
     </span>
   )
 }

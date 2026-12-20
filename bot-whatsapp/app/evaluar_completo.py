@@ -4,7 +4,7 @@
 
 Cada mensaje parte de una copia limpia de la obra de ejemplo y pasa por el mismo código que uno real: clasificar,
 leer, revisar, validar y anotar. Se compara lo que quedó en la base (avance, imprevistos, gastos) con lo esperado, y si
-Catena preguntó. Usa la clave de Claude: son entre uno y tres llamados por mensaje.
+Katena preguntó. Usa la clave de Claude: son entre uno y tres llamados por mensaje.
 
 Un caso trae `t` (el mensaje), `antes` (mensajes previos), `a` (avances que deben quedar), `i` (imprevisto o problema que
 debe quedar; `i?` si da lo mismo), `cierra`, `gasto` y `p` (si debe preguntar; null si da lo mismo).
@@ -36,7 +36,7 @@ def _foto() -> dict:
 
 
 async def _mandar(n: int, texto: str) -> list[str]:
-    """Como si llegara por WhatsApp. Devuelve lo que Catena le contestó al maestro."""
+    """Como si llegara por WhatsApp. Devuelve lo que Katena le contestó al maestro."""
     from . import main, panel, terreno
     msg = {"id": f"sim-eval-{n}", "from": sembrar.LUIS, "type": "text", "text": {"body": texto}}
     with db.conexion() as con:

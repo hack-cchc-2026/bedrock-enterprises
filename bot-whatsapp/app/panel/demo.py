@@ -200,7 +200,7 @@ def dia() -> m.Dia:
             return None
         p = lista[i]
         return m.PasoDia(n=i + 1, hora=p["hora"], via=p["via"], texto=p["texto"], idea=p["idea"], obra=p["ver"],
-                         quien="Catena" if p["via"] == "cierre" else sembrar.PERSONAS[p["quien"]][0],
+                         quien="Katena" if p["via"] == "cierre" else sembrar.PERSONAS[p["quien"]][0],
                          chat=chats.get(p["quien"], "equipo"))
 
     return m.Dia(total=len(lista), hecho=paso(n - 1), siguiente=paso(n))
@@ -247,4 +247,4 @@ def reiniciar() -> m.Hecho:
 async def cierre() -> m.Hecho:
     from . import vigia
     await vigia.avisar(QUIEN["juan"], vigia.texto_cierre(QUIEN["juan"]))
-    return m.Hecho(mensaje="Son las 18:00. Catena le mandó el cierre del día a Juan.")
+    return m.Hecho(mensaje="Son las 18:00. Katena le mandó el cierre del día a Juan.")

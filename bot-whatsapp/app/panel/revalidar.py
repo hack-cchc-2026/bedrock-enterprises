@@ -102,11 +102,11 @@ def situacion(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectura, 
                       for x in sorted(v.lotes.values(), key=lambda x: x.lote))
     return "\n".join([
         f"Mensaje de {datos.nombre(quien)}: «{texto}»",
-        *([f"Antes dijo: «{previa['texto']}»", f"Catena le preguntó: «{previa['pregunta']}». Ya van {previa['veces']} preguntas por esto."] if previa else []),
+        *([f"Antes dijo: «{previa['texto']}»", f"Katena le preguntó: «{previa['pregunta']}». Ya van {previa['veces']} preguntas por esto."] if previa else []),
         "Lo que se entendió:", *(f"- {x}" for x in entendido or ["Nada que anotar."]),
         f"Obra {v.corto}, departamentos: {lotes}.",
         *(["Últimos mensajes del chat: " + " / ".join(
-            f"{'Catena' if c['direccion'] == 'salida' else 'Maestro'}: {(c['texto'] or '')[:160]}" for c in reversed(charla))] if charla else []),
+            f"{'Katena' if c['direccion'] == 'salida' else 'Maestro'}: {(c['texto'] or '')[:160]}" for c in reversed(charla))] if charla else []),
     ]) + imprevistos.contexto(plan, quien, con_pregunta=False)
 
 

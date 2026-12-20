@@ -6,7 +6,7 @@ Estilo: corto, claro y sin emojis. El trabajador solo ve lo que necesita
 """
 
 AYUDA = (
-    "Hola, soy Catena, el asistente para rendir boletas.\n\n"
+    "Hola, soy Katena, el asistente para rendir boletas.\n\n"
     "*Para rendir una compra:*\n"
     "- Mándame una foto de la boleta o factura (también sirve el PDF).\n"
     "- Si no tienes la boleta, mándame un audio contando qué compraste, dónde y cuánto pagaste.\n\n"

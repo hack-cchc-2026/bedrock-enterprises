@@ -46,7 +46,7 @@ export function Contrato({ o }: { o: T['Obra'] }) {
         </ol>
         <div className="px-6 py-5 max-sm:px-4" aria-live="polite">
           <h3 className="text-h2">{v.nombre}</h3>
-          {grupo('Catena calcula con esto', ['cobro', 'plazo'])}
+          {grupo('Katena calcula con esto', ['cobro', 'plazo'])}
           {grupo('Anotado para consultar', ['consulta'])}
         </div>
       </div>

@@ -1,8 +1,8 @@
-# Catena · Del avance en terreno al estado de pago
+# Katena · Del avance en terreno al estado de pago
 
 **BedRock Enterprises · Hack 2026 CChC · Track 3, cadena de valor · 18 al 20 de diciembre de 2026**
 
-Una pyme de cerámica debe responder tres preguntas antes del corte. ¿Cuánto instaló la cuadrilla? ¿Qué parte puede presentar a la constructora? ¿Qué respaldo conviene conseguir hoy? Catena recibe reportes por WhatsApp, los contrasta con el contrato y muestra al responsable qué decisión cambia el monto del corte.
+Una pyme de cerámica debe responder tres preguntas antes del corte. ¿Cuánto instaló la cuadrilla? ¿Qué parte puede presentar a la constructora? ¿Qué respaldo conviene conseguir hoy? Katena recibe reportes por WhatsApp, los contrasta con el contrato y muestra al responsable qué decisión cambia el monto del corte.
 
 En el [caso reproducible de Los Boldos](bot-whatsapp/tests/test_terreno.py), terminar el 202 y dejar el 204 a la mitad agrega **55 m² instalados**. El neto sigue en **CLP 420.525**. Cuando el responsable valida el respaldo del 202, sube a **CLP 623.025**. Esa diferencia de **CLP 202.500** explica por qué separamos el registro de avance, la aprobación de evidencia y la presentación del cobro.
 
@@ -36,7 +36,7 @@ $env:ANTHROPIC_API_KEY=""
 powershell -ExecutionPolicy Bypass -File .\iniciar.ps1
 ```
 
-1. Abre el enlace firmado que imprime la consola. Dura 30 minutos. Entra en **Demo** (`/panel/demo`). Las teclas `1` a `4` mandan como maestro una buena noticia, su foto, una mala o un mensaje dudoso: se ve cómo lo lee Catena, qué cambia en el edificio y qué aviso recibe el jefe.
+1. Abre el enlace firmado que imprime la consola. Dura 30 minutos. Entra en **Demo** (`/panel/demo`). Las teclas `1` a `4` mandan como maestro una buena noticia, su foto, una mala o un mensaje dudoso: se ve cómo lo lee Katena, qué cambia en el edificio y qué aviso recibe el jefe.
 2. La flecha derecha avanza por los [16 pasos](bot-whatsapp/app/panel/demo_dia.json). Al terminar, compara la boleta repetida con el total de gastos y abre la ficha de un departamento antes y después de revisar la foto.
 3. En **Cobros → Edificio Central**, comprueba que la aprobación interna y la presentación son pasos distintos. Al terminar el guion debe figurar **Presentado a la constructora** por **CLP 936.000**.
 4. Para escribir mensajes propios, usa WhatsApp. Usa una base aislada para la demo. Reiniciar vuelve a cargar las obras de ejemplo.
@@ -47,7 +47,7 @@ La [simulación](bot-whatsapp/app/panel/simular.py) ejecuta también acciones qu
 
 Cada referencia enlaza al trabajo original. La última columna distingue qué decisión apoya y hasta dónde se puede extrapolar.
 
-| Estudio y contexto | Hallazgo relevante | Aplicación y límite en Catena |
+| Estudio y contexto | Hallazgo relevante | Aplicación y límite en Katena |
 |---|---|---|
 | [Bolton et al. (2022), *Late Payment to Subcontractors in the Construction Industry*](https://doi.org/10.1061/%28ASCE%29LA.1943-4170.0000552) | En un caso británico con 355 pagos de 30 proyectos, hubo atraso en el 46 % de los pagos y en el 77 % de los proyectos. Una encuesta complementaria incluyó 21 subcontratistas. | Registramos por separado retención, presentación y pago. Un proyecto con varios pagos cuenta una sola vez en el segundo indicador. Esas tasas no estiman la mora chilena ni la fracción atribuible a falta de respaldo. |
 | [Alarcón, Diethelm, Rojo y Calderón (2008), *Assessing the impacts of implementing lean construction*](https://doi.org/10.4067/S0718-50732008000100003) | La experiencia en más de cien proyectos durante cinco años analiza variabilidad, barreras de implementación y prácticas de Last Planner. | Hacemos visibles restricciones, responsables y problemas abiertos junto al avance. Implementar el ciclo completo de compromisos semanales requeriría registrar el plan y sus incumplimientos. |
@@ -83,7 +83,7 @@ flowchart LR
     A --> DB
 ```
 
-El diagrama resume el flujo de datos. SQLite conserva referencias a archivos. Las consultas leen vistas autorizadas y las modificaciones pasan por operaciones específicas. El [diagrama de secuencia del equipo](docs/Catena_flujo_completo.excalidraw) amplía el recorrido.
+El diagrama resume el flujo de datos. SQLite conserva referencias a archivos. Las consultas leen vistas autorizadas y las modificaciones pasan por operaciones específicas. El [diagrama de secuencia del equipo](docs/Katena_flujo_completo.excalidraw) amplía el recorrido.
 
 ### Por qué esta separación
 
@@ -147,7 +147,7 @@ por_preparar → preparado → presentado → aprobado → facturado → pagado
 
 **Preparado** registra la aprobación del dueño. **Aprobado** registra la conformidad externa declarada por el usuario. El servidor guarda el detalle del corte, comprueba el neto recibido y devuelve HTTP 409 ante un importe desactualizado. Una observación exige nota y habilita revisar el caso, volver a preparar o registrar una nueva presentación. Deshacer una transición comprueba el paso anterior en el historial.
 
-El [contrato versionado](bot-whatsapp/app/panel/contrato.py) conserva condiciones y motivo. Si ya existe un cobro del corte, bloquea cambios de precio y descuentos. La comparación de neto ocurre antes de la transacción de escritura y dos composiciones distintas pueden sumar lo mismo. Para edición concurrente estricta convendría verificar una versión del detalle dentro de la transacción. La presentación a la constructora, la facturación fiscal y la transferencia bancaria siguen fuera de Catena.
+El [contrato versionado](bot-whatsapp/app/panel/contrato.py) conserva condiciones y motivo. Si ya existe un cobro del corte, bloquea cambios de precio y descuentos. La comparación de neto ocurre antes de la transacción de escritura y dos composiciones distintas pueden sumar lo mismo. Para edición concurrente estricta convendría verificar una versión del detalle dentro de la transacción. La presentación a la constructora, la facturación fiscal y la transferencia bancaria siguen fuera de Katena.
 
 ## Avance y liquidación
 
@@ -362,7 +362,7 @@ Estos ensayos dejan pendientes la entrega de Push, la precisión de Whisper, el 
 
 | Hipótesis | Comparación y métrica | Control de sesgo |
 |---|---|---|
-| El panel permite preparar el corte en menos tiempo | Comparar conciliación habitual y Catena desde la recepción del último parte hasta el borrador correcto. Registrar minutos, diferencia pareada, mediana y percentil 90. | Contrabalancear el orden con casos equivalentes y el mismo criterio de corrección. Incluir tiempo de revisión y rescate manual. |
+| El panel permite preparar el corte en menos tiempo | Comparar conciliación habitual y Katena desde la recepción del último parte hasta el borrador correcto. Registrar minutos, diferencia pareada, mediana y percentil 90. | Contrabalancear el orden con casos equivalentes y el mismo criterio de corrección. Incluir tiempo de revisión y rescate manual. |
 | Los respaldos se consiguen antes del cierre | Medir al corte $N(S+U)-N(S)$, donde $U$ es el área terminada sin respaldo. Reportar CLP y proporción sobre $N(S+U)$ cuando sea positivo. | Comparar cortes similares por tamaño, avance y contrato. Registrar por separado retraso de presentación y días desde vencimiento hasta pago. Identificar pagos aún pendientes como observaciones censuradas. |
 | La extracción conserva el sentido del parte | Dos revisores etiquetan obra, lote, porcentaje e incidencia y resuelven desacuerdos. Medir precisión $VP/(VP+FP)$, exhaustividad $VP/(VP+FN)$, tasa de revisión manual y falsos positivos ponderados por CLP. | Separar entrenamiento o ajuste de instrucciones y evaluación por obra. Estratificar voz, texto, fotos, ambigüedad y ruido. Informar los denominadores y marcar métricas indefinidas cuando sean cero. |
 | La fecha proyectada aporta información | Reconstruir cada pronóstico solo con información disponible ese día. Comparar contra fecha contractual y capacidad declarada con error absoluto medio en días, sesgo firmado y proporción de obras con pronóstico. | Separar horizontes de predicción. No evaluar solo obras con reportes frecuentes. Informar cuántas siguen abiertas y cuántas tienen menos de tres días con avance. |

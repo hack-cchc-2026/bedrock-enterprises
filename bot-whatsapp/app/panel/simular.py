@@ -57,7 +57,7 @@ async def _accion(p: dict) -> str:
 
 
 async def ejecutar(p: dict) -> list[tuple[str, str]]:
-    """Hace un paso y devuelve lo que respondió Catena: (a quién, texto)."""
+    """Hace un paso y devuelve lo que respondió Katena: (a quién, texto)."""
     from .. import db
     from . import datos, demo, vigia
     with db.conexion() as con:
@@ -104,7 +104,7 @@ async def _correr(a):
             if input(f"[{n}/{len(lista)}] Enter para seguir, s para salir: ").strip().lower() == "s":
                 return
         medio = {"audio": " (audio)", "foto": " (foto)", "boleta": " (foto de boleta)", "panel": " (panel)"}.get(p["via"], "")
-        quien = "Catena" if p["via"] == "cierre" else sembrar.PERSONAS[p["quien"]][0]
+        quien = "Katena" if p["via"] == "cierre" else sembrar.PERSONAS[p["quien"]][0]
         print(f"\n{p['hora']}  {quien}{medio}: {p['texto']}")
         guardar_paso(n)
         for a_quien, texto in await ejecutar(p):

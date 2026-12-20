@@ -116,7 +116,7 @@ class Aviso(BaseModel):
 
 
 class Actividad(BaseModel):
-    """`resultado` dice en palabras qué hizo Catena con el mensaje."""
+    """`resultado` dice en palabras qué hizo Katena con el mensaje."""
     id: str
     quien: str
     texto: str
@@ -199,7 +199,7 @@ class LineaFuera(BaseModel):
 
 
 class Frenado(BaseModel):
-    """Algo que se quiso cobrar otra vez y Catena no dejó pasar."""
+    """Algo que se quiso cobrar otra vez y Katena no dejó pasar."""
     lote: str
     bruto: int
     mensaje: Mensaje

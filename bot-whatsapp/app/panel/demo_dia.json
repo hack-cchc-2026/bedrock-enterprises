@@ -129,7 +129,7 @@
    "incidencia": ""
   },
   "muestra": "Cobros: el cobro frenado",
-  "idea": "Ese departamento ya se cobró. Catena lo frena antes de que lo rechace la constructora.",
+  "idea": "Ese departamento ya se cobró. Katena lo frena antes de que lo rechace la constructora.",
   "ver": "boldos"
  },
  {
@@ -245,7 +245,7 @@
   "hora": "18:00",
   "quien": "00000000001",
   "via": "cierre",
-  "texto": "Catena manda el cierre del día",
+  "texto": "Katena manda el cierre del día",
   "muestra": "El chat de Juan",
   "idea": "Juan no preguntó. El agente le avisa solo.",
   "ver": "boldos"

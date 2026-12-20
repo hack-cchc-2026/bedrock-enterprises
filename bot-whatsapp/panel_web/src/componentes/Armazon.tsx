@@ -22,7 +22,7 @@ export function Armazon() {
   return (
     <>
       <header className="sticky top-0 z-6 flex h-15 items-center gap-8 border-b border-linea bg-blanco px-8 max-md:gap-4 max-md:px-6 max-sm:static max-sm:px-4 print:hidden">
-        <Link to="/" aria-label="Catena, inicio"><Marca /></Link>
+        <Link to="/" aria-label="Katena, inicio"><Marca /></Link>
         {!afuera && (
           <nav className="flex gap-1 max-sm:hidden" aria-label="Secciones">
             {SECCIONES.map(([ruta, , nombre]) => <NavLink key={ruta} to={ruta} end={ruta === '/'} className="flex min-h-10 items-center rounded-control px-3.5 font-medium text-tinta-2 transition-colors hover:text-tinta aria-[current=page]:bg-cobalto-c aria-[current=page]:text-cobalto">{nombre}</NavLink>)}

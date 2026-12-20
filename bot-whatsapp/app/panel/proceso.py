@@ -1,4 +1,4 @@
-"""Lo que Catena hace con cada mensaje, paso a paso y mientras ocurre, para mostrarlo en el panel.
+"""Lo que Katena hace con cada mensaje, paso a paso y mientras ocurre, para mostrarlo en el panel.
 
 No inventa nada: cada paso lo anota el código que lo hizo, en el momento en que lo hizo. Si algo falla aquí, el mensaje
 sigue su camino igual.

@@ -14,8 +14,8 @@ export function Cuadrilla({ o }: { o: T['Obra'] }) {
       <div className="px-6 pt-5 pb-4 max-sm:px-4"><h2>Equipo</h2></div>
       <ul className="divide-y divide-linea border-y border-linea">{o.cuadrilla.personas.map((p) => <Persona key={p.id} obra={o.codigo} p={p} />)}</ul>
       <p className="px-6 py-5 max-sm:px-4">{o.cuadrilla.m2_dia > 0
-        ? <>Esperas <strong>{metros(o.cuadrilla.m2_dia)} por día</strong> entre todos.{e.m2_real !== null && <> Hasta hoy llevan {metros(e.m2_real)}. Catena estima con <strong>{metros(e.m2_usado)}</strong>, que junta las dos cosas y descuenta los días parados.</>}</>
-        : 'Anota cuánto avanza cada maestro y Catena calcula cuándo terminan.'}</p>
+        ? <>Esperas <strong>{metros(o.cuadrilla.m2_dia)} por día</strong> entre todos.{e.m2_real !== null && <> Hasta hoy llevan {metros(e.m2_real)}. Katena estima con <strong>{metros(e.m2_usado)}</strong>, que junta las dos cosas y descuenta los días parados.</>}</>
+        : 'Anota cuánto avanza cada maestro y Katena calcula cuándo terminan.'}</p>
     </section>
   )
 }

@@ -65,7 +65,7 @@ function Vista({ c }: { c: T['Cobro'] }) {
           )}
         </aside>
       </div>
-      <p className="mt-10 hidden print:block">Preparado con Catena. Monto estimado, sin IVA. {c.id ? '' : 'Borrador sin aprobar.'}</p>
+      <p className="mt-10 hidden print:block">Preparado con Katena. Monto estimado, sin IVA. {c.id ? '' : 'Borrador sin aprobar.'}</p>
     </>
   )
 }
@@ -82,7 +82,7 @@ function Pasos({ c }: { c: T['Cobro'] }) {
   return (
     <section className="grid gap-2.5 panel p-6 max-sm:p-5">
       <h2>{c.id ? '¿Qué pasó con este cobro?' : 'Revisa y aprueba'}</h2>
-      <p className="mb-1 text-tinta-2">{c.id ? (pasos.length ? 'Catena no le escribe a la constructora. Marca aquí cada paso.' : 'No queda nada por hacer.') : 'Al aprobar, el detalle queda fijo. Nadie le escribe a la constructora por ti.'}</p>
+      <p className="mb-1 text-tinta-2">{c.id ? (pasos.length ? 'Katena no le escribe a la constructora. Marca aquí cada paso.' : 'No queda nada por hacer.') : 'Al aprobar, el detalle queda fijo. Nadie le escribe a la constructora por ti.'}</p>
       {pasos.map((e) => {
         const esAprobar = e === 'preparado' || e === 'por_preparar'
         // Volver a aprobar y la observación son caminos secundarios: el botón lleno es para avanzar.
@@ -103,7 +103,7 @@ function Pasos({ c }: { c: T['Cobro'] }) {
           <button type="button" className="boton" onClick={cerrar}>Todavía no</button>
         </div>
       </Dialogo>
-      <Dialogo abierto={abierto === 'observar'} alCambiar={cerrar} titulo="¿Qué observó la constructora?" detalle="Catena busca el respaldo y te prepara la respuesta.">
+      <Dialogo abierto={abierto === 'observar'} alCambiar={cerrar} titulo="¿Qué observó la constructora?" detalle="Katena busca el respaldo y te prepara la respuesta.">
         <form className="mt-5 grid gap-2.5" onSubmit={(ev) => { ev.preventDefault(); accion.mutate(marcarCobro(c, 'observado', nota.trim(), lote || null)); cerrar() }}>
           <label htmlFor="lote">Departamento</label>
           <select id="lote" value={lote} onChange={(e) => ponerLote(e.target.value)}><option value="">Todo el cobro</option>{c.entra.map((l) => <option key={l.lote}>{l.lote}</option>)}</select>

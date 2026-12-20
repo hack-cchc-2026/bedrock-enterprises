@@ -7,7 +7,7 @@ const edad = (s: Suceso) => Date.now() - +new Date(s.creado_en)
 const cerrado = (s: Suceso) => s.terminado || edad(s) > COLGADO
 
 /**
- * Muestra lo que ya hizo Catena, a un ritmo que se alcanza a leer: los pasos y los números vienen del servidor,
+ * Muestra lo que ya hizo Katena, a un ritmo que se alcanza a leer: los pasos y los números vienen del servidor,
  * aquí solo se decide cuándo aparecen. Si llega otro mensaje, espera a que termine el que está en pantalla.
  */
 export function useReproductor(vivo: T['Vivo']) {

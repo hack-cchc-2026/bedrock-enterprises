@@ -31,7 +31,7 @@ def _buscar(llave: str, dura: int) -> dict:
                                      (f["obra"], f["telefono"])).fetchone():
                 f = None
     if not f or (base.ahora() - base.local(f["creado_en"])).total_seconds() > dura:
-        raise HTTPException(404, "Este aviso ya no está disponible. Escribe «obras» en el WhatsApp de Catena para ver cómo van.")
+        raise HTTPException(404, "Este aviso ya no está disponible. Escribe «obras» en el WhatsApp de Katena para ver cómo van.")
     return dict(f)
 
 

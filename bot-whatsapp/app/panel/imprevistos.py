@@ -107,7 +107,7 @@ def contexto(plan: obras.Plan, tel: str, con_pregunta=True) -> str:
     p = pendiente(tel, "imprevisto") if con_pregunta else None
     if p and p["obra"] == plan.codigo:
         t += (f"\nConversación a medias. El maestro dijo: «{p['datos']['texto']}». Se entendió: "
-              f"{json.dumps(p['datos']['lectura'], ensure_ascii=False)}. Catena le preguntó: «{p['datos']['pregunta']}». Si el "
+              f"{json.dumps(p['datos']['lectura'], ensure_ascii=False)}. Katena le preguntó: «{p['datos']['pregunta']}». Si el "
               "mensaje nuevo responde eso, junta las dos cosas y devuelve la lectura completa, con estado claro si ya se entiende: "
               "los departamentos pueden venir de lo que dijo antes. Si habla de otra cosa, lee solo el mensaje nuevo.")
     return t
