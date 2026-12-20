@@ -1,5 +1,5 @@
 import type { T } from '../api'
-import { aplicarMedida, useAccion } from '../api'
+import { aplicarMedida, revisar, useAccion } from '../api'
 import { momento, pesos } from '../formato'
 import { Icono, type NombreIcono } from './Icono'
 import type { Reproductor } from './reproductor'
@@ -22,12 +22,14 @@ export function Proceso({ r, puede }: { r: Reproductor; puede: boolean }) {
   if (!s) return <p className="m-auto max-w-[26ch] text-center text-tinta-2">Cuando alguien escriba por WhatsApp desde esta obra, lo ves aquí</p>
   const fin = listo && s.tono ? TONO[s.tono] : null
   const c = listo ? s.conviene : null
+  // La foto se aprueba aquí mismo, mirándola
+  const porAprobar = puede && listo && s.foto ? s.lotes.filter((l) => r.obra?.departamentos.some((d) => d.lote === l && d.estado === 'respaldo')) : []
   return (
     <div key={s.id} aria-live="polite">
       <div className="entra">
         <p className="flex justify-between gap-3 text-chico text-tinta-2"><strong className="text-tinta">{s.quien}</strong>{momento(s.creado_en)}</p>
         <div className="mt-2 rounded-[4px_14px_14px_14px] bg-porcelana px-4 py-3 leading-snug">
-          {s.foto && <img src={s.foto} alt="Foto que llegó" className="mb-2 max-h-28 rounded-control" />}
+          {s.foto && <img src={s.foto} alt="Foto que llegó" className="mb-2 max-h-40 rounded-control" />}
           {s.via === 'audio' && <Icono n="audio" />} {s.texto}
         </div>
       </div>
@@ -54,6 +56,10 @@ export function Proceso({ r, puede }: { r: Reproductor; puede: boolean }) {
           {s.tono === 'mala' && !!s.plata && <p className="mt-1">Si nadie hace nada, cuesta <strong>{pesos(Math.abs(s.plata))}</strong></p>}
         </div>
       )}
+      {porAprobar.map((l) => (
+        <button key={l} type="button" className="entra boton boton-fuerte mt-3 w-full" disabled={accion.isPending}
+          onClick={() => accion.mutate({ ...revisar(s.obra, l, 'foto'), deshacer: undefined, callado: true })}>Está bien, aprobar el {l}</button>
+      ))}
       {c && (
         <div className="entra mt-3 rounded-control border border-linea px-4 py-3.5">
           <p className="leading-snug font-semibold">{c.corto}</p>

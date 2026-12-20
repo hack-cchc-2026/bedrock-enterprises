@@ -297,8 +297,9 @@ Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene
 | Tecla | Qué hace |
 |---|---|
 | `1` | Noticia buena |
-| `2` | Noticia mala |
-| `3` | Mensaje dudoso |
+| `2` | Foto del 202, para aprobarla en la pantalla |
+| `3` | Noticia mala |
+| `4` | Mensaje dudoso |
 | `→` | Paso siguiente del día completo (16 pasos) |
 | `Mayús` + `R` | Reinicia las obras de ejemplo |
 

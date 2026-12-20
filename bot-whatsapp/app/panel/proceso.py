@@ -133,7 +133,7 @@ def resuelto(id_: str, plan, motivo: str, lectura, cambio, antes: dict | None, p
         bruto = next((pesos(x.bruto) for x in datos._frenados(v)), "")
         paso(id_, "calculo", "Revisó los cobros anteriores", f"Ese departamento ya se cobró{f': {bruto} que no correspondían' if bruto else ''}.")
         tono, titulo = "freno", "Frenó un cobro repetido"
-    elif motivo:
+    elif motivo or (pregunta and not (lectura.avances or lectura.incidencia.strip() or (cambio and cambio["hechos"]))):
         tono, titulo = "duda", "Preguntó antes de anotar"
     else:
         partes = []
@@ -145,6 +145,10 @@ def resuelto(id_: str, plan, motivo: str, lectura, cambio, antes: dict | None, p
             partes.append(f"{estimacion.n_dias(dias)} más de trabajo")
         if plata and abs(plata) >= 1000 and (abre or not m2):
             partes.append(f"{'Cuesta' if plata < 0 else 'Recupera'} {pesos(abs(plata))}")
+        sigue = imprevistos.si_sigue({"v": v, "tocados": cambio["tocados"], "antes": a, "despues": d}) if cambio else None
+        if sigue and sigue["plazos"]:
+            partes.append("Falta saber hasta cuándo: " + ", ".join(
+                f"con {estimacion.n_dias(x['dias'])} cuesta {pesos(x['cuesta'])}" for x in sigue["plazos"]))
         paso(id_, "calculo", "Calculó el efecto", ". ".join(partes) + "." if partes else "No cambia la fecha ni la plata.")
         mala = bool(abre) or (lectura.incidencia.strip() and not lectura.avances)
         tono = "mala" if mala else "buena"

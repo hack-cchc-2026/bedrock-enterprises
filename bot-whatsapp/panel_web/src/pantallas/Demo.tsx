@@ -7,8 +7,9 @@ import { useReproductor } from '../componentes/reproductor'
 /** Los controles son del que presenta, no del público: van en el teclado y no se ven. */
 const TECLAS: Record<string, Accion> = {
   1: { ruta: '/demo/noticia/buena', callado: true },
-  2: { ruta: '/demo/noticia/mala', callado: true },
-  3: { ruta: '/demo/noticia/dudosa', callado: true },
+  2: { ruta: '/demo/noticia/foto', callado: true },
+  3: { ruta: '/demo/noticia/mala', callado: true },
+  4: { ruta: '/demo/noticia/dudosa', callado: true },
   ArrowRight: { ruta: '/demo/dia', callado: true },
   R: { ruta: '/demo/reiniciar' }, // con mayúscula, para no borrar sin querer
 }

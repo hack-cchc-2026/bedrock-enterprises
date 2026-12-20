@@ -42,3 +42,10 @@ def test_el_cobro_repetido_y_la_aprobacion_se_ven(obra):  # noqa: F811
 def test_si_el_registro_falla_el_mensaje_sigue(obra, monkeypatch):  # noqa: F811
     monkeypatch.setattr(proceso, "paso", lambda *_: 1 / 0)
     assert "terminado" in obra.mandar("Terminamos el 202", avances=[("202", 100)])[LUIS]
+
+
+def test_si_solo_se_pregunto_no_es_un_problema(obra):  # noqa: F811
+    obra.mandar("nos cerraron un departamento", aviso("cancha", departamentos=["909"]))
+    assert ultimo().tono == "duda" and ultimo().antes == ultimo().despues
+    obra.mandar("Nos cerraron el piso 3 y el 202 y el 204", aviso("cancha", departamentos=["202", "204", *PISO3], sin_fecha=True))
+    assert ultimo().tono == "mala" and "Falta saber hasta cuándo: con 1 día cuesta $" in next(p.detalle for p in ultimo().pasos if p.clave == "calculo")

@@ -255,7 +255,7 @@ def estado_cobro(id: int, datos_: m.EstadoEntrada, tel: Dueno):
 
 # --- Demo (solo con MODO_DEMO=1) ------------------------------------------
 @api.post("/demo/noticia/{cual}", response_model=m.Hecho, dependencies=DEMO + ACCION)
-def demo_noticia(cual: Literal["buena", "mala", "dudosa"], tareas: BackgroundTasks, tel: Dueno):
+def demo_noticia(cual: Literal["buena", "foto", "mala", "dudosa"], tareas: BackgroundTasks, tel: Dueno):
     return demo.noticia(tareas, cual)
 
 

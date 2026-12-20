@@ -231,15 +231,18 @@ async def avanzar() -> m.Hecho:
 
 
 def noticia(tareas, cual: str) -> m.Hecho:
-    """Un mensaje de Luis para presentar: bueno, malo o dudoso. Lo lee la IA; si no responde, se usa la lectura escrita aquí."""
-    hasta = base.hoy() + timedelta((2 - base.hoy().weekday()) % 7 or 7)  # el próximo miércoles
+    """Un mensaje de Luis para presentar: una buena noticia, su foto, una mala o algo dudoso. Lo lee la IA; si no responde, se usa la lectura escrita aquí."""
+    hasta = base.hoy() + timedelta((2 - base.hoy().weekday()) % 7 + 7)  # el miércoles de la semana siguiente
     textos = {
         "buena": ("Jefe, terminamos el 202 y dejamos el 204 a la mitad", dict(avances=[
             dict(departamento="202", porcentaje_acumulado=100), dict(departamento="204", porcentaje_acumulado=50)])),
-        "mala": (f"Nos cerraron el 204 y el piso 3 hasta el miércoles {hasta.day} incluido. No tenemos dónde trabajar", dict(avances=[], imprevistos=[
+        "mala": (f"Jefe, nos cerraron el piso 3 y el 204 hasta el miércoles {hasta.day}. No tenemos dónde trabajar", dict(avances=[], imprevistos=[
             dict(accion="nuevo", tipo="cancha", departamentos=["204", "301", "302", "303", "304"], hasta=hasta.isoformat())])),
         "dudosa": ("También terminamos el baño de arriba", dict(estado="revisar", avances=[])),
     }
+    if cual == "foto":
+        tareas.add_task(_procesar, *recibir(QUIEN["luis"], "202", (sembrar.FOTOS / "bano_boldos_202.jpg").read_bytes(), "image/jpeg"))
+        return m.Hecho(mensaje="Enviado")
     texto, lectura = textos[cual]
 
     async def correr(msg, nombre):

@@ -24,9 +24,10 @@ function useConteo(meta: number) {
   return n
 }
 
-function Monto({ nombre, valor, era }: { nombre: string; valor: number; era: number | null }) {
+/** `sube`: solo cuenta lo que entra. Lo que sale de «falta la foto» ya se ve sumado en «por cobrar». */
+function Monto({ nombre, valor, era, sube }: { nombre: string; valor: number; era: number | null; sube?: boolean }) {
   const n = useConteo(valor), dif = era === null ? 0 : valor - era
-  return <Una nombre={nombre} valor={pesos(n)} cambio={dif ? `${dif > 0 ? '+' : ''}${pesos(dif)}` : ''} bueno={dif > 0} />
+  return <Una nombre={nombre} valor={pesos(n)} cambio={dif && !(sube && dif < 0) ? `${dif > 0 ? '+' : ''}${pesos(dif)}` : ''} bueno={dif > 0} />
 }
 
 function Una({ nombre, valor, cambio, bueno }: { nombre: string; valor: string; cambio: string; bueno: boolean }) {
@@ -47,7 +48,7 @@ export function Cifras({ c, antes }: { c: T['Cifras']; antes: T['Cifras'] | null
   return (
     <dl className="grid grid-cols-4 gap-x-6 max-lg:gap-x-4 max-sm:grid-cols-2 max-sm:gap-y-2">
       <Monto nombre="Por cobrar" valor={c.listo} era={antes?.listo ?? null} />
-      <Monto nombre="Falta la foto" valor={c.trabado} era={antes?.trabado ?? null} />
+      <Monto nombre="Falta la foto" valor={c.trabado} era={antes?.trabado ?? null} sube />
       {c.ganancia !== null && <Monto nombre="Ganancia" valor={c.ganancia} era={antes?.ganancia ?? null} />}
       <Una nombre="Terminan" valor={c.termino ? fechaBreve(c.termino) : 'Sin fecha'} cambio={corre ? `${Math.abs(corre)} ${Math.abs(corre) === 1 ? 'día' : 'días'} ${corre > 0 ? 'después' : 'antes'}` : ''} bueno={corre < 0} />
     </dl>
