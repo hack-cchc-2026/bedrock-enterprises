@@ -11,6 +11,25 @@ async function gestor() {
   return (await navigator.serviceWorker.ready).pushManager
 }
 
+async function suscribir(clave: string) {
+  const push = await gestor()
+  const previa = await push.getSubscription()
+  if (previa) await previa.unsubscribe()
+  return push.subscribe({ userVisibleOnly: true, applicationServerKey: clave })
+}
+
+async function conPlazo<T>(tarea: Promise<T>) {
+  let reloj: number | undefined
+  const plazo = new Promise<never>((_, rechazar) => {
+    reloj = window.setTimeout(() => rechazar(new DOMException('Sin respuesta', 'TimeoutError')), 30000)
+  })
+  try {
+    return await Promise.race([tarea, plazo])
+  } finally {
+    window.clearTimeout(reloj)
+  }
+}
+
 export function useAvisos(conSesion: boolean) {
   const [activo, cambiar] = useState(false)
   const [ocupado, esperar] = useState(true)
@@ -50,14 +69,15 @@ export function useAvisos(conSesion: boolean) {
       const respuesta = await fetch('/panel/api/push/clave')
       if (!respuesta.ok) throw new Error()
       const { clave } = await respuesta.json()
-      const push = await gestor()
-      const previa = await push.getSubscription()
-      if (previa) await previa.unsubscribe()
-      const sub = await push.subscribe({ userVisibleOnly: true, applicationServerKey: clave })
+      const sub = await conPlazo(suscribir(clave))
       await enviar('/push/activar', sub)
       cambiar(true)
       toast('Recibirás avisos de incidencias, avances, fotos y gastos.')
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'TimeoutError') {
+        toast.error('El servicio de notificaciones no respondió. Vuelve a intentar.')
+        return
+      }
       if (error instanceof DOMException && ['AbortError', 'NotAllowedError'].includes(error.name)) {
         toast.error('Usa una ventana normal y permite los avisos en los ajustes del navegador.')
         return
