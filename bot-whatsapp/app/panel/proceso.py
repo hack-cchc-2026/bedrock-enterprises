@@ -139,12 +139,15 @@ def resuelto(id_: str, plan, motivo: str, lectura, cambio, antes: dict | None, p
         partes = []
         if m2 > 0:
             partes.append(f"{numero(round(m2, 2))} m² más instalados")
+        elif m2 < 0:
+            partes.append(f"{numero(round(-m2, 2))} m² menos por la corrección")
         if v.trabado > (antes or {}).get("trabado", v.trabado):
             partes.append(f"{pesos(v.trabado - antes['trabado'])} por cobrar cuando llegue la foto")
         if dias > 0:
             partes.append(f"{estimacion.n_dias(dias)} más de trabajo")
-        if plata and abs(plata) >= 1000 and (abre or not m2):
-            partes.append(f"{'Cuesta' if plata < 0 else 'Recupera'} {pesos(abs(plata))}")
+        if plata and abs(plata) >= 1000 and (abre or m2 <= 0):
+            verbo = ("La ganancia baja" if plata < 0 else "La ganancia sube") if m2 < 0 and not abre else "Cuesta" if plata < 0 else "Recupera"
+            partes.append(f"{verbo} {pesos(abs(plata))}")
         sigue = imprevistos.si_sigue({"v": v, "tocados": cambio["tocados"], "antes": a, "despues": d}) if cambio else None
         if sigue and sigue["plazos"]:
             partes.append("Falta saber hasta cuándo: " + ", ".join(
@@ -152,7 +155,7 @@ def resuelto(id_: str, plan, motivo: str, lectura, cambio, antes: dict | None, p
         paso(id_, "calculo", "Calculó el efecto", ". ".join(partes) + "." if partes else "No cambia la fecha ni la plata.")
         mala = bool(abre) or (lectura.incidencia.strip() and not lectura.avances)
         tono = "mala" if mala else "buena"
-        titulo = ("Problema anotado" if abre or lectura.incidencia.strip() else "Avance anotado") if mala or lectura.avances else "Problema resuelto"
+        titulo = ("Problema anotado" if abre or lectura.incidencia.strip() else "Corrección anotada" if m2 < 0 else "Avance anotado") if mala or lectura.avances else "Problema resuelto"
         if cambio and cambio.get("propuesta"):
             from . import recomendar
             r = recomendar.para_aviso(plan.responsable, plan.codigo)
