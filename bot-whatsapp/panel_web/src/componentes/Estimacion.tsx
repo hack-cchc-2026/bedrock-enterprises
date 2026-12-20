@@ -12,9 +12,9 @@ export function Estimacion({ o }: { o: T['Obra'] }) {
   const d = e.dinero
   const accion = useAccion()
   return (
-    <section id="estimacion" className="panel mt-6 scroll-mt-4">
+    <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linea px-6 py-5 max-sm:px-4">
-        <div><h2>Estimación</h2><p className="mt-1 text-acero-2">Se calcula de nuevo con cada avance, cambio e imprevisto.</p></div>
+        <h2>Fecha y ganancia</h2>
         <div className="flex flex-wrap gap-2.5"><Costos o={o} /><Anotar o={o} /></div>
       </div>
 
@@ -25,15 +25,15 @@ export function Estimacion({ o }: { o: T['Obra'] }) {
           {e.termino && e.desfase !== null ? <>
             <p className="cifra mt-2 text-cifra">{fechaCorta(e.termino)}</p>
             <p className="mt-1">{e.desfase === 0 ? 'Justo en la fecha del contrato.' : <><strong>{dias(e.desfase)} {e.desfase > 0 ? 'después' : 'antes'}</strong> de lo que dice el contrato.</>}</p>
-            {e.dias !== null && e.dias_plan !== null && <p className="mt-3 text-acero-2">Al partir eran {e.dias_plan} días de trabajo. Hoy son <strong className="text-acero">{e.dias}</strong>.</p>}
-          </> : <p className="mt-2">{o.faltan_m2 > 0 ? 'Así la obra no termina. Anota en Cuadrilla cuánto instala cada maestro.' : 'La instalación está terminada.'}</p>}
+            {e.dias !== null && e.dias_plan !== null && <p className="mt-3 text-tinta-2">Al partir eran {e.dias_plan} días de trabajo. Hoy son <strong className="text-tinta">{e.dias}</strong>.</p>}
+          </> : <p className="mt-2">{o.faltan_m2 > 0 ? 'Así la obra no termina. Anota en Equipo cuánto instala cada maestro.' : 'La instalación está terminada.'}</p>}
         </div>
         <div className="px-6 py-5 max-sm:px-4">
           <h3>{d && d.utilidad < 0 ? 'Cuánto perderías' : 'Cuánto ganarías'}</h3>
           {d ? <>
             <p className={`cifra mt-2 text-cifra ${d.utilidad < 0 ? 'text-bloqueado' : ''}`}>{pesos(Math.abs(d.utilidad))}</p>
             <p className="mt-1">{d.utilidad >= 0 && <>Es el <strong>{pct(d.margen)}</strong> del contrato. </>}Al partir esperabas ganar {pesos(d.plan)}, el {pct(d.plan_margen)}.</p>
-            {d.dia_parado !== null && d.dia_parado > 0 && <p className="mt-3 text-acero-2">Cada día parado te cuesta <strong className="text-acero">{pesos(d.dia_parado)}</strong>.</p>}
+            {d.dia_parado !== null && d.dia_parado > 0 && <p className="mt-3 text-tinta-2">Cada día parado te cuesta <strong className="text-tinta">{pesos(d.dia_parado)}</strong>.</p>}
           </> : <p className="mt-2">{e.faltan.length ? `Para calcularlo falta anotar ${e.faltan.join(', ')}.` : 'Falta una fecha de término para calcularlo.'}</p>}
         </div>
       </div>
@@ -45,13 +45,13 @@ export function Estimacion({ o }: { o: T['Obra'] }) {
         {e.imprevistos.length ? (
           <ul className="mt-2 divide-y divide-linea">{e.imprevistos.map((x) => (
             <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-6 gap-y-1 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div><strong>{x.titulo}</strong><span className="block text-chico text-acero-2">{x.motivo && `${x.motivo.replace(/\.$/, '')}. `}{rango(x)}{x.quien && `. Lo avisó ${x.quien} por WhatsApp`}</span></div>
+              <div><strong>{x.titulo}</strong><span className="block text-chico text-tinta-2">{x.motivo && `${x.motivo.replace(/\.$/, '')}. `}{rango(x)}{x.quien && `. Lo avisó ${x.quien} por WhatsApp`}</span></div>
               <Efecto dias={x.dias} plata={x.plata} />
               {x.se_quita ? <button type="button" className="min-h-[44px] min-w-[112px] text-right underline underline-offset-4 max-sm:col-start-1 max-sm:text-left" aria-label={`Quitar: ${x.titulo}`} disabled={accion.isPending} onClick={() => accion.mutate(quitarImprevisto(o.codigo, x.id))}>Quitar</button>
-                : <span className="min-w-[112px] text-right text-chico text-acero-2 max-sm:text-left">En el edificio</span>}
+                : <span className="min-w-[112px] text-right text-chico text-tinta-2 max-sm:text-left">En el edificio</span>}
             </li>
           ))}</ul>
-        ) : <p className="mt-2 text-acero-2">Todavía no hay ninguno anotado.</p>}
+        ) : <p className="mt-2 text-tinta-2">Todavía no hay ninguno anotado.</p>}
       </div>
 
       {d && <details className="border-t border-linea">
@@ -152,7 +152,7 @@ function Anotar({ o }: { o: T['Obra'] }) {
           {tipo === 'cancha' && <fieldset className="mt-2"><legend>Departamentos que no están disponibles</legend>
             <div className="mt-2 flex flex-wrap gap-2">{pendientes.map((x) => (
               <button key={x.lote} type="button" aria-pressed={lotes.includes(x.lote)} onClick={() => ponerLotes((l) => (l.includes(x.lote) ? l.filter((y) => y !== x.lote) : [...l, x.lote]))}
-                className="min-h-[44px] rounded-[4px] border border-losa px-3.5 font-semibold aria-pressed:border-acero aria-pressed:bg-acero aria-pressed:text-blanco">{x.lote}</button>
+                className="min-h-[44px] rounded-control border border-losa px-3.5 font-semibold aria-pressed:border-cobalto aria-pressed:bg-cobalto aria-pressed:text-blanco">{x.lote}</button>
             ))}</div></fieldset>}
           {tipo === 'refuerzo' && <><label htmlFor="i-nombre" className="mt-2">Cómo se llama</label><input id="i-nombre" maxLength={60} value={nombre} onChange={(e) => ponerNombre(e.target.value)} /></>}
           {conM2 && <><label htmlFor="i-m2" className="mt-2">{tipo === 'rehacer' ? 'm² que hay que rehacer' : 'm² que instala por día'}</label><input id="i-m2" inputMode="decimal" maxLength={7} value={m2} onChange={(e) => ponerM2(e.target.value)} /></>}
@@ -168,9 +168,9 @@ function Anotar({ o }: { o: T['Obra'] }) {
               <p>Terminarían el <strong>{fechaCorta(vista.despues)}</strong>{vista.despues === vista.antes ? ', igual que ahora' : `, en vez del ${fechaCorta(vista.antes)}`}. {vista.dias === 0 ? 'No suma días de trabajo.' : <><strong>{dias(vista.dias)} de trabajo</strong> {vista.dias > 0 ? 'más' : 'menos'}.</>}</p>
               {vista.plata !== null && vista.utilidad !== null && <p className="mt-1">{vista.plata === 0 ? 'Tu ganancia no cambia.' : <>{vista.plata < 0 ? 'Te cuesta' : 'Ganas'} <strong>{pesos(Math.abs(vista.plata))}</strong>{vista.plata > 0 && ' más'}. Quedarías {vista.utilidad < 0 ? 'perdiendo' : 'ganando'} {pesos(Math.abs(vista.utilidad))}.</>}</p>}
               {vista.evaluacion && <Significa e={vista.evaluacion} className="mt-3 px-4 py-3" />}
-              {tipo === 'cancha' && vista.dias === 0 && <p className="mt-1 text-acero-2">Pueden seguir en los otros departamentos.</p>}
-              {conFin && !hasta && tipo !== 'refuerzo' && <p className="mt-1 text-acero-2">Sin último día, se cuenta hasta hoy y va subiendo hasta que lo resuelvas.</p>}
-            </> : <p className="text-acero-2">{completo ? 'Calculando…' : 'Completa los datos para ver cuánto te cuesta.'}</p>}
+              {tipo === 'cancha' && vista.dias === 0 && <p className="mt-1 text-tinta-2">Pueden seguir en los otros departamentos.</p>}
+              {conFin && !hasta && tipo !== 'refuerzo' && <p className="mt-1 text-tinta-2">Sin último día, se cuenta hasta hoy y va subiendo hasta que lo resuelvas.</p>}
+            </> : <p className="text-tinta-2">{completo ? 'Calculando…' : 'Completa los datos para ver cuánto te cuesta.'}</p>}
           </div>
           <button className="boton boton-fuerte mt-1" disabled={!completo || accion.isPending || typeof vista === 'string'}>Guardar el imprevisto</button>
         </form>
@@ -189,12 +189,12 @@ function Costos({ o }: { o: T['Obra'] }) {
   const [material, ponerMaterial] = useState('')
   const sirve = gasto.trim() !== '' && material.trim() !== '' && entero(gasto) >= 0 && entero(material) >= 0
   const casilla = (id: string, texto: string, valor: boolean, poner: (b: boolean) => void) => (
-    <label htmlFor={id} className="flex min-h-[44px] items-center gap-3"><input id={id} type="checkbox" checked={valor} onChange={(e) => poner(e.target.checked)} className="size-6! min-h-0! flex-none accent-acero" />{texto}</label>
+    <label htmlFor={id} className="flex min-h-[44px] items-center gap-3"><input id={id} type="checkbox" checked={valor} onChange={(e) => poner(e.target.checked)} className="size-6! min-h-0! flex-none accent-cobalto" />{texto}</label>
   )
   return (
     <>
       <button type="button" className="boton" onClick={() => { ponerSabado(p.sabado); ponerFeriados(p.feriados); ponerGasto(String(p.gasto_dia ?? '')); ponerMaterial(String(p.material_m2 ?? '')); abrir(true) }}>Costos y calendario</button>
-      <Dialogo abierto={abierto} alCambiar={abrir} titulo="Costos y calendario" detalle="Lo que le pagas a cada persona se cambia en Cuadrilla. El precio y la multa, en Contrato.">
+      <Dialogo abierto={abierto} alCambiar={abrir} titulo="Costos y calendario" detalle="Lo que le pagas a cada persona se cambia en Equipo. El precio y la multa, en Contrato.">
         <form className="mt-5 grid gap-2.5" onSubmit={(ev) => { ev.preventDefault(); if (sirve) accion.mutate(ajustar(o, { sabado, feriados, gasto_dia: entero(gasto), material_m2: entero(material) }), { onSuccess: () => abrir(false) }) }}>
           {casilla('c-sabado', 'Se trabaja los sábados', sabado, ponerSabado)}
           {casilla('c-feriados', 'No se trabaja los feriados', feriados, ponerFeriados)}

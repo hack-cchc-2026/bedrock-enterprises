@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .. import config, db, obras, whatsapp
-from . import base, consultas, datos, es_demo, imprevistos
+from . import base, consultas, datos, es_demo, imprevistos, proceso
 from . import modelos as m
 
 log = logging.getLogger("panel")
@@ -43,8 +43,12 @@ def respaldo(tel: str, codigo: str, lote: str, d: m.RespaldoEntrada) -> m.Hecho:
     if d.tipo != "foto" and not re.search(r"\w", d.referencia):
         raise HTTPException(422, "Escribe el número del acta, el folio o quién lo revisó. Así se puede comprobar después.")
     referencia = d.tipo + (f": {d.referencia.strip()}" if d.referencia.strip() else "")
+    antes = proceso.cifras_de(codigo)
     if not obras.validar(v.plan, lote, referencia):
         raise HTTPException(409, f"El {lote} todavía no está terminado o ya tiene respaldo.")
+    proceso.suceso(codigo, datos.nombre(tel), f"{lote} listo para cobrar", f"Revisó el {lote} y lo aprobó", lotes=[lote], antes=antes, pasos=[
+        ("reviso", "Comprobó el respaldo", "Foto guardada" if d.tipo == "foto" else f"{d.tipo.capitalize()}: {d.referencia.strip()}"),
+        ("calculo", "Sumó el departamento al cobro", "Ya descuenta anticipo y retención.")])
     return m.Hecho(mensaje=f"El {lote} quedó listo para cobrar.")
 
 
@@ -211,6 +215,12 @@ def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> s
     for plan, lote in candidatos:
         _anotar_evidencia(plan.codigo, lote, archivo, (texto or "").strip(), msg_id)
     lotes = " y ".join(lote for _, lote in candidatos)
+    with db.conexion() as con:
+        f = con.execute("SELECT id FROM evidencias WHERE mensaje=? ORDER BY id LIMIT 1", (msg_id,)).fetchone()
+    proceso.suceso(candidatos[0][0].codigo, datos.nombre(telefono), "Llegó una foto", (texto or "").strip() or f"Foto del {lotes}", tono="buena",
+                   lotes=[lote for _, lote in candidatos], via="foto", foto=f"/panel/api/archivo/e{f[0]}" if f else None, id_=f"f-{msg_id}", pasos=[
+                       ("entendio", "Ubicó la foto", f"Departamento {lotes}"),
+                       ("aviso", "Espera la revisión del jefe", "Una foto no suma plata hasta que alguien la aprueba.")])
     return f"Listo, guardé la foto del {lotes} en {datos.corto(candidatos[0][0].nombre)}. Ahora la revisa tu jefe."
 
 

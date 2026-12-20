@@ -30,13 +30,13 @@ function Vista({ a, llave }: { a: T['AvisoDetalle']; llave: string }) {
   const c = a.conviene
   return (
     <>
-      <p className="text-acero-2">{a.obra}, {momento(a.creado_en)}</p>
-      <h1 className={`mt-2 flex items-start gap-3 px-4 py-4 text-[28px] ${n.fondo}`}><Icono n={n.icono} className="mt-1 size-7" />{a.titulo}</h1>
-      {a.anulado && <p className="mt-4 border border-linea bg-blanco px-4 py-3"><strong>Este aviso se anuló.</strong> Ya no cuenta en la obra.</p>}
+      <p className="text-tinta-2">{a.obra}, {momento(a.creado_en)}</p>
+      <h1 className={`mt-2 flex items-start gap-3 rounded-tarjeta px-4 py-4 text-[26px] ${n.fondo}`}><Icono n={n.icono} className="mt-1 size-7" />{a.titulo}</h1>
+      {a.anulado && <p className="mt-4 rounded-control border border-linea bg-blanco px-4 py-3"><strong>Este aviso se anuló.</strong> Ya no cuenta en la obra.</p>}
 
       <Parte titulo="El problema">
         <ul className="mt-2 grid gap-1">{a.que.map((q) => <li key={q}><strong>{q}</strong></li>)}</ul>
-        {a.original && <blockquote className="dicho mb-0 bg-blanco!">«{a.original}»<span className="block text-chico text-acero-2">{a.quien}</span></blockquote>}
+        {a.original && <blockquote className="dicho mb-0 bg-blanco!">«{a.original}»<span className="block text-chico text-tinta-2">{a.quien}</span></blockquote>}
       </Parte>
 
       <Parte titulo="Qué significa"><p className="mt-2">{a.significa}</p></Parte>
@@ -44,18 +44,18 @@ function Vista({ a, llave }: { a: T['AvisoDetalle']; llave: string }) {
       {a.numeros.length > 0 && <Parte titulo="Los números">
         <dl className="panel mt-3 divide-y divide-linea">{a.numeros.map((x) => (
           <div key={x.nombre} className="px-4 py-3.5">
-            <dt className="text-acero-2">{x.nombre}</dt>
+            <dt className="text-tinta-2">{x.nombre}</dt>
             <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-3"><strong className="cifra text-h2">{x.ahora}</strong>
-              <span className="text-acero-2">{x.antes === x.ahora ? 'igual que antes' : `antes ${x.antes}`}</span></dd>
-            <dd className="mt-0.5 text-chico text-acero-2">{x.nota}</dd>
+              <span className="text-tinta-2">{x.antes === x.ahora ? 'igual que antes' : `antes ${x.antes}`}</span></dd>
+            <dd className="mt-0.5 text-chico text-tinta-2">{x.nota}</dd>
           </div>
         ))}</dl>
       </Parte>}
 
-      {c && <section className="mt-7 border-2 border-acero bg-blanco px-5 py-5">
+      {c && <section className="panel mt-7 px-5 py-5">
         <h2 className="flex items-center gap-2.5"><Icono n="idea" className="size-6" />Lo que más te conviene</h2>
         <p className="mt-3 text-h3 font-semibold">{c.que}</p>
-        <p className="mt-1.5 text-acero-2">{c.por}</p>
+        <p className="mt-1.5 text-tinta-2">{c.por}</p>
         <ul className="mt-3 grid gap-1">{c.obras.filter((o) => o.antes !== o.despues || o.termino_antes !== o.termino_despues).map((o) => (
           <li key={o.obra}>{o.obra}: hoy {gana(o.antes)}, con el cambio <strong>{gana(o.despues)}</strong>{o.termino_antes !== o.termino_despues && <> y termina el <strong>{fechaCorta(o.termino_despues)}</strong></>}</li>
         ))}</ul>

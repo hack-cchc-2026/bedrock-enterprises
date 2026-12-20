@@ -261,6 +261,26 @@ async def avanzar() -> m.Hecho:
     return m.Hecho(mensaje="Paso listo." if hizo else "El día ya terminó. Reinicia la demo para repetirlo.")
 
 
+def noticia(tareas, cual: str) -> m.Hecho:
+    """Un mensaje de Luis para presentar: bueno, malo o dudoso. Lo lee la IA; si no responde, se usa la lectura escrita aquí."""
+    hasta = base.hoy() + timedelta((2 - base.hoy().weekday()) % 7 or 7)  # el próximo miércoles
+    textos = {
+        "buena": ("Jefe, terminamos el 202 y dejamos el 204 a la mitad", dict(avances=[
+            dict(departamento="202", porcentaje_acumulado=100), dict(departamento="204", porcentaje_acumulado=50)])),
+        "mala": (f"Nos cerraron el 204 y el piso 3 hasta el miércoles {hasta.day} incluido. No tenemos dónde trabajar", dict(avances=[], imprevistos=[
+            dict(accion="nuevo", tipo="cancha", departamentos=["204", "301", "302", "303", "304"], hasta=hasta.isoformat())])),
+        "dudosa": ("También terminamos el baño de arriba", dict(estado="revisar", avances=[])),
+    }
+    texto, lectura = textos[cual]
+
+    async def correr(msg, nombre):
+        guion.set({"lectura": {"estado": "claro", "incidencia": "", **lectura}})
+        await _procesar(msg, nombre)
+
+    tareas.add_task(correr, *recibir(QUIEN["luis"], texto))
+    return m.Hecho(mensaje="Enviado")
+
+
 def reiniciar() -> m.Hecho:
     sembrar.sembrar()
     return m.Hecho(mensaje="La demo volvió al principio.")

@@ -18,7 +18,7 @@ export function Cuenta({ c }: { c: T['Cobro'] }) {
 export function Frenados({ frenados }: { frenados: T['Frenado'][] }) {
   if (!frenados.length) return null
   return (
-    <section className="my-6 flex gap-4 border border-respaldo bg-respaldo-c px-6 py-5 print:hidden max-sm:px-4">
+    <section className="my-6 flex gap-4 rounded-tarjeta bg-respaldo-c px-6 py-5 print:hidden max-sm:px-4">
       <Icono n="alto" className="mt-0.5 size-6" />
       <div><h2 className="text-h3">Catena frenó {frenados.length === 1 ? 'un cobro repetido' : `${frenados.length} cobros repetidos`}</h2>
       <ul className="mt-1 grid gap-2">{frenados.map((f, i) => (

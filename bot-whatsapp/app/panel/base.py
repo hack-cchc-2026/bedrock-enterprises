@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS avisos_detalle (   -- la página de cada aviso; la ll
     llave TEXT PRIMARY KEY, telefono TEXT NOT NULL, obra TEXT NOT NULL, datos TEXT NOT NULL, original TEXT NOT NULL,
     deshacer INTEGER, propuesta INTEGER, creado_en TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS procesos (         -- lo que Catena hizo con cada mensaje, para mostrarlo en vivo
+    id TEXT PRIMARY KEY, obra TEXT NOT NULL, datos TEXT NOT NULL, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS propuestas (
     id INTEGER PRIMARY KEY AUTOINCREMENT, telefono TEXT NOT NULL, datos TEXT NOT NULL, creado_en TEXT NOT NULL
 );

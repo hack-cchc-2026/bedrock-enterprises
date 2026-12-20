@@ -3,14 +3,14 @@ import type { NombreIcono } from './componentes/Icono'
 
 export type Estado = T['Casilla']['estado']
 
-/** palabra, versión corta para el edificio, ícono, color, fondo claro y color sobre petróleo. */
+/** palabra, versión corta para el edificio, ícono, color, fondo claro y color sobre el plano. */
 export const ESTADO: Record<Estado, { nombre: string; corta: string; icono: NombreIcono; color: string; claro: string; noche: string }> = {
-  pendiente: { nombre: 'Sin empezar', corta: 'Sin empezar', icono: 'vacio', color: 'var(--color-losa)', claro: '#fff', noche: '#4d7073' },
-  ejecucion: { nombre: 'En ejecución', corta: 'En ejecución', icono: 'llana', color: 'var(--color-ejecucion)', claro: 'var(--color-ejecucion-c)', noche: '#63b3e0' },
-  respaldo: { nombre: 'Falta respaldo', corta: 'Falta respaldo', icono: 'camara', color: 'var(--color-respaldo)', claro: 'var(--color-respaldo-c)', noche: '#f2b624' },
-  listo: { nombre: 'Listo para cobrar', corta: 'Listo', icono: 'check', color: 'var(--color-listo)', claro: 'var(--color-listo-c)', noche: '#48bd8a' },
-  reconocido: { nombre: 'Ya reconocido', corta: 'Reconocido', icono: 'timbre', color: 'var(--color-reconocido)', claro: 'var(--color-muro)', noche: '#8fa6a5' },
-  bloqueado: { nombre: 'No se puede trabajar', corta: 'Bloqueado', icono: 'alto', color: 'var(--color-bloqueado)', claro: 'var(--color-bloqueado-c)', noche: '#f5826a' },
+  pendiente: { nombre: 'Sin empezar', corta: '', icono: 'vacio', color: 'var(--color-losa)', claro: '#fff', noche: '#5673c8' },
+  ejecucion: { nombre: 'En ejecución', corta: 'En ejecución', icono: 'llana', color: 'var(--color-ejecucion)', claro: 'var(--color-ejecucion-c)', noche: '#9cc9ff' },
+  respaldo: { nombre: 'Falta la foto', corta: 'Falta foto', icono: 'camara', color: 'var(--color-respaldo)', claro: 'var(--color-respaldo-c)', noche: '#ffc83a' },
+  listo: { nombre: 'Listo para cobrar', corta: 'Listo', icono: 'check', color: 'var(--color-listo)', claro: 'var(--color-listo-c)', noche: '#4fe3a6' },
+  reconocido: { nombre: 'Ya cobrado', corta: 'Cobrado', icono: 'timbre', color: 'var(--color-reconocido)', claro: 'var(--color-muro)', noche: '#93a8e2' },
+  bloqueado: { nombre: 'No se puede trabajar', corta: 'Bloqueado', icono: 'alto', color: 'var(--color-bloqueado)', claro: 'var(--color-bloqueado-c)', noche: '#ff907f' },
 }
 export const palabra = (d: T['Casilla']) => ESTADO[d.estado].nombre + (d.estado === 'ejecucion' ? ` ${d.pct}%` : '')
 

@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import mimetypes
 import re
+import time
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -10,7 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import acceso, acciones, avisos, consultas, contrato, datos, demo, estimacion, push, recomendar
+from . import acceso, acciones, avisos, contrato, datos, demo, estimacion, proceso, push, recomendar
 from . import modelos as m
 
 DIST = Path(__file__).resolve().parents[2] / "panel_web" / "dist"
@@ -73,6 +74,19 @@ def desactivar_push(tel: Dueno, destino: push.Destino):
 @api.get("/inicio", response_model=m.Inicio)
 def inicio(request: Request, tel: Dueno):
     return con_etag(request, datos.inicio(tel))
+
+
+_vivo: dict[str, tuple[float, m.Vivo]] = {}
+
+
+@api.get("/vivo", response_model=m.Vivo)
+def vivo(request: Request, tel: Dueno):
+    """Se pide cada segundo. Con varias pantallas abiertas se calcula una sola vez."""
+    cuando, dato = _vivo.get(tel, (0, None))
+    if not dato or time.monotonic() - cuando > .7:
+        dato = proceso.vivo(tel)
+        _vivo[tel] = (time.monotonic(), dato)
+    return con_etag(request, dato)
 
 
 # La llave del enlace reemplaza a la sesión, y solo sirve para ese aviso
@@ -239,11 +253,6 @@ def estado_cobro(id: int, datos_: m.EstadoEntrada, tel: Dueno):
     return acciones.estado_cobro(tel, id, datos_)
 
 
-@api.post("/preguntar", response_model=m.Respuesta, dependencies=ACCION)
-async def preguntar(datos_: m.Pregunta, tel: Dueno):
-    return m.Respuesta(respuesta=await consultas.preguntar(tel, datos_.texto))
-
-
 # --- Demo (solo con MODO_DEMO=1) ------------------------------------------
 @api.get("/demo/chat", response_model=m.Chat, dependencies=DEMO)
 def demo_chat(request: Request, tel: Dueno):
@@ -263,6 +272,11 @@ async def demo_adjunto(request: Request, tareas: BackgroundTasks, tel: Dueno,
     contenido = await leer_archivo(request)
     return demo.mandar(tareas, como, texto=texto, contenido=contenido,
                        mime=request.headers.get("content-type", ""))
+
+
+@api.post("/demo/noticia/{cual}", response_model=m.Hecho, dependencies=DEMO + ACCION)
+def demo_noticia(cual: Literal["buena", "mala", "dudosa"], tareas: BackgroundTasks, tel: Dueno):
+    return demo.noticia(tareas, cual)
 
 
 @api.post("/demo/reiniciar", response_model=m.Hecho, dependencies=DEMO + ACCION)

@@ -34,19 +34,19 @@ export function DetalleDepartamento({ obra, maestro, d }: { obra: string; maestr
   return (
     <aside id="detalle" aria-label={`Departamento ${d.lote}`} className="scroll-mt-20 bg-blanco p-6 max-sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <h2><span className="block text-cuerpo font-normal tracking-normal text-acero-2">Departamento</span>{d.lote}</h2>
+        <h2><span className="block text-cuerpo font-normal tracking-normal text-tinta-2">Departamento</span>{d.lote}</h2>
         <Etiqueta tono={d.estado} icono={E.icono}>{palabra(d)}</Etiqueta>
       </div>
       <p>{explicar(d)}</p>
       {d.ultimo_mensaje && (
-        <div className="dicho"><p>«{d.ultimo_mensaje.texto}»</p><p className="text-chico text-acero-2">{d.ultimo_mensaje.quien}, {momento(d.ultimo_mensaje.creado_en)}</p></div>
+        <div className="dicho"><p>«{d.ultimo_mensaje.texto}»</p><p className="text-chico text-tinta-2">{d.ultimo_mensaje.quien}, {momento(d.ultimo_mensaje.creado_en)}</p></div>
       )}
-      <p className="mt-2 text-acero-2">{metros(d.m2)} de cerámica</p>
-      {d.respaldo && <p className="mt-2 text-acero-2">Respaldo: {d.respaldo.referencia}{d.respaldo.revisado_en && `, revisado ${momento(d.respaldo.revisado_en)}`}</p>}
+      <p className="mt-2 text-tinta-2">{metros(d.m2)} de cerámica</p>
+      {d.respaldo && <p className="mt-2 text-tinta-2">Respaldo: {d.respaldo.referencia}{d.respaldo.revisado_en && `, revisado ${momento(d.respaldo.revisado_en)}`}</p>}
       {d.evidencias.length > 0 && (
         <ul className="mt-3 grid grid-cols-3 gap-2">{d.evidencias.map((e) => (
           <li key={e.id}><a href={e.url} target="_blank" rel="noreferrer"><img src={e.url} alt={e.nota || `Foto del ${d.lote}`} className="aspect-square w-full object-cover" loading="lazy" /></a>
-            <p className="text-chico text-acero-2">{momento(e.creado_en)}</p></li>
+            <p className="text-chico text-tinta-2">{momento(e.creado_en)}</p></li>
         ))}</ul>
       )}
 
@@ -59,7 +59,7 @@ export function DetalleDepartamento({ obra, maestro, d }: { obra: string; maestr
                 ? <fieldset className="grid gap-2.5 border border-linea p-3.5"><legend className="px-1.5 font-semibold">¿Qué revisaste?</legend>
                     {d.evidencias.length > 0
                       ? <button type="button" className="boton" disabled={accion.isPending} onClick={() => { revisarAhora(false); hacer(revisar(obra, d.lote, 'foto')) }}>Vi la foto y está bien</button>
-                      : <p className="text-acero-2">No ha llegado ninguna foto. Si lo revisaste de otra forma, anota cómo.</p>}
+                      : <p className="text-tinta-2">No ha llegado ninguna foto. Si lo revisaste de otra forma, anota cómo.</p>}
                     <form className="grid gap-2.5 border-t border-linea pt-3" onSubmit={(e) => { e.preventDefault(); revisarAhora(false); hacer(revisar(obra, d.lote, via, referencia.trim())) }}>
                       <label htmlFor="via">{d.evidencias.length > 0 ? 'O lo revisaste de otra forma' : 'Cómo lo revisaste'}</label>
                       <select id="via" value={via} onChange={(e) => ponerVia(e.target.value as keyof typeof OTRA_VIA)}>{Object.entries(OTRA_VIA).map(([k, [nombre]]) => <option key={k} value={k}>{nombre}</option>)}</select>

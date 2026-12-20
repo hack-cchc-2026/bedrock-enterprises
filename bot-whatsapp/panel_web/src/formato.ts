@@ -22,6 +22,8 @@ export function dia(iso: string): string {
 }
 /** «3 de enero» */
 export const fechaCorta = (iso: string) => mediodia(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+/** «3 ene», para las cifras grandes */
+export const fechaBreve = (iso: string) => mediodia(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(/[.-]/g, ' ').trim()
 /** «3 de enero de 2027»: en un contrato la fecha va completa. */
 export const fechaLarga = (iso: string) => mediodia(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 export const corteHablado = (iso: string) => (diasHasta(iso) < 0 ? `El corte fue ${dia(iso)}` : `El corte es ${dia(iso)}`)
@@ -37,15 +39,4 @@ export function momento(iso: string): string {
   if (min < 60) return `hace ${plural(min, 'minuto', 'minutos')}`
   const fecha = new Date(iso).toLocaleDateString('en-CA', { timeZone: ZONA })
   return diasHasta(fecha) >= -1 ? `${dia(fecha)} a las ${hora(iso)}` : dia(fecha)
-}
-
-export function saludo(): string {
-  const h = Number(hora(Date.now()).slice(0, 2))
-  return h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'
-}
-
-/** «Sábado 19 de diciembre» */
-export function hoyHablado(iso: string): string {
-  const t = mediodia(iso).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '')
-  return t.charAt(0).toUpperCase() + t.slice(1)
 }

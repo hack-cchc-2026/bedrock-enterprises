@@ -4,25 +4,32 @@ import type { T } from '../api'
 import { Trazo } from './Icono'
 import { Palmetas } from './Palmetas'
 
-export const ALTO = 68
+export const ALTO = 88
 
-/** Un departamento en la fachada: número, estado y sus palmetas. */
-export function Departamento({ d, x, y, w, elegido, alElegir }: { d: T['Casilla']; x: number; y: number; w: number; elegido: boolean; alElegir?: (lote: string) => void }) {
+interface Props { d: T['Casilla']; x: number; y: number; w: number; elegido: boolean; apagado: boolean; alElegir?: (lote: string) => void }
+
+/** Un departamento en la fachada: número, estado y la pared que se va llenando. */
+export function Departamento({ d, x, y, w, elegido, apagado, alElegir }: Props) {
   const E = ESTADO[d.estado]
   const elegir = () => alElegir?.(d.lote)
   const boton = alElegir && {
-    role: 'button', tabIndex: 0, 'aria-pressed': elegido, onClick: elegir, className: 'group cursor-pointer focus:outline-none',
+    role: 'button', tabIndex: 0, 'aria-pressed': elegido, onClick: elegir,
     onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir() } },
   }
-  const columnas = Math.floor((w - 13) / 8.5)
+  const ancho = w - 18
   return (
-    <g aria-label={`Departamento ${d.lote}, ${palabra(d)}`} {...boton}>
-      <rect x={x + 1} y={y} width={w - 2} height={ALTO} fill={elegido ? '#23525a' : 'var(--color-hondo)'} className="group-hover:fill-[#1d484c]" />
-      <text x={x + 7} y={y + 20} fontSize="21" fontWeight="600" fill="#fff">{d.lote}</text>
-      <svg x={x + w - 23} y={y + 5} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={E.noche} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><Trazo n={E.icono} /></svg>
-      <text x={x + 7} y={y + 34} fontSize="12.4" fill={E.noche === '#4d7073' ? 'var(--color-niebla)' : E.noche} className="max-sm:hidden">{d.estado === 'ejecucion' ? `Va en ${d.pct}%` : E.corta}</text>
-      <Palmetas pct={d.pct} estado={d.estado} x={x + 6.5} y={y + 39} w={w - 13} h={25} columnas={columnas} filas={3} />
-      <rect x={x + 1} y={y} width={w - 2} height={ALTO} fill="none" stroke="#fff" strokeWidth="2" className={elegido ? '' : 'opacity-0 group-focus-visible:opacity-100'} />
+    <g aria-label={`Departamento ${d.lote}, ${palabra(d)}`} {...boton} className={`transition-opacity duration-700 ${apagado ? 'opacity-20' : ''} ${alElegir ? 'group cursor-pointer focus:outline-none' : ''}`}>
+      <rect x={x + 1.5} y={y} width={w - 3} height={ALTO} fill="#fff" className="group-hover:fill-cobalto-c" />
+      <text x={x + 9} y={y + 23} fontSize="20" fontWeight="600" letterSpacing="-.4" fill="var(--color-tinta)">{d.lote}</text>
+      <text x={x + w - 28} y={y + 21} fontSize="11.5" fontWeight="500" textAnchor="end" fill="var(--color-tinta-2)">{d.estado === 'ejecucion' ? `${d.pct}%` : E.corta}</text>
+      <svg x={x + w - 24} y={y + 9.5} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={d.estado === 'pendiente' ? 'var(--color-reconocido)' : E.color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><Trazo n={E.icono} /></svg>
+      <Palmetas pct={d.pct} estado={d.estado} x={x + 9} y={y + 32} w={ancho} h={48} columnas={Math.round(ancho / 12)} filas={4} />
+      {d.estado === 'bloqueado' && (
+        <g className="cinta">
+          <g transform={`rotate(-9 ${x + w / 2} ${y + 56})`}><rect x={x + 7} y={y + 49} width={w - 14} height="14" fill="url(#franjas)" /></g>
+        </g>
+      )}
+      <rect x={x + 3} y={y + 1.5} width={w - 6} height={ALTO - 3} fill="none" stroke="var(--color-cobalto)" strokeWidth="3" className={elegido ? '' : 'opacity-0 group-focus-visible:opacity-100'} />
     </g>
   )
 }

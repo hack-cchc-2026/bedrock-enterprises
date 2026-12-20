@@ -292,7 +292,7 @@ Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene
 
 ### Simular un día de obra
 
-En `/panel/demo`, el botón **Empezar el día** avanza paso a paso y muestra el chat y la obra que cambian. Todo cabe en una pantalla de 1280 × 720.
+En `/panel/demo`, **Buena**, **Mala** y **Dudosa** mandan un mensaje del maestro y la obra reacciona al lado. Si la IA no responde se usa la lectura escrita en `app/panel/demo.py`. **Día completo** recorre los 16 pasos del guion. Todo cabe en una pantalla de 1280 × 720.
 
 También se puede desde otra terminal, con la misma base:
 

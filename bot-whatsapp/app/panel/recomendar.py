@@ -6,7 +6,7 @@ from datetime import date
 from fastapi import HTTPException
 
 from .. import db, obras, optimizador
-from . import base, datos, estimacion, es_demo, imprevistos
+from . import base, datos, estimacion, es_demo, imprevistos, proceso
 from . import modelos as m
 from .base import pesos
 
@@ -120,6 +120,7 @@ def aplicar(tel: str, id_: int) -> dict:
         raise HTTPException(409, "Las obras cambiaron y ese movimiento ya no conviene. Pide una recomendación nueva.")
     a, b = vistas[x["origen"]], vistas[x["obra"]]
     antes = {c: estimacion.estimar(v) for c, v in ((a.codigo, a), (b.codigo, b))}
+    cifras = proceso.cifras_de(b.codigo)
     grupo, nuevos = f"mover-{id_}", []
     with db.conexion() as con:
         con.execute("BEGIN IMMEDIATE")
@@ -137,6 +138,11 @@ def aplicar(tel: str, id_: int) -> dict:
                     (obra, tipo, t, quien if tipo == "refuerzo" else "", x["desde"], x["hasta"], m2, costo, pago, motivo,
                      base.utc(), grupo)).lastrowid)
     deshacer = imprevistos.guardar_deshacer(tel, b.codigo, {"nuevos": nuevos, "antes": [], "frentes": [], "problemas": []})
+    n = len(x["personas"])
+    cuando = imprevistos.rango(date.fromisoformat(x["desde"]), date.fromisoformat(x["hasta"]))
+    proceso.suceso(b.codigo, datos.nombre(tel), f"{n} {'persona pasa' if n == 1 else 'personas pasan'} a {b.corto}",
+                   f"{_nombres(x['personas'])}, {cuando}", antes=cifras, pasos=[
+                       ("calculo", "Volvió a calcular las dos obras", f"{a.corto} y {b.corto}")])
     partes = [f"✅ *Cambio hecho*\n\n{_nombres(x['personas'])}: de {a.corto} a {b.corto}, "
               f"{imprevistos.rango(date.fromisoformat(x['desde']), date.fromisoformat(x['hasta']))}."]
     for c in (b.codigo, a.codigo):

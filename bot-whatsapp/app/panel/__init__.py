@@ -174,6 +174,16 @@ def falta_la_foto(codigo: str, lote: str, referencia: str) -> bool:
         return False
 
 
+def anotar_paso(que: str, *a, **k):
+    """Deja registro de un paso para mostrarlo en vivo. Nunca interrumpe el mensaje."""
+    from . import proceso as p
+    try:
+        return getattr(p, que)(*a, **k)
+    except Exception:
+        log.exception("No se pudo anotar el proceso")
+        return None
+
+
 def solo_falta_fecha(pregunta: str | None) -> bool:
     from . import imprevistos
     return pregunta in imprevistos.HASTA_CUANDO.values()

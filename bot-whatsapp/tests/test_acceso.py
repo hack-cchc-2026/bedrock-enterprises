@@ -23,7 +23,7 @@ def test_panel_abierto_solo_para_mirar(obra, monkeypatch):  # noqa: F811
     web.cookies.set("panel", acceso.firmar(JEFE, "sesion"))
     assert web.get("/panel/api/sesion").json()["visita"] is False and web.get("/panel/api/demo/chat").status_code == 200
     web.cookies.set("panel", acceso.firmar(LUIS, "sesion"))  # ni con una sesión de maestro
-    assert web.post("/panel/api/preguntar", headers=X, json={"texto": "x"}).status_code == 403
+    assert web.post("/panel/api/demo/reiniciar", headers=X).status_code == 403
     monkeypatch.setenv("PANEL_ABIERTO", "0")
     web.cookies.clear()
     assert web.get("/panel/api/inicio").status_code == 401

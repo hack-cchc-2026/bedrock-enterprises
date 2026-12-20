@@ -14,7 +14,7 @@ export function Cobro() {
   const { obra = '' } = useParams()
   return (
     <>
-      <Link to="/cobros" className="-mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-acero-2 hover:text-acero print:hidden"><Icono n="atras" /> Cobros</Link>
+      <Link to="/cobros" className="-mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-tinta-2 hover:text-tinta print:hidden"><Icono n="atras" /> Cobros</Link>
       <Con key={obra} datos={useDatos<T['Cobro']>(`/cobros/${obra}`)}>{(c) => <Vista c={c} />}</Con>
     </>
   )
@@ -25,7 +25,7 @@ function Vista({ c }: { c: T['Cobro'] }) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3"><h1>Estado de pago, {c.nombre}</h1><Etiqueta tono={E.tono} icono={E.icono}>{E.nombre}</Etiqueta></div>
-      <p className="mt-1.5 mb-6 text-acero-2">{c.corte.nombre}. <span className="print:hidden">{corteHablado(c.corte.fecha)}. </span><span className="hidden print:inline">Corte del {c.corte.fecha.split('-').reverse().join('-')}. </span>Constructora: {c.constructora}</p>
+      <p className="mt-1.5 mb-6 text-tinta-2">{c.corte.nombre}. <span className="print:hidden">{corteHablado(c.corte.fecha)}. </span><span className="hidden print:inline">Corte del {c.corte.fecha.split('-').reverse().join('-')}. </span>Constructora: {c.constructora}</p>
       <Frenados frenados={c.frenados} />
       {c.observacion && <Observada o={c.observacion} />}
 
@@ -36,7 +36,7 @@ function Vista({ c }: { c: T['Cobro'] }) {
             {c.entra.length ? (
               <table className="cuenta mt-3">
                 <thead><tr><th scope="col">Departamento y respaldo</th><th scope="col">Valor</th></tr></thead>
-                <tbody>{c.entra.map((l) => <tr key={l.lote}><td><strong>{l.lote}</strong>, {metros(l.m2)}<span className="block text-chico text-acero-2">Respaldo: {l.respaldo}</span></td><td>{pesos(l.bruto)}</td></tr>)}</tbody>
+                <tbody>{c.entra.map((l) => <tr key={l.lote}><td><strong>{l.lote}</strong>, {metros(l.m2)}<span className="block text-chico text-tinta-2">Respaldo: {l.respaldo}</span></td><td>{pesos(l.bruto)}</td></tr>)}</tbody>
               </table>
             ) : <p className="mt-3">Todavía no hay departamentos terminados y con respaldo.</p>}
             <Cuenta c={c} />
@@ -46,8 +46,8 @@ function Vista({ c }: { c: T['Cobro'] }) {
               <h2>Qué queda fuera y por qué</h2>
               <ul className="mt-3 divide-y divide-linea">{c.fuera.map((l) => (
                 <li key={l.lote} className="flex items-start gap-3 py-3">
-                  <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-[4px]" style={{ background: ESTADO[l.estado].claro }}><Icono n={ESTADO[l.estado].icono} /></span>
-                  <span><strong>{l.lote}</strong>, {metros(l.m2)}<span className="block text-acero-2">{l.motivo}</span></span>
+                  <span className="mt-0.5 grid size-8 flex-none place-items-center rounded-control" style={{ background: ESTADO[l.estado].claro }}><Icono n={ESTADO[l.estado].icono} /></span>
+                  <span><strong>{l.lote}</strong>, {metros(l.m2)}<span className="block text-tinta-2">{l.motivo}</span></span>
                 </li>
               ))}</ul>
             </section>
@@ -59,7 +59,7 @@ function Vista({ c }: { c: T['Cobro'] }) {
             <section className="panel p-6 max-sm:p-5">
               <h2>Historia</h2>
               <ul className="mt-2 divide-y divide-linea">{c.historial.map((h, i) => (
-                <li key={i} className="py-3"><strong>{COBRO[h.estado].nombre}</strong>{h.nota && <span className="block">{h.nota}</span>}<span className="block text-chico text-acero-2">{h.quien}, {momento(h.creado_en)}</span></li>
+                <li key={i} className="py-3"><strong>{COBRO[h.estado].nombre}</strong>{h.nota && <span className="block">{h.nota}</span>}<span className="block text-chico text-tinta-2">{h.quien}, {momento(h.creado_en)}</span></li>
               ))}</ul>
             </section>
           )}
@@ -82,7 +82,7 @@ function Pasos({ c }: { c: T['Cobro'] }) {
   return (
     <section className="grid gap-2.5 panel p-6 max-sm:p-5">
       <h2>{c.id ? '¿Qué pasó con este cobro?' : 'Revisa y aprueba'}</h2>
-      <p className="mb-1 text-acero-2">{c.id ? (pasos.length ? 'Catena no le escribe a la constructora. Marca aquí cada paso.' : 'No queda nada por hacer.') : 'Al aprobar, el detalle queda fijo. Nadie le escribe a la constructora por ti.'}</p>
+      <p className="mb-1 text-tinta-2">{c.id ? (pasos.length ? 'Catena no le escribe a la constructora. Marca aquí cada paso.' : 'No queda nada por hacer.') : 'Al aprobar, el detalle queda fijo. Nadie le escribe a la constructora por ti.'}</p>
       {pasos.map((e) => {
         const esAprobar = e === 'preparado' || e === 'por_preparar'
         // Volver a aprobar y la observación son caminos secundarios: el botón lleno es para avanzar.
@@ -122,7 +122,7 @@ function Observada({ o }: { o: T['Observacion'] }) {
     <section className="my-6 border border-bloqueado bg-blanco p-6 print:hidden">
       <h2>La constructora observó {o.lote ? `el ${o.lote}` : 'el cobro'}</h2>
       <p className="mt-2">«{o.nota}»</p>
-      <p className="mt-2 text-acero-2">{o.respaldo ? `Respaldo guardado: ${o.respaldo}` : 'No hay un respaldo guardado para esto.'}</p>
+      <p className="mt-2 text-tinta-2">{o.respaldo ? `Respaldo guardado: ${o.respaldo}` : 'No hay un respaldo guardado para esto.'}</p>
       {o.evidencias.length > 0 && <ul className="mt-3 flex flex-wrap gap-2">{o.evidencias.map((e) => <li key={e.id}><a href={e.url} target="_blank" rel="noreferrer"><img src={e.url} alt={e.nota || `Foto subida ${dia(e.creado_en.slice(0, 10))}`} className="size-32 object-cover" /></a></li>)}</ul>}
       <h3 className="mt-4">Respuesta lista para copiar</h3>
       <p className="dicho whitespace-pre-wrap">{o.respuesta}</p>

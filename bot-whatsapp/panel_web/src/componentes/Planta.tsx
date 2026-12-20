@@ -16,9 +16,9 @@ const arriba = (y: number, h: number) => 10.5 - y - h
 export function Planta({ deptos, piso, elegido, alElegir }: { deptos: T['Casilla'][]; piso: string; elegido: string; alElegir: (lote: string) => void }) {
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Plano, se puede mover hacia los lados">
-      <svg className="block w-full min-w-[620px] font-plano" viewBox="-.2 -.1 30.4 12.9" role="group" aria-label={`Planta del piso ${piso} con el avance de los baños`}>
-        <rect width="30" height="1.5" fill="none" stroke="var(--color-veta)" strokeWidth=".06" />
-        <text x="15" y="1" fontSize=".66" textAnchor="middle" fill="var(--color-niebla)">Pasillo exterior</text>
+      <svg className="block w-full min-w-[620px]" viewBox="-.2 -.1 30.4 12.9" role="group" aria-label={`Planta del piso ${piso} con el avance de los baños`}>
+        <rect width="30" height="1.5" fill="none" stroke="var(--color-noche-3)" strokeWidth=".06" />
+        <text x="15" y="1" fontSize=".66" textAnchor="middle" fill="var(--color-noche-4)">Pasillo exterior</text>
         {DEPTOS.map(([u, x0, tipo]) => {
           const d = deptos.find((x) => x.lote === piso + u)
           if (!d) return null
@@ -31,24 +31,24 @@ export function Planta({ deptos, piso, elegido, alElegir }: { deptos: T['Casilla
                 const x = x0 + x1, yy = arriba(y, h), cx = x + w / 2, cy = yy + h / 2 + 0.15
                 return (
                   <g key={n}>
-                    <rect x={x} y={yy} width={w} height={h} fill="var(--color-hondo)" stroke="var(--color-veta)" strokeWidth=".06" />
-                    {n.startsWith('Baño') ? <Palmetas pct={d.pct} estado={d.estado} x={x} y={yy} w={w} h={h} columnas={5} filas={9} junta={0.035} />
-                      : n !== 'Acceso' && <text x={cx} y={cy} fontSize=".66" textAnchor="middle" fill="var(--color-niebla)" transform={h > 5 ? `rotate(-90 ${cx} ${cy - 0.1})` : undefined}>{n}</text>}
+                    <rect x={x} y={yy} width={w} height={h} fill="var(--color-noche-2)" stroke="var(--color-noche-3)" strokeWidth=".06" />
+                    {n.startsWith('Baño') ? <Palmetas pct={d.pct} estado={d.estado} x={x} y={yy} w={w} h={h} columnas={5} filas={9} junta={0.035} noche />
+                      : n !== 'Acceso' && <text x={cx} y={cy} fontSize=".66" textAnchor="middle" fill="var(--color-noche-4)" transform={h > 5 ? `rotate(-90 ${cx} ${cy - 0.1})` : undefined}>{n}</text>}
                   </g>
                 )
               })}
-              <rect x={x0} y="1.5" width="6.5" height="9" fill="none" stroke={es ? '#fff' : 'var(--color-niebla)'} strokeWidth={es ? 0.26 : 0.1} />
-              <rect x={x0} y="10.7" width="6.5" height="2" fill={es ? '#fff' : 'var(--color-hondo)'} />
-              <g textAnchor="middle" fill={es ? 'var(--color-acero)' : '#fff'}>
+              <rect x={x0} y="1.5" width="6.5" height="9" fill="none" stroke={es ? '#fff' : 'var(--color-noche-4)'} strokeWidth={es ? 0.26 : 0.1} />
+              <rect x={x0} y="10.7" width="6.5" height="2" fill={es ? '#fff' : 'var(--color-noche-2)'} />
+              <g textAnchor="middle" fill={es ? 'var(--color-tinta)' : '#fff'}>
                 <text x={x0 + 3.25} y="11.6" fontSize="1" fontWeight="600">{d.lote}</text>
                 <text x={x0 + 3.25} y="12.4" fontSize=".72" fontWeight="600">{palabra(d)}</text>
               </g>
             </g>
           )
         })}
-        <rect x="13" y="1.5" width="4" height="9" fill="none" stroke="var(--color-niebla)" strokeWidth=".1" />
-        {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M13.3 ${10 - i * 0.28}h3.4`} stroke="var(--color-veta)" strokeWidth=".05" />)}
-        <text x="15" y="5" fontSize=".66" textAnchor="middle" fill="var(--color-niebla)">Escalera</text>
+        <rect x="13" y="1.5" width="4" height="9" fill="none" stroke="var(--color-noche-4)" strokeWidth=".1" />
+        {Array.from({ length: 14 }, (_, i) => <path key={i} d={`M13.3 ${10 - i * 0.28}h3.4`} stroke="var(--color-noche-3)" strokeWidth=".05" />)}
+        <text x="15" y="5" fontSize=".66" textAnchor="middle" fill="var(--color-noche-4)">Escalera</text>
       </svg>
     </div>
   )

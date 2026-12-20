@@ -54,6 +54,61 @@ class ObraBreve(BaseModel):
     departamentos: list[Casilla]
 
 
+class Cifras(BaseModel):
+    listo: int
+    trabado: int
+    ganancia: int | None
+    termino: date | None
+    avance: float
+
+
+class ObraViva(BaseModel):
+    codigo: str
+    nombre: str
+    corto: str
+    plazo: Plazo
+    fecha_corte: date
+    contrato: date
+    departamentos: list[Casilla]
+    cifras: Cifras
+
+
+class Paso(BaseModel):
+    """Lo anota el código que lo hizo, cuando lo hizo."""
+    clave: str
+    titulo: str
+    detalle: str
+    en: str
+
+
+class Suceso(BaseModel):
+    id: str
+    obra: str
+    corto: str
+    creado_en: str
+    quien: str
+    texto: str
+    via: Literal["texto", "audio", "foto", "panel"]
+    foto: str | None
+    pasos: list[Paso]
+    tono: Literal["buena", "mala", "duda", "freno"] | None
+    titulo: str
+    lotes: list[str]
+    plata: int | None
+    antes: Cifras
+    despues: Cifras | None
+    edificio: list[tuple[str, Estado, int]]  # cómo estaba antes, para poder repetirlo
+    conviene: "Recomendacion | None"
+    terminado: bool
+
+
+class Vivo(BaseModel):
+    hoy: date
+    jefe: str
+    obras: list[ObraViva]
+    sucesos: list[Suceso]
+
+
 class Aviso(BaseModel):
     id: str
     texto: str
@@ -522,14 +577,6 @@ class EstadoEntrada(BaseModel):
     deshacer: bool = False
 
 
-class Pregunta(BaseModel):
-    texto: str = Field(min_length=1, max_length=500)
-
-
-class Respuesta(BaseModel):
-    respuesta: str
-
-
 # --- Demo -----------------------------------------------------------------
 class MensajeChat(BaseModel):
     id: str
@@ -569,3 +616,6 @@ class Dia(BaseModel):
 class MensajeEntrada(BaseModel):
     como: Literal["luis", "juan"]
     texto: str = Field(min_length=1, max_length=1000)
+
+
+Vivo.model_rebuild()

@@ -1,43 +1,53 @@
 @import "tailwindcss";
 
-/* Catena: petróleo, cal y cono. Líneas finas en vez de tarjetas. El naranjo significa «ahora»
-   y nada más. Los estados nunca van sin ícono y palabra. */
+/* Catena: cerámica. Azul cobalto de azulejo, blanco porcelana. El edificio es lo único que brilla; lo demás calla.
+   Los estados nunca van sin ícono y palabra. Revisado con la skill unslop, de Damir Sokolovsky (@heydamir), CC BY 4.0. */
+@font-face { font-family: "DM Sans"; src: url("./fuentes/DMSans.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; }
+
 @theme {
   --color-*: initial;
-  --color-hormigon: #f3f6f3;
-  --color-losa: #b3c0bb;
+  --color-porcelana: #f4f6fa;
   --color-blanco: #fff;
-  --color-linea: #dbe2dd;
-  --color-muro: #e5ebe7;
-  --color-acero: #0f2b2e;
-  --color-acero-2: #4a6063;
-  --color-cono: #f26b21;
+  --color-muro: #e9edf5;
+  --color-linea: #dfe5ef;
+  --color-losa: #b7c1d4;
+  --color-tinta: #121a2e;
+  --color-tinta-2: #55607a;
+  --color-cobalto: #1d46c2;
+  --color-cobalto-c: #e7edfd;
 
-  /* Sobre petróleo */
-  --color-hondo: #163b3e;
-  --color-veta: #35585b;
-  --color-niebla: #adc2c1;
+  /* El plano: cobalto de fondo, porcelana encima */
+  --color-noche: #16317f;
+  --color-noche-2: #20409b;
+  --color-noche-3: #4563bb;
+  --color-noche-4: #bccaf4;
 
-  --color-ejecucion: #256c94;
-  --color-ejecucion-c: #deebf2;
-  --color-respaldo: #f2b624;
-  --color-respaldo-c: #fcf1cf;
-  --color-listo: #1a7f53;
-  --color-listo-c: #dcefe5;
-  --color-reconocido: #667a7a;
-  --color-bloqueado: #bf3a22;
-  --color-bloqueado-c: #fae5df;
+  --color-ejecucion: #2b78d6;
+  --color-ejecucion-c: #e2eefc;
+  --color-respaldo: #f3a900;
+  --color-respaldo-c: #fff1cc;
+  --color-listo: #0d8552;
+  --color-listo-c: #dbf3e7;
+  --color-reconocido: #71809f;
+  --color-bloqueado: #cf3327;
+  --color-bloqueado-c: #fde7e3;
 
   --font-*: initial;
-  --font-texto: Barlow, "Helvetica Neue", Arial, sans-serif;
-  --font-plano: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-texto: "DM Sans", "Helvetica Neue", Arial, sans-serif;
 
   --text-*: initial;
-  --text-chico: 16px;
-  --text-cuerpo: 17px;
-  --text-h3: 19px;
-  --text-h2: 24px;
-  --text-cifra: 34px;
+  --text-chico: 14px;
+  --text-cuerpo: 16px;
+  --text-h3: 17px;
+  --text-h2: 20px;
+  --text-cifra: 32px;
+
+  --radius-*: initial;
+  --radius-control: 10px;
+  --radius-tarjeta: 16px;
+
+  --ease-*: initial;
+  --ease-sale: cubic-bezier(0.22, 1, 0.36, 1);
 
   --breakpoint-*: initial;
   --breakpoint-sm: 641px;
@@ -46,37 +56,38 @@
 }
 
 @layer base {
-  body { margin: 0; background: var(--color-hormigon); color: var(--color-acero); font: 400 17px/1.45 var(--font-texto); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { font-weight: 600; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
-  h1 { font-size: clamp(30px, 3.4vw, 40px); letter-spacing: -.025em; }
-  h2 { font-size: 24px; }
-  h3 { font-size: 19px; letter-spacing: -.005em; text-wrap: pretty; }
+  body { margin: 0; background: var(--color-porcelana); color: var(--color-tinta); font: 400 16px/1.5 var(--font-texto); font-optical-sizing: auto; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-weight: 600; line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: clamp(26px, 2.6vw, 32px); letter-spacing: -.02em; }
+  h2 { font-size: 20px; letter-spacing: -.01em; }
+  h3 { font-size: 17px; text-wrap: pretty; }
   button, summary, select, label { cursor: pointer; }
-  button:disabled { cursor: default; opacity: .55; }
+  button:disabled { cursor: default; opacity: .5; }
   strong { font-weight: 600; }
-  :focus-visible { outline: 3px solid var(--color-ejecucion); outline-offset: 2px; }
-  input:not([type=range], [type=file]), select, textarea { min-height: 48px; width: 100%; padding: 9px 14px; border: 1px solid var(--color-losa); border-radius: 4px; background: #fff; }
-  input[type=range] { width: 100%; height: 48px; accent-color: var(--color-acero); }
+  :focus-visible { outline: 3px solid var(--color-cobalto); outline-offset: 2px; }
+  input:not([type=range], [type=file], [type=checkbox]), select, textarea { min-height: 48px; width: 100%; padding: 8px 14px; border: 1px solid var(--color-losa); border-radius: var(--radius-control); background: #fff; }
+  input[type=range] { width: 100%; height: 48px; accent-color: var(--color-cobalto); }
 }
 
 @utility cifra { font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-@utility panel { background: #fff; border: 1px solid var(--color-linea); }
+@utility panel { background: #fff; border: 1px solid var(--color-linea); border-radius: var(--radius-tarjeta); }
 @utility boton {
-  min-height: 48px; padding: 8px 18px; border-radius: 4px; border: 1px solid var(--color-losa); background: #fff; color: var(--color-acero);
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-align: center; font: 600 17px/1.2 var(--font-texto);
-  &:hover:not(:disabled) { border-color: var(--color-acero); }
+  min-height: 44px; padding: 8px 18px; border-radius: var(--radius-control); border: 1px solid var(--color-losa); background: #fff; color: var(--color-tinta);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font: 600 16px/1.2 var(--font-texto);
+  transition: background-color .15s, border-color .15s;
+  &:hover:not(:disabled) { border-color: var(--color-tinta); }
 }
 @utility boton-fuerte {
-  background: var(--color-acero); border-color: var(--color-acero); color: #fff;
-  &:hover:not(:disabled) { background: #1d4448; }
+  background: var(--color-cobalto); border-color: var(--color-cobalto); color: #fff;
+  &:hover:not(:disabled) { background: #17389d; border-color: #17389d; }
 }
-@utility dicho { background: var(--color-hormigon); padding: 11px 14px; margin-block: 14px; border-radius: 0 8px 8px 8px; overflow-wrap: anywhere; }
+@utility dicho { background: var(--color-porcelana); padding: 12px 16px; margin-block: 16px; border-radius: 4px 14px 14px 14px; overflow-wrap: anywhere; }
 @utility cuenta {
   width: 100%; border-collapse: collapse;
-  & :is(td, th) { padding: 10px 0; border-top: 1px solid var(--color-linea); vertical-align: top; text-align: left; font-weight: 400; }
-  & th { color: var(--color-acero-2); border-top: 0; }
+  & :is(td, th) { padding: 12px 0; border-top: 1px solid var(--color-linea); vertical-align: top; text-align: left; font-weight: 400; }
+  & th { color: var(--color-tinta-2); border-top: 0; }
   & :is(td, th):last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 16px; }
-  & .total :is(td, th) { border-top: 2px solid var(--color-acero); font: 600 22px/1.2 var(--font-texto); letter-spacing: -.015em; padding-top: 14px; }
+  & .total :is(td, th) { border-top: 2px solid var(--color-tinta); font: 600 20px/1.2 var(--font-texto); padding-top: 14px; }
 }
 
 /* La cadena. Cada eslabón cruza al siguiente: arriba pasa por debajo, abajo pasa por encima. */
@@ -89,7 +100,7 @@
   & > li > i + i { clip-path: inset(50% 0 0 calc(100% - 17px)); z-index: 1; }
   @media (width < 641px) {
     grid-template-columns: 1fr;
-    & > li { padding: 9px 0 9px 38px; }
+    & > li { padding: 10px 0 10px 38px; }
     & > li > i, & > li:first-child > i, & > li:last-child > i { inset: -6px auto -6px 0; width: 20px; height: auto; }
     & > li:first-child > i { top: 4px; }
     & > li:last-child > i { bottom: 4px; }
@@ -97,14 +108,37 @@
   }
 }
 
-/* Cada palmeta nueva cae en su lugar. Es la única animación llamativa del panel. */
-@keyframes colocar { from { opacity: 0; transform: scale(.4); } }
-.nueva { animation: colocar .28s both; transform-box: fill-box; transform-origin: center; }
-@media (prefers-reduced-motion: reduce) { .nueva { animation: none; } }
+/* --- Movimiento: solo el que cuenta qué pasó --- */
+@keyframes colocar { from { opacity: 0; transform: translateY(-9px) scale(.6); } }
+@keyframes entrar { from { opacity: 0; transform: translateY(8px); } }
+@keyframes tender { from { transform: scaleX(0); } }
+@keyframes caer { from { opacity: 0; transform: translateY(-26px); } }
+@keyframes pensar { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@keyframes girar { to { transform: rotate(360deg); } }
+.nueva { animation: colocar .38s var(--ease-sale) both; transform-box: fill-box; transform-origin: center; }
+.entra { animation: entrar .42s var(--ease-sale) both; }
+.cinta { animation: tender .7s var(--ease-sale) both; transform-box: fill-box; transform-origin: left; }
+.alfiler { animation: caer .5s var(--ease-sale) both; }
+.camara { transition: transform 1.1s var(--ease-sale); }
+.pensando > i { animation: pensar 1.2s infinite; }
+.pensando > i:nth-child(2) { animation-delay: .16s; }
+.pensando > i:nth-child(3) { animation-delay: .32s; }
+.gira { animation: girar .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nueva, .entra, .cinta, .alfiler, .pensando > i, .gira { animation: none; }
+  .camara { transition: none; }
+}
 
 @media print {
   @page { margin: 16mm; }
   body { background: #fff; font-size: 12pt; }
   .panel { border: 0; }
   .cuenta tr, .imprimir-junto { break-inside: avoid; }
+}
+
+@layer components {
+  .pagina { max-width: 1240px; margin-inline: auto; padding: 32px 32px 80px; }
+  @media (width < 961px) { .pagina { padding: 24px 24px 80px; } }
+  @media (width < 641px) { .pagina { padding: 20px 16px 110px; } }
+  @media print { .pagina { padding: 0; } }
 }

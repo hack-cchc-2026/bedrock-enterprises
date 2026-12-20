@@ -12,6 +12,7 @@ const TRAZOS = {
   boleta: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
   reloj: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></>,
   caja: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
+  cerrar: <path d="M6 6l12 12M18 6L6 18" />,
   atras: <path d="M15 5l-7 7 7 7" />,
   pregunta: <path d="M4 5h16v12h-9l-4 4v-4H4zM9.8 9.2a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .7-1 1.2M12 14.6v.1" />,
   idea: <path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.9 1-1 1.5h-5c-.1-.5-.4-1-1-1.5z" />,
@@ -33,12 +34,12 @@ export function Icono({ n, className = 'size-[1.15em]' }: { n: NombreIcono; clas
 
 /** Dos eslabones cruzados. `claro` es para fondos oscuros. */
 export function Marca({ claro }: { claro?: boolean }) {
-  const tinta = claro ? '#fff' : 'var(--color-acero)'
+  const tinta = claro ? '#fff' : 'var(--color-tinta)'
   return (
-    <span className="flex items-center gap-2.5 text-[25px] leading-none font-semibold tracking-[-.035em]" style={{ color: tinta }}>
+    <span className="flex items-center gap-2.5 text-[22px] leading-none font-semibold tracking-[-.04em]" style={{ color: tinta }}>
       <svg viewBox="0 0 34 22" className="h-[20px] w-[31px]" fill="none" strokeWidth="4.4" aria-hidden="true">
         <rect x="2.2" y="2.2" width="17.6" height="17.6" rx="5" stroke={tinta} />
-        <rect x="14.2" y="2.2" width="17.6" height="17.6" rx="5" stroke="var(--color-cono)" />
+        <rect x="14.2" y="2.2" width="17.6" height="17.6" rx="5" stroke="var(--color-cobalto)" />
         <path d="M19.8 11v3.8a5 5 0 0 1-5 5H13" stroke={tinta} />
       </svg>
       Catena

@@ -92,9 +92,9 @@ export function useAvisos(conSesion: boolean) {
   const texto = activo ? 'Desactivar avisos' : 'Activar avisos'
   return (
     <button type="button" onClick={alternar} disabled={ocupado} aria-pressed={activo} title={texto}
-      className="flex min-h-[44px] items-center justify-center gap-2 rounded-[4px] px-2 text-chico font-semibold hover:bg-hormigon aria-pressed:bg-muro disabled:opacity-50">
+      className="grid size-11 place-items-center rounded-control text-tinta-2 hover:bg-porcelana aria-pressed:bg-cobalto-c aria-pressed:text-cobalto disabled:opacity-50">
       <Icono n="campana" className="size-5" />
-      <span className="sm:max-md:sr-only">{texto}</span>
+      <span className="sr-only">{texto}</span>
     </button>
   )
 }

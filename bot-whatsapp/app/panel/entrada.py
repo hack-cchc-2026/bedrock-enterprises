@@ -171,7 +171,7 @@ def _respuesta(plan, motivo, lectura) -> str:
 def previo(plan: obras.Plan) -> dict | None:
     """Cómo estaba la obra antes del mensaje, para decir el antes y el ahora."""
     v = datos.ver(plan)
-    return {"estimacion": estimacion.estimar(v), "avance": v.avance, "listo": v.listo} if v else None
+    return {"estimacion": estimacion.estimar(v), "avance": v.avance, "listo": v.listo, "trabado": v.trabado} if v else None
 
 
 def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None,

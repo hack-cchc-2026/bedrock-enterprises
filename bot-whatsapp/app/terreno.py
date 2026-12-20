@@ -134,12 +134,15 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
                                         "ejemplo: «" + obras.asignaciones(telefono, "maestro")[0].codigo + ": terminamos el 202».")
         return True
 
+    if notificar:
+        panel.anotar_paso("empezar", msg_id, plan.codigo, panel.nombre(telefono), texto)
     try:
         lectura = await interpretar(texto, plan, panel.contexto(plan, telefono))
     except Exception:
         log.warning("No se pudo interpretar el reporte %s", msg_id)
         lectura = None
         if reintento:
+            panel.anotar_paso("descartar", msg_id)
             return False  # sigue guardado para la próxima
         if notificar and config.ANTHROPIC_API_KEY and not msg_id.startswith("sim-"):
             return await _guardado(msg_id, telefono, texto, plan)
@@ -147,12 +150,15 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
     # Segunda mirada: otra lectura decide si alcanza para anotar o hay que preguntar
     decision, agotado = None, False
     if notificar and lectura and lectura.estado != "otro":
+        panel.anotar_paso("leido", msg_id, plan, lectura)
         objecion = obras.objecion(msg_id, lectura, dicho_antes)
         if not objecion.startswith("Retroceso") and "corte anterior" not in objecion:  # esas ya tienen su respuesta
             decision, agotado = await panel.segunda_mirada(plan, telefono, texto, lectura, objecion)
+        panel.anotar_paso("revisado", msg_id, decision, objecion)
     frena = decision is not None and decision.decision == "preguntar"
     motivo = obras.aplicar(msg_id, lectura.model_copy(update={"estado": "revisar"}) if frena else lectura, dicho_antes)
     if motivo == "Fuera de alcance":
+        panel.anotar_paso("descartar", msg_id)
         return False
     cambio = panel.anotar_imprevistos(plan, telefono, msg_id, texto, lectura) if not motivo else None
     pregunta = cambio["pregunta"] if cambio else None  # la fija del código, si la IA no revisó
@@ -171,10 +177,14 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
             respuesta = "\n".join(x for x in (panel.para_maestro(plan, motivo, lectura, cambio), pregunta) if x)
         await whatsapp.enviar_texto(telefono, respuesta)
     if not notificar or not permitido(plan.responsable):
+        panel.anotar_paso("cerrar", msg_id, plan, False)
         return True
     aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio, antes, texto, pregunta, agotado)
+    panel.anotar_paso("resuelto", msg_id, plan, motivo, lectura, cambio, antes, pregunta)
     if aviso:
         await panel.enviar_al_dueno(plan, aviso, cambio)
+    panel.anotar_paso("cerrar", msg_id, plan, bool(aviso))
+    if aviso:
         return True
     if aviso == "":
         return True
@@ -194,6 +204,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) ->
 async def _guardado(msg_id: str, telefono: str, texto: str, plan) -> bool:
     """La IA no responde. Se dice la verdad, el jefe recibe el texto tal cual y se vuelve a intentar solo."""
     obras.aplicar(msg_id, None)
+    panel.anotar_paso("paso", msg_id, "espera", "Guardó el mensaje", "La lectura automática no responde. Lo reintenta solo.")
+    panel.anotar_paso("cerrar", msg_id, plan, True)
     if telefono != plan.responsable:
         await whatsapp.enviar_texto(telefono, "Recibí tu mensaje y lo guardé, pero ahora no puedo leerlo. Lo anoto apenas pueda. "
                                               "No hace falta que lo repitas.")

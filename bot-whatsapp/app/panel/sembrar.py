@@ -54,7 +54,7 @@ def _borrar(con):
     con.execute("DELETE FROM gasto_obra WHERE boleta IN (SELECT id FROM boletas WHERE telefono LIKE '000%')")
     for tabla in ("boletas", "conversaciones", "reportes"):
         con.execute(f"DELETE FROM {tabla} WHERE telefono LIKE '000%'")
-    for tabla in ("chat_pendiente", "chat_obra", "mensaje_obra", "deshacer", "propuestas", "avisos_detalle"):
+    for tabla in ("chat_pendiente", "chat_obra", "mensaje_obra", "deshacer", "propuestas", "avisos_detalle", "procesos"):
         con.execute(f"DELETE FROM {tabla}")
     con.execute("DELETE FROM mensajes_vistos WHERE wa_message_id LIKE 'sim-%'")
     for codigo in (*codigos, "todas"):

@@ -296,23 +296,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/panel/api/preguntar": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Preguntar */
-        post: operations["preguntar_panel_api_preguntar_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/panel/api/demo/chat": {
         parameters: {
             query?: never;
@@ -1081,6 +1064,60 @@ export interface components {
             mejora: number;
             obras: components["schemas"]["AntesDespues"][];
         };
+        Cifras: {
+            listo: number;
+            trabado: number;
+            ganancia: number | null;
+            termino: string | null;
+            avance: number;
+        };
+        ObraViva: {
+            codigo: string;
+            nombre: string;
+            corto: string;
+            /** @enum {string} */
+            plazo: "adelantada" | "en_plazo" | "atencion" | "atrasada";
+            fecha_corte: string;
+            contrato: string;
+            departamentos: components["schemas"]["Casilla"][];
+            cifras: components["schemas"]["Cifras"];
+        };
+        /** Paso: lo anota el código que lo hizo, cuando lo hizo */
+        Paso: {
+            clave: string;
+            titulo: string;
+            detalle: string;
+            en: string;
+        };
+        Suceso: {
+            id: string;
+            obra: string;
+            corto: string;
+            creado_en: string;
+            quien: string;
+            texto: string;
+            /** @enum {string} */
+            via: "texto" | "audio" | "foto" | "panel";
+            foto: string | null;
+            pasos: components["schemas"]["Paso"][];
+            /** @enum {string|null} */
+            tono: "buena" | "mala" | "duda" | "freno" | null;
+            titulo: string;
+            lotes: string[];
+            plata: number | null;
+            antes: components["schemas"]["Cifras"];
+            despues: components["schemas"]["Cifras"] | null;
+            /** @description Cómo estaba antes, para poder repetirlo */
+            edificio: [string, components["schemas"]["Casilla"]["estado"], number][];
+            conviene: components["schemas"]["Recomendacion"] | null;
+            terminado: boolean;
+        };
+        Vivo: {
+            hoy: string;
+            jefe: string;
+            obras: components["schemas"]["ObraViva"][];
+            sucesos: components["schemas"]["Suceso"][];
+        };
         /** AvisoDetalle: se abre con su llave, sin sesión */
         AvisoDetalle: {
             obra: string;
@@ -1278,11 +1315,6 @@ export interface components {
             /** Creado En */
             creado_en: string;
         };
-        /** Pregunta */
-        Pregunta: {
-            /** Texto */
-            texto: string;
-        };
         /** Problema */
         Problema: {
             /** Id */
@@ -1336,11 +1368,6 @@ export interface components {
              * @default false
              */
             quitar: boolean;
-        };
-        /** Respuesta */
-        Respuesta: {
-            /** Respuesta */
-            respuesta: string;
         };
         /** Sesion */
         Sesion: {
@@ -1934,41 +1961,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hecho"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preguntar_panel_api_preguntar_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-panel"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Pregunta"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta"];
                 };
             };
             /** @description Validation Error */

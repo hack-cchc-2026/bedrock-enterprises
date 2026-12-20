@@ -10,8 +10,8 @@ const escrito = (n: number | null) => (n === null ? '' : String(n).replace('.', 
 export function Cuadrilla({ o }: { o: T['Obra'] }) {
   const e = o.estimacion
   return (
-    <section id="cuadrilla" className="panel mt-6 scroll-mt-4">
-      <div className="px-6 pt-5 pb-4 max-sm:px-4"><h2>Cuadrilla</h2><p className="mt-1 text-acero-2">Cuánto esperas que instale cada uno por día y cuánto le pagas.</p></div>
+    <section className="panel">
+      <div className="px-6 pt-5 pb-4 max-sm:px-4"><h2>Equipo</h2></div>
       <ul className="divide-y divide-linea border-y border-linea">{o.cuadrilla.personas.map((p) => <Persona key={p.id} obra={o.codigo} p={p} />)}</ul>
       <p className="px-6 py-5 max-sm:px-4">{o.cuadrilla.m2_dia > 0
         ? <>Esperas <strong>{metros(o.cuadrilla.m2_dia)} por día</strong> entre todos.{e.m2_real !== null && <> Hasta hoy llevan {metros(e.m2_real)}. Catena estima con <strong>{metros(e.m2_usado)}</strong>, que junta las dos cosas y descuenta los días parados.</>}</>
@@ -30,10 +30,10 @@ function Persona({ obra, p }: { obra: string; p: T['Integrante'] }) {
   const id = `p-${p.id}`
   return (
     <li className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_auto] items-center gap-x-6 gap-y-1 px-6 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:px-4">
-      <div><strong>{p.nombre}</strong><span className="block text-chico text-acero-2">{p.oficio}</span></div>
-      <span className="text-chico text-acero-2 max-sm:col-span-full max-sm:row-start-3">{p.ultimo_en ? `Último mensaje ${momento(p.ultimo_en)}` : 'Todavía no escribe'}</span>
+      <div><strong>{p.nombre}</strong><span className="block text-chico text-tinta-2">{p.oficio}</span></div>
+      <span className="text-chico text-tinta-2 max-sm:col-span-full max-sm:row-start-3">{p.ultimo_en ? `Último mensaje ${momento(p.ultimo_en)}` : 'Todavía no escribe'}</span>
       <div className="max-sm:col-span-full max-sm:row-start-2"><strong>{p.m2_dia === null ? 'Sin definir' : p.m2_dia ? `${metros(p.m2_dia)} al día` : 'No instala'}</strong>
-        <span className="block text-chico text-acero-2">{p.costo === null ? 'Falta cuánto le pagas' : `${pesos(p.costo)} por ${p.pago === 'm2' ? 'm²' : 'día'}`}</span></div>
+        <span className="block text-chico text-tinta-2">{p.costo === null ? 'Falta cuánto le pagas' : `${pesos(p.costo)} por ${p.pago === 'm2' ? 'm²' : 'día'}`}</span></div>
       <button type="button" className="min-h-[44px] font-semibold underline underline-offset-4 max-sm:row-start-1" aria-label={`Cambiar los datos de ${p.nombre}`}
         onClick={() => { ponerM2(escrito(p.m2_dia)); ponerCosto(escrito(p.costo)); ponerPago(p.pago); abrir(true) }}>Cambiar</button>
       <Dialogo abierto={abierto} alCambiar={abrir} titulo={p.nombre} detalle="La fecha de término y la ganancia se calculan de nuevo.">
