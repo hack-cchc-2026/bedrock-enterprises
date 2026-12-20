@@ -190,7 +190,7 @@ def solo_falta_fecha(pregunta: str | None) -> bool:
 
 
 def dicho_antes(plan, telefono: str) -> str:
-    """Lo que ya había contado, si Catena le hizo una pregunta que sigue abierta."""
+    """Lo que ya había contado, si Katena le hizo una pregunta que sigue abierta."""
     from . import revalidar
     try:
         return (revalidar.conversacion(telefono, plan.codigo) or {}).get("texto", "")

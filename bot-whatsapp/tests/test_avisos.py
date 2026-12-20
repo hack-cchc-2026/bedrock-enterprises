@@ -109,7 +109,7 @@ def test_falta_material_pregunta_y_la_respuesta_cierra_el_ciclo(obra):
     assert "¿Pueden seguir trabajando" in r[LUIS] and obra.ver() == antes
     r = obra.mandar("No, estamos parados. Llega el miércoles",
                     aviso("material", detiene="si", hasta="2026-12-22", motivo="Se acabó el adhesivo"))
-    assert "Catena le preguntó" in obra.sistemas[-1]
+    assert "Katena le preguntó" in obra.sistemas[-1]
     assert "*Ojo con esto*" in r[JEFE] and "Te cuesta *$" in r[JEFE] and "% de lo que ganas" in r[JEFE] and "/panel/aviso/" in r[JEFE] and "$" not in r[LUIS]
     peor = obra.ver()
     assert peor.dinero.utilidad < antes.dinero.utilidad and peor.dias == antes.dias + 2

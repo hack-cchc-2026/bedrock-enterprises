@@ -20,7 +20,7 @@ export function Frenados({ frenados }: { frenados: T['Frenado'][] }) {
   return (
     <section className="my-6 flex gap-4 rounded-tarjeta bg-respaldo-c px-6 py-5 print:hidden max-sm:px-4">
       <Icono n="alto" className="mt-0.5 size-6" />
-      <div><h2 className="text-h3">Catena frenó {frenados.length === 1 ? 'un cobro repetido' : `${frenados.length} cobros repetidos`}</h2>
+      <div><h2 className="text-h3">Katena frenó {frenados.length === 1 ? 'un cobro repetido' : `${frenados.length} cobros repetidos`}</h2>
       <ul className="mt-1 grid gap-2">{frenados.map((f, i) => (
         <li key={i}>El <strong>{f.lote}</strong> ya se cobró en un corte anterior. Eran <strong>{pesos(f.bruto)}</strong> en bruto.
           <span className="block text-chico">«{f.mensaje.texto}», {f.mensaje.quien}</span></li>

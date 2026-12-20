@@ -1,4 +1,4 @@
-"""El panel muestra lo que Catena hizo con cada mensaje, con los pasos que de verdad ocurrieron."""
+"""El panel muestra lo que Katena hizo con cada mensaje, con los pasos que de verdad ocurrieron."""
 from fastapi.testclient import TestClient
 
 from app import main

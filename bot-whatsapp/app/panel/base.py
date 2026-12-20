@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS avisos_detalle (   -- la página de cada aviso; la ll
     llave TEXT PRIMARY KEY, telefono TEXT NOT NULL, obra TEXT NOT NULL, datos TEXT NOT NULL, original TEXT NOT NULL,
     deshacer INTEGER, propuesta INTEGER, creado_en TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS procesos (         -- lo que Catena hizo con cada mensaje, para mostrarlo en vivo
+CREATE TABLE IF NOT EXISTS procesos (         -- lo que Katena hizo con cada mensaje, para mostrarlo en vivo
     id TEXT PRIMARY KEY, obra TEXT NOT NULL, datos TEXT NOT NULL, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS propuestas (
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS mensaje_obra (mensaje TEXT PRIMARY KEY, obra TEXT NOT
 CREATE TABLE IF NOT EXISTS deshacer (
     id INTEGER PRIMARY KEY AUTOINCREMENT, telefono TEXT NOT NULL, obra TEXT NOT NULL, datos TEXT NOT NULL, creado_en TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS chat_pendiente (   -- lo último que Catena preguntó
+CREATE TABLE IF NOT EXISTS chat_pendiente (   -- lo último que Katena preguntó
     telefono TEXT PRIMARY KEY, tipo TEXT NOT NULL, obra TEXT, datos TEXT NOT NULL, creado_en TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS personas (telefono TEXT PRIMARY KEY, nombre TEXT NOT NULL, oficio TEXT NOT NULL);

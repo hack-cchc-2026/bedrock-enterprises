@@ -5,7 +5,7 @@ import { Icono } from './Icono'
 
 interface Fila { id: string; quien: string; texto: string; creado_en: string; resultado: string; frenado: boolean; codigo?: string; obra?: string }
 
-/** Lo que llegó por WhatsApp y qué hizo Catena con cada mensaje. */
+/** Lo que llegó por WhatsApp y qué hizo Katena con cada mensaje. */
 export function Mensajes({ filas, primeros = 5 }: { filas: Fila[]; primeros?: number }) {
   const [todos, ver] = useState(false)
   if (!filas.length) return <p className="border-t border-linea px-6 py-6 text-tinta-2 max-sm:px-4">Todavía no llegan mensajes. Cuando un maestro escriba por WhatsApp, aparece aquí.</p>

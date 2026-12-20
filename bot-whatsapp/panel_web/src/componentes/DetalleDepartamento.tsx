@@ -13,7 +13,7 @@ function explicar(d: T['Departamento']) {
     case 'ejecucion': return `Lleva ${d.pct}%. Faltan ${metros(d.m2 * (1 - d.pct / 100))}. Entra al cobro cuando esté terminado y con respaldo.`
     case 'respaldo': return <>Está terminado, pero falta revisar la foto o el acta. Con eso sumas <strong>{pesos(d.vale_neto)}</strong> a este cobro.</>
     case 'listo': return d.en_cobro ? 'Terminado y con respaldo. Ya va dentro de un cobro aprobado.' : <>Terminado y con respaldo. Aporta <strong>{pesos(d.vale_neto)}</strong> a este cobro.</>
-    case 'reconocido': return 'Ya entró en un cobro anterior. Catena no deja cobrarlo dos veces.'
+    case 'reconocido': return 'Ya entró en un cobro anterior. Katena no deja cobrarlo dos veces.'
     case 'bloqueado': return `${d.motivo || 'Alguien avisó que no se puede trabajar aquí.'}${d.pct ? ` Quedó en ${d.pct}%.` : ''}`
   }
 }

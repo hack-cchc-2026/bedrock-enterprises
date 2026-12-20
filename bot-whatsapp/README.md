@@ -1,4 +1,4 @@
-# Catena · bot de boletas por WhatsApp
+# Katena · bot de boletas por WhatsApp
 
 Un trabajador le manda por WhatsApp una foto de su boleta (o un PDF) al número del bot. El bot la descarga, se la pasa a Claude para leer los datos (comercio, RUT, folio, fecha, total, categoría) y le contesta con un resumen. Todo queda en una base SQLite que se puede bajar como CSV.
 
@@ -33,8 +33,8 @@ Abre `.env` y completa:
 
 | Variable | De dónde sale |
 |---|---|
-| `WHATSAPP_TOKEN` | Pedírselo a Cristóbal **por privado** (nunca por el repo ni por un grupo). También se genera en Meta → app Catena → WhatsApp → Paso 1. Probar → *Generar identificador*. El de prueba dura 24 h. |
-| `WHATSAPP_APP_SECRET` | Meta → app Catena → Configuración de la aplicación → Información básica → Clave secreta. |
+| `WHATSAPP_TOKEN` | Pedírselo a Cristóbal **por privado** (nunca por el repo ni por un grupo). También se genera en Meta → app Katena → WhatsApp → Paso 1. Probar → *Generar identificador*. El de prueba dura 24 h. |
+| `WHATSAPP_APP_SECRET` | Meta → app Katena → Configuración de la aplicación → Información básica → Clave secreta. |
 | `ANTHROPIC_API_KEY` | Pedírsela a Cristóbal por privado. |
 | `WHATSAPP_VERIFY_TOKEN` | Invéntalo tú (cualquier texto largo). Lo vas a pegar igual en Meta en el paso 3. |
 | `ADMIN_TOKEN` | Invéntalo tú. Sirve para bajar el CSV. |
@@ -89,7 +89,7 @@ Whisper (los audios) funciona igual en Windows. Si al arrancar aparece un error 
 
 Meta manda los mensajes a **una sola URL** a la vez. Si el bot estaba corriendo en otro computador, ahora va a apuntar al tuyo.
 
-1. Meta for Developers → app **Catena** → Casos de uso → WhatsApp → **Paso 2. Configuración de producción → Configurar Webhooks**.
+1. Meta for Developers → app **Katena** → Casos de uso → WhatsApp → **Paso 2. Configuración de producción → Configurar Webhooks**.
 2. **URL de devolución de llamada:** `https://TU-URL.trycloudflare.com/webhook`
 3. **Identificador de verificación:** el mismo `WHATSAPP_VERIFY_TOKEN` de tu `.env`.
 4. **Verificar y guardar.** En la terminal del bot debería aparecer `GET /webhook?hub.mode=subscribe... 200 OK`.
@@ -368,7 +368,7 @@ Un solo servicio en [Railway](https://railway.com) corre el bot, la API y el pan
 5. **Webhook.** En Meta, igual que en el paso 3 de arriba, pero con `https://TU-DOMINIO/webhook`. Es uno solo: los computadores dejan de recibir mensajes.
 6. **Revisar.** `https://TU-DOMINIO/conexion?token=TU_ADMIN_TOKEN` muestra qué está conectado y qué falta, sin mostrar claves.
 
-**Token que no vence.** El de la pantalla *Probar* dura 24 horas. Para uno permanente: business.facebook.com → Configuración del negocio → Usuarios del sistema → Agregar (administrador) → Asignar activos: la app **Catena** y la cuenta de WhatsApp, con control total → Generar token → app Catena, caducidad **Nunca**, permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
+**Token que no vence.** El de la pantalla *Probar* dura 24 horas. Para uno permanente: business.facebook.com → Configuración del negocio → Usuarios del sistema → Agregar (administrador) → Asignar activos: la app **Katena** y la cuenta de WhatsApp, con control total → Generar token → app Katena, caducidad **Nunca**, permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
 
 **Un solo servidor a la vez.** La base es SQLite: no subas el número de réplicas.
 

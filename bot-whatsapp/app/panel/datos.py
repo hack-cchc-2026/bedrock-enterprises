@@ -180,7 +180,7 @@ def primera_frase(t: str) -> str:
 
 def _resultado(r) -> str:
     if r["motivo"] == "Pendiente de interpretación":
-        return "Catena lo está leyendo."
+        return "Katena lo está leyendo."
     if FRENADO in r["motivo"]:
         return f"Frenado: el {r['motivo'].split()[0]} ya se cobró en un corte anterior. No cambió nada."
     if r["motivo"] and r["lectura"] and r["lectura"]["incidencia"] and not r["lectura"]["avances"]:

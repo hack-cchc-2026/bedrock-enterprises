@@ -1,6 +1,6 @@
 self.addEventListener('push', (evento) => {
   const { titulo, ruta } = evento.data.json()
-  evento.waitUntil(self.registration.showNotification('Catena · ' + titulo, {
+  evento.waitUntil(self.registration.showNotification('Katena · ' + titulo, {
     body: 'Abre el panel para ver los detalles.',
     icon: '/panel/palmeta.svg',
     data: ruta,

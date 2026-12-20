@@ -1,4 +1,4 @@
-# Todo Catena en un solo servicio: bot de WhatsApp, API y panel. Se construye desde la raíz del repo.
+# Todo Katena en un solo servicio: bot de WhatsApp, API y panel. Se construye desde la raíz del repo.
 FROM python:3.12-slim
 WORKDIR /app
 COPY bot-whatsapp/requirements-nube.txt .

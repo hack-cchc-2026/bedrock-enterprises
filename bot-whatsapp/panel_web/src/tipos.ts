@@ -355,7 +355,7 @@ export interface components {
         };
         /**
          * Actividad
-         * @description `resultado` dice en palabras qué hizo Catena con el mensaje.
+         * @description `resultado` dice en palabras qué hizo Katena con el mensaje.
          */
         Actividad: {
             /** Id */
@@ -639,7 +639,7 @@ export interface components {
         };
         /**
          * Frenado
-         * @description Algo que se quiso cobrar otra vez y Catena no dejó pasar.
+         * @description Algo que se quiso cobrar otra vez y Katena no dejó pasar.
          */
         Frenado: {
             /** Lote */

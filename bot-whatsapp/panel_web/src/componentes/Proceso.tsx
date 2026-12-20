@@ -15,7 +15,7 @@ const ICONO: Record<string, NombreIcono> = { aviso: 'campana', pregunto: 'pregun
 /** Lo que el servidor está haciendo después del último paso que anotó. */
 const HACIENDO: Record<string, string> = { '': 'Leyendo el mensaje', entendio: 'Comparándolo con la obra', reviso: 'Calculando', calculo: 'Avisando' }
 
-/** El mensaje que llegó y lo que Catena hizo con él, paso a paso. */
+/** El mensaje que llegó y lo que Katena hizo con él, paso a paso. */
 export function Proceso({ r, puede }: { r: Reproductor; puede: boolean }) {
   const { suceso: s, pasos, listo } = r
   const accion = useAccion()
