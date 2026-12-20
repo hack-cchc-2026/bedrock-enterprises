@@ -95,15 +95,16 @@ def es_consulta(texto: str) -> bool:
     return entrada.es_consulta(texto)
 
 
-async def es_de_obra(telefono: str, msg_id: str, texto: str) -> bool:
-    """Audio transcrito: True si es avance o consulta, False si es una compra dictada."""
+async def clase(telefono: str, msg_id: str, texto: str, escrito=False) -> str:
+    """«compra», «obra» o «ambas»."""
     from . import entrada
     try:
-        await asyncio.to_thread(entrada.transcrito, msg_id, texto)
-        return await entrada.es_de_obra(telefono, texto)
+        if not escrito:
+            await asyncio.to_thread(entrada.transcrito, msg_id, texto)
+        return await entrada.clase(telefono, texto, escrito)
     except Exception:
-        log.exception("No se pudo clasificar el audio %s", msg_id)
-        return False
+        log.exception("No se pudo clasificar el mensaje %s", msg_id)
+        return "obra" if escrito else "compra"
 
 
 def en_obra(telefono: str) -> bool:
@@ -205,6 +206,16 @@ def anular_imprevisto(telefono: str) -> str | None:
     except Exception:
         log.exception("No se pudo anular el imprevisto")
         return None
+
+
+def no_es_reporte(msg_id: str):
+    """Era solo una compra: el mensaje no queda esperando como reporte de avance."""
+    from .. import obras
+    try:
+        if obras.pendiente(msg_id):
+            obras.aplicar(msg_id, obras.Lectura(estado="otro", avances=[], incidencia=""))
+    except Exception:
+        log.exception("No se pudo cerrar el reporte %s", msg_id)
 
 
 def foto_pendiente(telefono: str, msg_id: str, texto: str) -> str | None:

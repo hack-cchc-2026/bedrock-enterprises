@@ -27,7 +27,7 @@ def obra(tmp_path, monkeypatch):
     monkeypatch.setattr(base, "ahora", lambda: real().replace(year=2026, month=12, day=19))
     salidas, sistemas, sigue, botones_de, revisiones = [], [], {}, {}, []
 
-    async def enviar(destino, texto):
+    async def enviar(destino, texto, responder_a=None):
         salidas.append((destino, texto))
         return True
 
@@ -40,6 +40,10 @@ def obra(tmp_path, monkeypatch):
         pass
 
     async def crear(**k):
+        if "Clasifica" in k["system"]:
+            return SimpleNamespace(content=[SimpleNamespace(type="text", text=json.dumps({"tipo": sigue["clase"]}))])
+        if "registrar_boleta" in str(k.get("tools")):
+            return SimpleNamespace(stop_reason="tool_use", content=[SimpleNamespace(type="tool_use", name="registrar_boleta", input=sigue["compra"])])
         if "output_config" in k:  # la revisión
             revisiones.append(k["messages"][0]["content"])
             return SimpleNamespace(content=[SimpleNamespace(type="text", text=json.dumps(sigue["decision"]))] if sigue.get("decision") else [])
@@ -54,10 +58,11 @@ def obra(tmp_path, monkeypatch):
         sembrar.sembrar(JEFE, LUIS)
         n = [0]
 
-        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None, decide=None):
-            monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "prueba" if decide else "")  # sin clave no hay revisión
+        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None, decide=None, corrige=False, clase="obra", compra=None):
+            sigue.update({"clase": clase, "compra": compra})
+            monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "prueba" if decide or compra else "")  # sin clave no hay revisión
             sigue["decision"] = decide and dict(decision=decide[0], pregunta=decide[1], anterior_sin_responder=len(decide) > 2, por_que="")
-            sigue["lectura"] = dict(estado=estado, incidencia=incidencia, imprevistos=list(avisos), avances=[
+            sigue["lectura"] = dict(estado=estado, incidencia=incidencia, corrige=corrige, imprevistos=list(avisos), avances=[
                 dict(departamento=x, porcentaje_acumulado=p) for x, p in avances])
             n[0] += 1
             msg = {"id": f"m{n[0]}", "type": "text", "from": de, "text": {"body": texto}}

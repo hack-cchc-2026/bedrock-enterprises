@@ -99,6 +99,11 @@ def contexto(plan: obras.Plan, tel: str, con_pregunta=True) -> str:
             f"{f['tipo']}" + (f" de {equipo.get(f['persona'], '')}" if f["persona"] else "")
             + (f" en {', '.join(f['lotes'])}" if f["lotes"] else "") + (f" ({f['motivo']})" if f["motivo"] else "")
             for f in activos) + "."
+    with db.conexion() as con:
+        ultimo = obras.ultimo_reporte(con, plan.codigo, tel)
+    if ultimo:
+        t += (f"\nSu último reporte anotado: «{ultimo['original'][:300]}» ("
+              + ", ".join(f"{x} pasó de {a}% a {b}%" for x, (a, b) in ultimo["lotes"].items()) + ").")
     p = pendiente(tel, "imprevisto") if con_pregunta else None
     if p and p["obra"] == plan.codigo:
         t += (f"\nConversación a medias. El maestro dijo: «{p['datos']['texto']}». Se entendió: "

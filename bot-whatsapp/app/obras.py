@@ -68,6 +68,7 @@ class Lectura(BaseModel):
     estado: Literal["claro", "revisar", "otro"]
     avances: list[Avance] = Field(max_length=40)
     incidencia: str = Field(max_length=300)
+    corrige: bool = Field(False, description="true solo si dice que se equivocó en algo que él ya había informado")
     imprevistos: list[Aviso] = Field([], max_length=6)
 
 
@@ -160,9 +161,25 @@ def pendiente(msg_id, codigo=None):
 CORRECCION = re.compile(r"\b(corrijo|correcci[oó]n|me equivoqu[eé]|nos equivocamos)\b", re.I)
 
 
-def _puede_corregir(con, fila, lote, dicho):
+def ultimo_reporte(con, obra: str, telefono: str) -> dict | None:
+    """Lo último que anotó esta persona en la obra: {original, lotes: {lote: (antes, quedó)}}."""
+    f = con.execute("""SELECT rowid, original, lectura, incremento FROM reportes WHERE obra=? AND telefono=? AND motivo=''
+                       AND json_array_length(lectura, '$.avances')>0 AND recibido>=datetime('now', '-2 days')
+                       ORDER BY rowid DESC LIMIT 1""", (obra, telefono)).fetchone()
+    if not f:
+        return None
+    lotes = {}
+    for a in Lectura.model_validate_json(f["lectura"]).avances:
+        previo = con.execute("""SELECT json_extract(a.value, '$.porcentaje_acumulado') FROM reportes, json_each(lectura, '$.avances') a
+                                WHERE obra=? AND motivo='' AND reportes.rowid<? AND json_extract(a.value, '$.departamento')=?
+                                ORDER BY reportes.rowid DESC LIMIT 1""", (obra, f["rowid"], a.departamento)).fetchone()
+        lotes[a.departamento] = (previo[0] if previo else 0, a.porcentaje_acumulado)
+    return {"original": f["original"], "lotes": lotes}
+
+
+def _puede_corregir(con, fila, lote, corrige):
     """El maestro solo baja lo último que él mismo informó, y solo si nadie revisó el respaldo."""
-    if not CORRECCION.search(dicho):
+    if not corrige:
         return False
     ultimo = con.execute(
         """SELECT telefono FROM reportes, json_each(lectura, '$.avances') a
@@ -175,6 +192,9 @@ def _puede_corregir(con, fila, lote, dicho):
 def _revisar(con, fila, lectura, antes=""):
     """`antes` es lo que ya había dicho, si este mensaje responde una pregunta."""
     dicho = f"{antes} {fila['original']}"
+    corrige = lectura.corrige or bool(CORRECCION.search(dicho))
+    if corrige and (ultimo := ultimo_reporte(con, fila["obra"], fila["telefono"])):
+        dicho += " " + ultimo["original"]  # «me equivoqué, era el 203» habla del 202 que dijo antes
     if lectura.estado == "otro":
         return "Fuera de alcance"
     if lectura.estado != "claro" or not (
@@ -196,7 +216,7 @@ def _revisar(con, fila, lectura, antes=""):
         if actual["anterior"]:
             return f"{lote} ya reconocido en un corte anterior"
         if item.porcentaje_acumulado < actual["porcentaje"] and (
-            actual["respaldo"] or not _puede_corregir(con, fila, lote, dicho)
+            actual["respaldo"] or not _puede_corregir(con, fila, lote, corrige)
         ):
             return f"Retroceso en {lote}. Verificar antes de corregir"
     return ""

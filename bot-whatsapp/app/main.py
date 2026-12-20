@@ -138,6 +138,11 @@ async def _procesar_mensaje(msg: dict, nombre: str | None):
             await whatsapp.enviar_texto(
                 telefono, panel.anular_imprevisto(telefono) or mensajes.anulada(db.anular_ultima(telefono)))
         else:
+            clase = await panel.clase(telefono, msg_id, msg["text"]["body"], escrito=True)
+            if clase != "obra" and await compra_escrita(msg, nombre):
+                if clase == "compra":
+                    panel.no_es_reporte(msg_id)
+                    return
             await atender_obra(msg)
         return
 
@@ -211,6 +216,23 @@ def _como_texto(msg: dict, texto: str) -> dict:
     return nuevo
 
 
+async def compra_escrita(msg: dict, nombre: str | None) -> bool:
+    """«Compré adhesivo por 40 lucas». False si al leerla resulta que no era una compra: sigue como mensaje de obra."""
+    telefono, msg_id, texto = msg["from"], msg["id"], msg["text"]["body"].strip()
+    try:
+        datos = await extractor.analizar_texto(texto)
+    except Exception:
+        log.exception("No se pudo leer la compra %s", msg_id)
+        return False
+    if not datos.get("es_documento_valido"):
+        return False
+    datos["transcripcion"] = texto
+    id_boleta = db.guardar_boleta(msg_id, telefono, nombre, None, datos)
+    await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta) + panel.anotar_boleta(telefono, id_boleta, texto),
+                                responder_a=msg_id)
+    return True
+
+
 async def procesar_audio(msg: dict, nombre: str | None):
     """audio → Whisper (texto) → Claude (datos) → respuesta con lo que entendió."""
     telefono, msg_id = msg["from"], msg["id"]
@@ -222,8 +244,10 @@ async def procesar_audio(msg: dict, nombre: str | None):
         if not texto:
             await whatsapp.enviar_texto(telefono, mensajes.AUDIO_VACIO, responder_a=msg_id)
             return
-        if await panel.es_de_obra(telefono, msg_id, texto):
+        clase = await panel.clase(telefono, msg_id, texto)
+        if clase != "compra":
             await atender_obra(_como_texto(msg, texto))
+        if clase == "obra":
             return
         datos = await extractor.analizar_texto(texto)
     except transcriptor.TranscripcionNoDisponible as e:
