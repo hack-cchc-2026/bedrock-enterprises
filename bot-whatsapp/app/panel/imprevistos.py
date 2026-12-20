@@ -8,7 +8,7 @@ import logging
 import re
 from datetime import date, timedelta
 
-from .. import db, obras
+from .. import db, evaluacion, obras
 from . import base, datos, estimacion
 from .base import numero, pesos
 
@@ -249,7 +249,7 @@ def _aplicar_uno(c: Cambio, a: obras.Aviso, f: dict | None, activos: list[dict])
             c.desbloquear(a.departamentos or [])
             if not calzan and len(c.frentes) == antes:
                 return None
-            return "Ya hay cancha" + (f" en {', '.join(sorted(a.departamentos))}" if a.departamentos else "")
+            return "Ya hay cancha" + (f": {estimacion.zona_dicha(v.plan.superficies, a.departamentos)}" if a.departamentos else "")
         if not calzan:
             return None
         return {"falta": "Vuelve {q}", "renuncia": "{q} sigue en la obra", "material": "Llegó el material",
@@ -267,15 +267,16 @@ def _aplicar_uno(c: Cambio, a: obras.Aviso, f: dict | None, activos: list[dict])
             if not f["hasta"] and set(f["lotes"]) <= cerrados:
                 return None
         c.crear(f)
-    return frase(f)
+    return frase(f, v)
 
 
-def frase(f: dict) -> str:
+def frase(f: dict, v) -> str:
     que = estimacion.TITULO[f["tipo"]].format(
-        quien=f["nombre"] or (datos.nombre(f["persona"]) if f["persona"] else "un maestro"), zona=", ".join(f["lotes"]),
+        quien=f["nombre"] or (datos.nombre(f["persona"]) if f["persona"] else "un maestro"), zona=estimacion.zona_dicha(v.plan.superficies, f["lotes"]),
         m2=numero(f["m2"] or 0))
     if f["tipo"] in ("falta", "refuerzo"):
         que = que.replace("Faltó", "No va").replace("Entró", "Entra")
+    que = que.replace("Faltó material", "Falta material")
     desde, hasta = date.fromisoformat(f["desde"]), _fecha(f["hasta"])
     if f["tipo"] == "rehacer":
         return que
@@ -324,7 +325,8 @@ def registrar(plan: obras.Plan, quien: str, mensaje: str | None, avisos: list[ob
             olvidar(quien)
     v = datos.ver(plan)
     return {"v": v, "hechos": hechos, "pregunta": pregunta[0] if pregunta else None, "antes": antes,
-            "despues": estimacion.estimar(v) if c.hubo() else antes, "deshacer": c.datos() if c.hubo() else None}
+            "despues": estimacion.estimar(v) if c.hubo() else antes, "deshacer": c.datos() if c.hubo() else None,
+            "tocados": {*c.nuevos, *(x["id"] for x in c.antes)}}
 
 
 # --- Lo que se le dice a cada uno -----------------------------------------
@@ -338,38 +340,77 @@ def al_maestro(r: dict) -> str:
     return "\n".join(lineas)
 
 
-def al_dueno(r: dict) -> str:
-    """Qué pasó, cuánto cuesta y qué se puede hacer."""
-    a, d, v = r["antes"], r["despues"], r["v"]
-    lineas = [f"{h}." for h in r["hechos"]]
-    if not d.termino or not a.termino:
-        if v.faltan > 0 and not d.termino:
-            lineas.append("Así no queda nadie que instale y la obra no termina.")
-        return "\n".join(lineas)
-    dias = (d.dias or 0) - (a.dias or 0)
-    plata = d.dinero.utilidad - a.dinero.utilidad if d.dinero and a.dinero else None
-    fin = f"{d.termino.day} de {base.MESES[d.termino.month - 1]}"
-    if dias:
-        n = abs(dias)
-        t = f"{'Suma' if dias > 0 else 'Ahorra'} {n} día{'s' if n > 1 else ''} de trabajo: terminarían el {fin}"
-        t += f", en vez del {a.termino.day} de {base.MESES[a.termino.month - 1]}." if d.termino != a.termino else "."
-        lineas.append(t)
-    else:
-        lineas.append(f"Por ahora no suma días: terminarían el {fin}.")
-    if plata:
-        lineas.append(f"{'Te cuesta' if plata < 0 else 'Recuperas'} {pesos(abs(plata))}. Quedarías "
-                      f"{'ganando' if d.dinero.utilidad >= 0 else 'perdiendo'} {pesos(abs(d.dinero.utilidad))}.")
-    activos = abiertos(v.codigo)
-    detenida = any(f["tipo"] in ("parada", "material") and f["desde"] <= base.hoy().isoformat() for f in activos)
-    if detenida and any(not f["hasta"] for f in activos) and d.dinero and d.dinero.dia_parado:
-        lineas.append(f"Cada día de trabajo que siga así te cuesta {pesos(d.dinero.dia_parado)}.")
-    elif any(f["tipo"] == "cancha" for f in activos) and not detenida:
-        cerrados = {x for f in activos if f["tipo"] == "cancha" for x in f["lotes"]}
-        libres = [x.lote for x in v.lotes.values() if x.pct < 100 and x.estado != "bloqueado" and x.lote not in cerrados]
-        libres.sort(key=lambda x: (-v.lotes[x].pct, x))
-        lineas.append(f"Mientras tanto pueden seguir en {', '.join(libres[:4])}." if libres else
-                      "No les queda ningún otro departamento donde seguir.")
-    return "\n".join(lineas)
+def numeros(v, a, d) -> list[str]:
+    """Antes y ahora. Solo lo que cambió, salvo que no haya cambiado nada."""
+    lineas = []
+    if a.dinero and d.dinero:
+        antes, ahora = a.dinero.utilidad, d.dinero.utilidad
+        lineas.append(f"Ganancia: antes {estimacion.gana(antes)}, ahora *{estimacion.gana(ahora)}*" if antes != ahora else
+                      f"Ganancia: {estimacion.gana(ahora)}, igual que antes")
+    if a.termino and d.termino:
+        pactado = f" (contrato: {estimacion.fecha(v.termino)})"
+        lineas.append((f"Término: antes {estimacion.fecha(a.termino)}, ahora *{estimacion.fecha(d.termino)}*" if a.termino != d.termino
+                       else f"Término: {estimacion.fecha(d.termino)}, igual que antes") + pactado)
+    return lineas
+
+
+def significa(a, d) -> tuple[str, str]:
+    """(título con color, explicación)."""
+    ca, cd = estimacion.cifras(a), estimacion.cifras(d)
+    if not d.termino and a.termino:
+        return "🔴 *Grave*", "No queda nadie que instale. Así la obra no termina."
+    if not ca or not cd:
+        dias = (d.dias or 0) - (a.dias or 0)
+        return ("🟡 *Ojo con la fecha*", f"La obra necesita {dias} día{'s' if dias > 1 else ''} más de trabajo.") if dias > 0 else (
+            "🟢 *Sin problema*", "No cambia la fecha de término.")
+    x = evaluacion.cambio(ca, cd)
+    return f"{estimacion.CIRCULO[x.nivel]} *{x.titulo}*", x.detalle
+
+
+def que_hacer(r: dict) -> list[str]:
+    """Pasos concretos según lo que está abierto."""
+    v, d, dias = r["v"], r["despues"], (r["despues"].dias or 0) - (r["antes"].dias or 0)
+    hoy, lista = base.hoy().isoformat(), []
+    if dias < 0:
+        return []
+    nuevos = [f for f in abiertos(v.codigo) if f["id"] in r["tocados"]]
+    tipos = {f["tipo"] for f in nuevos}
+    if "cancha" in tipos:
+        cerrados = {x for f in nuevos for x in f["lotes"]}
+        libres = sorted((x for x in v.lotes.values() if x.pct < 100 and x.estado != "bloqueado" and x.lote not in cerrados),
+                        key=lambda x: (-x.pct, x.lote))
+        lista.append(f"Que sigan en el {' y el '.join(x.lote for x in libres[:2])}." if libres else
+                     "No queda otro departamento donde seguir: mueve a la cuadrilla a otra obra si puedes.")
+        if dias > 0:
+            lista.append("Pide más plazo a la constructora: la zona la entrega ella. Quedó anotado desde qué día falta.")
+    if "material" in tipos and d.dinero and d.dinero.dia_parado:
+        lista.append(f"Consigue el material antes: cada día que adelantes te ahorra {pesos(d.dinero.dia_parado)}.")
+    if "parada" in tipos:
+        lista.append("Si la causa es de la constructora, pídele más plazo. Quedó anotado desde qué día.")
+        if d.dinero and d.dinero.dia_parado and any(not f["hasta"] and f["desde"] <= hoy for f in nuevos):
+            lista.append(f"Cada día que siga así te cuesta {pesos(d.dinero.dia_parado)}.")
+    if dias > 0 and tipos & {"falta", "renuncia"}:
+        with db.conexion() as con:
+            m2 = sum(f[0] or 0 for p in nuevos if p["persona"] for f in con.execute(
+                "SELECT m2_dia FROM rendimientos WHERE obra=? AND telefono=?", (v.codigo, p["persona"])))
+        lista.append("Busca un reemplazo" + (f" que haga unos {numero(m2)} m² por día" if m2 else "") + " para mantener la fecha.")
+    if any(h.startswith("Rehacer") for h in r["hechos"]):
+        lista.append("Si el daño no fue de ustedes, pide que te paguen esos m².")
+    return lista
+
+
+def aviso(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), problema=False) -> str:
+    """El mensaje al dueño, siempre con la misma forma."""
+    titulo, detalle = significa(r["antes"], r["despues"])
+    if problema and titulo.startswith("🟢"):
+        titulo = "🟡 *Avanzaron, pero hay un problema*" if extra_num else "🟡 *Hay un problema*"
+    partes = [titulo, "*Qué pasó*\n" + "\n".join([f"{quien} avisó:", *[f"- {x}" for x in (*extra_que, *r["hechos"])]]),
+              f"*Qué significa*\n{detalle}"]
+    if n := [*extra_num, *numeros(r["v"], r["antes"], r["despues"])]:
+        partes.append("*En números*\n" + "\n".join(n))
+    if h := [*que_hacer(r), *extra_hacer]:
+        partes.append("*Qué puedes hacer*\n" + "\n".join(f"- {x}" for x in h))
+    return "\n\n".join(partes)
 
 
 # --- Anular lo último -----------------------------------------------------
@@ -412,8 +453,10 @@ def anular(tel: str, id_: int | None = None) -> str | None:
         con.execute("DELETE FROM deshacer WHERE id=?", (p["id"],))
     from . import canales
     v = datos.ver(next(x for x in obras.asignaciones(tel, "responsable") if x.codigo == p["obra"]))
-    fin = estimacion.termino_dicho(estimacion.estimar(v))
-    return f"{canales.titulo(v)}\nAnulé ese cambio. La estimación volvió a como estaba" + (f": {fin}." if fin else ".")
+    e = estimacion.estimar(v)
+    return f"{canales.titulo(v)}\nListo, quité ese aviso. La obra queda así:" + (
+        f"\nGanancia: *{estimacion.gana(e.dinero.utilidad)}*" if e.dinero else "") + (
+        f"\nTérmino: *{estimacion.fecha(e.termino)}*" if e.termino else "")
 
 
 # --- Herramientas del dueño en el chat ------------------------------------
@@ -445,7 +488,7 @@ def desde_chat(tel: str, accion: str, plan: obras.Plan, d: dict) -> str:
     if not r["deshacer"]:
         return "Eso ya estaba así. No cambió nada."
     guardar_deshacer(tel, plan.codigo, r["deshacer"])
-    return al_dueno(r) + "\nSe puede deshacer escribiendo «anular»."
+    return aviso("Tú", r).replace("Tú avisó:", "Quedó anotado:") + "\n\nPara deshacerlo, escribe *anular*."
 
 
 def simular_chat(tel: str, plan: obras.Plan, d: dict) -> str:
@@ -459,6 +502,9 @@ def simular_chat(tel: str, plan: obras.Plan, d: dict) -> str:
     s = estimacion.comparar(v, f)
     if isinstance(s, str):
         return s
-    t = f"Simulación en {v.corto}, no se anotó nada. {frase(f)}: {estimacion.efecto(s.dias, s.plata)}. " \
-        f"Terminarían el {s.despues.day} de {base.MESES[s.despues.month - 1]}, hoy es el {s.antes.day} de {base.MESES[s.antes.month - 1]}."
-    return t + (f" Quedaría {'ganando' if s.utilidad >= 0 else 'perdiendo'} {pesos(abs(s.utilidad))}." if s.utilidad is not None else "")
+    e = estimacion.estimar(v)
+    t = f"Simulación, no se anotó nada. {v.corto}: {frase(f, v)}."
+    if s.evaluacion:
+        t += (f"\n{estimacion.CIRCULO[s.evaluacion.nivel]} {s.evaluacion.titulo}. {s.evaluacion.detalle}"
+              f"\nGanancia: hoy {estimacion.gana(e.dinero.utilidad)}, quedaría en {estimacion.gana(s.utilidad)}")
+    return t + f"\nTérmino: hoy {estimacion.fecha(s.antes)}, quedaría en {estimacion.fecha(s.despues)}"

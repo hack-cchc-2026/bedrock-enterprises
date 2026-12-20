@@ -1,14 +1,16 @@
 """Junta los datos de una obra, se los pasa al motor y los deja listos para el panel y WhatsApp."""
 import json
+from dataclasses import asdict
 from datetime import date, timedelta
 
 from fastapi import HTTPException
 
-from .. import db, motor
+from .. import db, evaluacion, motor
 from . import base, contrato, datos
 from . import modelos as m
 from .base import pesos
 
+CIRCULO = {"rojo": "🔴", "amarillo": "🟡", "verde": "🟢"}
 TITULO = {"falta": "Faltó {quien}", "renuncia": "{quien} ya no sigue", "refuerzo": "Entró {quien}",
           "cancha": "Sin cancha: {zona}", "material": "Faltó material", "parada": "Obra detenida",
           "rehacer": "Rehacer {m2} m²"}
@@ -79,9 +81,20 @@ def _sin_dato(gente, p) -> list[str]:
     return faltan + (["cuánto gastas en materiales por m²"] if p["material_m2"] is None else [])
 
 
-def _titulo(f, gente) -> str:
+def zona_dicha(todos, lotes: list[str]) -> str:
+    """«piso 3» en vez de 301, 302, 303 y 304."""
+    pisos, partes = {}, []
+    for x in sorted(todos):
+        pisos.setdefault(x[:-2], []).append(x)
+    for piso, suyos in pisos.items():
+        dentro = [x for x in suyos if x in lotes]
+        partes += [f"piso {piso}"] if piso and len(dentro) == len(suyos) > 1 else dentro
+    return ", ".join(partes) or ", ".join(lotes)
+
+
+def _titulo(f, gente, todos) -> str:
     quien = f["nombre"] or next((g["nombre"] for g in gente if g["telefono"] == f["persona"]), None) or "un maestro"
-    return TITULO[f["tipo"]].format(quien=quien, zona=", ".join(f["lotes"]), m2=base.numero(f["m2"] or 0))
+    return TITULO[f["tipo"]].format(quien=quien, zona=zona_dicha(todos, f["lotes"]), m2=base.numero(f["m2"] or 0))
 
 
 def estimar(v) -> m.Estimacion:
@@ -98,14 +111,17 @@ def estimar(v) -> m.Estimacion:
             utilidad=r.utilidad, margen=round(r.utilidad * 100 / o.ingreso, 1), plan=plan.utilidad,
             plan_margen=round(plan.utilidad * 100 / plan_ingreso, 1) if (plan_ingreso := plan.utilidad + plan.mano_obra
                 + plan.otros + plan.material + plan.multa) else 0, dia_parado=e.dia_parado)
+    x = evaluacion.obra(evaluacion.Cifras(o.ingreso, r.utilidad, plan.utilidad, e.dia_parado,
+                                          r.atraso if v.faltan > 0 else 0)) if dinero else None
     return m.Estimacion(
+        evaluacion=m.Evaluacion(**asdict(x)) if x else None,
         termino=r.termino if r and v.faltan > 0 else None, desfase=r.atraso if r and v.faltan > 0 else None,
         dias_plan=plan.dias if plan else None, dias=r.dias if r else None,
         m2_esperado=round(e.esperado_dia, 1), m2_real=round(e.real_dia, 1) if e.real_dia else None,
         m2_usado=round(e.usado_dia, 1), dias_con_avance=len(o.con_avance), dinero=dinero, faltan=faltan, avisos=avisos,
         parametros=m.Parametros(**{k: p[k] for k in ("sabado", "feriados", "gasto_dia", "material_m2")}),
         imprevistos=[m.Imprevisto(
-            id=str(f["id"]), tipo=f["tipo"], titulo=_titulo(f, gente), motivo=f["motivo"], desde=f["desde"], hasta=f["hasta"],
+            id=str(f["id"]), tipo=f["tipo"], titulo=_titulo(f, gente, v.plan.superficies), motivo=f["motivo"], desde=f["desde"], hasta=f["hasta"],
             dias=e.impactos.get(str(f["id"]), (None,))[0],
             plata=e.impactos[str(f["id"])][1] if dinero and str(f["id"]) in e.impactos else None,
             se_quita=not str(f["id"]).startswith("f"),
@@ -157,8 +173,12 @@ def comparar(v, fila: dict) -> m.Simulacion | str:
         return "Así la obra no termina: no queda nadie que instale."
     dias, plata = despues.impactos["0"]
     con_plata = not _sin_dato(gente, p)
+    hoy = cifras(estimar(v)) if con_plata else None
+    x = evaluacion.cambio(hoy, evaluacion.Cifras(
+        hoy.ingreso, despues.ahora.utilidad, hoy.plan, despues.dia_parado, despues.ahora.atraso)) if hoy else None
     return m.Simulacion(antes=antes.ahora.termino, despues=despues.ahora.termino, dias=dias,
-                        plata=plata if con_plata else None, utilidad=despues.ahora.utilidad if con_plata else None)
+                        plata=plata if con_plata else None, utilidad=despues.ahora.utilidad if con_plata else None,
+                        evaluacion=m.Evaluacion(**asdict(x)) if x else None)
 
 
 def anotar(tel: str, codigo: str, d: m.ImprevistoEntrada) -> m.Hecho:
@@ -206,20 +226,42 @@ def termino_dicho(e: m.Estimacion) -> str:
         else "justo en la fecha del contrato")
 
 
+def fecha(d: date) -> str:
+    return f"{d.day} de {base.MESES[d.month - 1]}"
+
+
+def cifras(e: m.Estimacion) -> evaluacion.Cifras | None:
+    d = e.dinero
+    return evaluacion.Cifras(d.ingreso, d.utilidad, d.plan, d.dia_parado, e.desfase or 0) if d else None
+
+
+def gana(n: int) -> str:
+    """La ganancia, o la pérdida dicha como pérdida."""
+    return pesos(n) if n >= 0 else f"pérdida de {pesos(-n)}"
+
+
 def dicho(v) -> str:
+    """Para el chat del dueño: primero qué significa, después los números con su antes."""
     e = estimar(v)
-    t = f"*{v.corto}*: " + (termino_dicho(e) or "no hay datos para estimar el término") + "."
-    if d := e.dinero:
-        t += (f" Ganarías cerca de {pesos(d.utilidad)} sin IVA" if d.utilidad >= 0 else
-              f" Perderías cerca de {pesos(-d.utilidad)} sin IVA")
-        t += f". Al partir se esperaba ganar {pesos(d.plan)}." if d.plan >= 0 else "."
-        if d.dia_parado:
-            t += f" Cada día parado cuesta {pesos(d.dia_parado)}."
-    elif e.faltan:
-        t += " Para calcular la ganancia falta anotar en el panel " + ", ".join(e.faltan) + "."
-    for x in e.imprevistos[:5]:
-        t += f"\n{x.titulo}{f' ({x.motivo})' if x.motivo else ''}: {efecto(x.dias, x.plata)}."
+    if not e.dinero:
+        t = f"*{v.corto}*: " + (termino_dicho(e) or "no hay datos para estimar el término") + "."
+        return t + (" Para saber cuánto gana falta anotar en el panel " + ", ".join(e.faltan) + "." if e.faltan else "")
+    d, x = e.dinero, e.evaluacion
+    t = (f"*{v.corto}*\n{CIRCULO[x.nivel]} {x.titulo}. {x.detalle}\n{negocio(v, d.utilidad)}".rstrip()
+         + f"\nGanancia: al partir {gana(d.plan)}, hoy {gana(d.utilidad)} (sin IVA)")
+    if e.termino:
+        t += f"\nTérmino: contrato {fecha(v.termino)}, hoy {fecha(e.termino)}"
+    if d.dia_parado and e.termino:
+        t += f"\nCada día parado cuesta {pesos(d.dia_parado)}"
+    for i in sorted(e.imprevistos, key=lambda i: i.plata or 0)[:4]:
+        t += f"\nImprevisto: {i.titulo}{f' ({i.motivo})' if i.motivo else ''}, {efecto(i.dias, i.plata)}"
     return t
+
+
+def negocio(v, utilidad: int) -> str:
+    """Qué parte de lo que gana el dueño pone esta obra."""
+    otras = [estimar(x).dinero for x in datos.mis_obras(v.plan.responsable) if x.codigo != v.codigo]
+    return evaluacion.en_el_negocio(utilidad, [d.utilidad for d in otras if d])
 
 
 # --- Demo -----------------------------------------------------------------

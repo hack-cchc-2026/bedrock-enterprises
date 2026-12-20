@@ -991,6 +991,13 @@ export interface components {
             /** Personas */
             personas: components["schemas"]["Integrante"][];
         };
+        /** Evaluacion: qué significa para esa obra */
+        Evaluacion: {
+            /** @enum {string} */
+            nivel: "rojo" | "amarillo" | "verde";
+            titulo: string;
+            detalle: string;
+        };
         /** Dinero: todo sin IVA, para la obra completa */
         Dinero: {
             ingreso: number;
@@ -1044,6 +1051,7 @@ export interface components {
             m2_usado: number;
             dias_con_avance: number;
             dinero: components["schemas"]["Dinero"] | null;
+            evaluacion: components["schemas"]["Evaluacion"] | null;
             faltan: string[];
             avisos: string[];
             parametros: components["schemas"]["Parametros"];
@@ -1058,6 +1066,7 @@ export interface components {
             dias: number;
             plata: number | null;
             utilidad: number | null;
+            evaluacion: components["schemas"]["Evaluacion"] | null;
         };
         /** ImprevistoEntrada */
         ImprevistoEntrada: {

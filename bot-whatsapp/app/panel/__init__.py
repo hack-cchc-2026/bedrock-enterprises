@@ -180,10 +180,19 @@ def para_maestro(plan, motivo: str, lectura, cambio=None) -> str:
     return entrada.para_maestro(plan, motivo, lectura, cambio)
 
 
-def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None) -> str | None:
+def previo(plan) -> dict | None:
     from . import entrada
     try:
-        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio)
+        return entrada.previo(plan)
+    except Exception:
+        log.exception("No se pudo leer cómo estaba la obra")
+        return None
+
+
+def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None, antes=None) -> str | None:
+    from . import entrada
+    try:
+        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio, antes)
     except Exception:
         log.exception("No se pudo redactar el aviso al dueño")
         return None

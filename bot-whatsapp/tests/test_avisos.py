@@ -80,15 +80,15 @@ def test_sin_cancha_mueve_el_edificio_avisa_y_se_anula(obra):
                     aviso("cancha", departamentos=PISO3, hasta="2026-12-22", motivo="No entregaron el piso 3"),
                     incidencia="No entregaron el piso 3", repetir=2)
     assert "$" not in r[LUIS] and "Le avisé a tu jefe" in r[LUIS]
-    assert "Por ahora no suma días" in r[JEFE] and "seguir en 202, 204" in r[JEFE] and "*Anular*" in r[JEFE]
+    assert "sin problema" in r[JEFE].lower() and "sigan en el 202 y el 204" in r[JEFE] and "Sin cancha: piso 3" in r[JEFE]
     o = obra.obra()
     assert [d.lote for d in o.departamentos if d.estado == "bloqueado"] == PISO3
     x = o.estimacion.imprevistos[0]
     assert len(o.estimacion.imprevistos) == len(antes.imprevistos) + 1 and x.quien == "Luis Soto"
     assert "miércoles 2026-12-23" in obra.sistemas[0] and "piso 3: 301, 302, 303, 304" in obra.sistemas[0]
     r = obra.mandar("anular", de=JEFE)
-    assert "Anulé" in r[JEFE] and obra.ver() == antes
-    assert "Anulé" not in obra.mandar("anular", de=JEFE)[JEFE]
+    assert "quité ese aviso" in r[JEFE] and obra.ver() == antes
+    assert "quité ese aviso" not in obra.mandar("anular", de=JEFE)[JEFE]
 
 
 def test_falta_material_pregunta_y_la_respuesta_cierra_el_ciclo(obra):
@@ -98,11 +98,11 @@ def test_falta_material_pregunta_y_la_respuesta_cierra_el_ciclo(obra):
     r = obra.mandar("No, estamos parados. Llega el miércoles",
                     aviso("material", detiene="si", hasta="2026-12-22", motivo="Se acabó el adhesivo"))
     assert "Catena le acaba de preguntar" in obra.sistemas[-1]
-    assert "Suma 2 días" in r[JEFE] and "Te cuesta $" in r[JEFE] and "$" not in r[LUIS]
+    assert "*Ojo con esto*" in r[JEFE] and "Ganancia: antes $" in r[JEFE] and "Consigue el material antes" in r[JEFE] and "$" not in r[LUIS]
     peor = obra.ver()
     assert peor.dinero.utilidad < antes.dinero.utilidad and peor.dias == antes.dias + 2
     r = obra.mandar("Ya llegó el adhesivo", aviso("material", "cerrar"))
-    assert "Recuperas" in r[JEFE] and obra.ver().termino == antes.termino
+    assert "*Buena noticia*" in r[JEFE] and obra.ver().termino == antes.termino
     obra.mandar("anular", de=JEFE)
     assert obra.ver().dias == peor.dias
 
@@ -173,7 +173,7 @@ def test_el_jefe_simula_y_anota_desde_el_chat(obra):
     h = consultas.herramientas(JEFE, vistas, dueno)
     t = h["simular_imprevisto"][2](obra="boldos", tipo="falta", persona="Rosa", desde="2026-12-22", hasta="2026-12-24")
     assert "no se anotó nada" in t and obra.ver() == antes
-    assert "Suma" in h["anotar_imprevisto"][2](obra="boldos", tipo="parada", desde="2026-12-22", hasta="2026-12-24")
+    assert "*Grave*" in h["anotar_imprevisto"][2](obra="boldos", tipo="parada", desde="2026-12-22", hasta="2026-12-24")
     assert obra.ver().dias == antes.dias + 3
     obra.mandar("anular", de=JEFE)
     assert obra.ver() == antes
@@ -194,7 +194,7 @@ def test_elige_obra_y_las_preguntas_son_de_esa(obra):
     r = obra.mandar("Obras", de=JEFE)
     assert "¿Qué obra" in r[JEFE] and obra.botones[JEFE] == ["obra:boldos", "obra:aromos", "obra:central", "obra:"]
     r = obra.mandar("Los Aromos", de=JEFE, toca="obra:aromos")
-    assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "Lo último que avisaron" in r[JEFE]
+    assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "*Esta obra pierde plata*" in r[JEFE] and "Al partir" not in r[JEFE].split("*En números*")[1].split("al partir")[0]
     r = obra.mandar("¿cuánto puedo cobrar?", de=JEFE)
     assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "Boldos" not in r[JEFE]
     assert obra.mandar("¿cómo va Los Boldos?", de=JEFE)[JEFE].startswith("🟦 *LOS BOLDOS*")
@@ -209,7 +209,7 @@ def test_un_aviso_de_otra_obra_llega_igual_y_se_anula_con_su_boton(obra):
     obra.mandar("los aromos", de=JEFE)
     antes = obra.ver()
     r = obra.mandar("Se cortó la luz, parados hasta el miércoles", aviso("parada", hasta="2026-12-23", motivo="Se cortó la luz"))
-    assert r[JEFE].startswith("🟦 *LOS BOLDOS*\n*Luis Soto* avisó") and obra.botones[JEFE][0] == "obra:boldos"
+    assert r[JEFE].startswith("🟦 *LOS BOLDOS*\n🔴 *Grave*") and obra.botones[JEFE][0] == "obra:boldos"
     primero, cita = obra.botones[JEFE][1], f"wamid-{len(obra.salidas)}"
     # responder citando el aviso habla de Los Boldos, aunque esté en Los Aromos
     assert obra.mandar("¿cómo va?", de=JEFE, cita=cita)[JEFE].startswith("🟦")

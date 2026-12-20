@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ajustar, anotarImprevisto, quitarImprevisto, simular, useAccion, type T } from '../api'
 import { fechaCorta, pct, pesos, plural } from '../formato'
 import { entero } from './Cuadrilla'
-import { Etiqueta } from './Etiqueta'
+import { Icono } from './Icono'
 import { Dialogo } from './ui'
 
 const dias = (n: number) => plural(Math.abs(n), 'día', 'días')
@@ -18,6 +18,7 @@ export function Estimacion({ o }: { o: T['Obra'] }) {
         <div className="flex flex-wrap gap-2.5"><Costos o={o} /><Anotar o={o} /></div>
       </div>
 
+      {e.evaluacion && <Significa e={e.evaluacion} className="border-b border-linea px-6 py-4 max-sm:px-4" />}
       <div className="grid grid-cols-2 max-md:grid-cols-1">
         <div className="border-r border-linea px-6 py-5 max-md:border-r-0 max-md:border-b max-sm:px-4">
           <h3>Cuándo terminan</h3>
@@ -28,7 +29,7 @@ export function Estimacion({ o }: { o: T['Obra'] }) {
           </> : <p className="mt-2">{o.faltan_m2 > 0 ? 'Así la obra no termina. Anota en Cuadrilla cuánto instala cada maestro.' : 'La instalación está terminada.'}</p>}
         </div>
         <div className="px-6 py-5 max-sm:px-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3>{d && d.utilidad < 0 ? 'Cuánto perderías' : 'Cuánto ganarías'}</h3>{d && <Estado d={d} />}</div>
+          <h3>{d && d.utilidad < 0 ? 'Cuánto perderías' : 'Cuánto ganarías'}</h3>
           {d ? <>
             <p className={`cifra mt-2 text-cifra ${d.utilidad < 0 ? 'text-bloqueado' : ''}`}>{pesos(Math.abs(d.utilidad))}</p>
             <p className="mt-1">{d.utilidad >= 0 && <>Es el <strong>{pct(d.margen)}</strong> del contrato. </>}Al partir esperabas ganar {pesos(d.plan)}, el {pct(d.plan_margen)}.</p>
@@ -83,10 +84,17 @@ function Efecto({ dias: n, plata }: { dias: number | null; plata: number | null 
   )
 }
 
-function Estado({ d }: { d: T['Dinero'] }) {
-  if (d.utilidad < 0) return <Etiqueta tono="bloqueado" icono="alto">Pierdes plata</Etiqueta>
-  if (d.margen < d.plan_margen - 1) return <Etiqueta tono="respaldo" icono="reloj">Ganas menos</Etiqueta>
-  return <Etiqueta tono="listo" icono="check">{d.margen > d.plan_margen + 1 ? 'Ganas más' : 'Se mantiene'}</Etiqueta>
+const NIVEL = { rojo: { tono: 'bloqueado', icono: 'alto', fondo: 'bg-bloqueado-c' }, amarillo: { tono: 'respaldo', icono: 'reloj', fondo: 'bg-respaldo-c' }, verde: { tono: 'listo', icono: 'check', fondo: 'bg-listo-c' } } as const
+
+/** Qué significa la cifra para esta obra. Las palabras las decide el servidor, igual que en WhatsApp. */
+function Significa({ e, className = '' }: { e: T['Evaluacion']; className?: string }) {
+  const n = NIVEL[e.nivel]
+  return (
+    <div className={`flex gap-3 ${n.fondo} ${className}`}>
+      <Icono n={n.icono} className="mt-0.5 size-5" />
+      <p><strong>{e.titulo}.</strong> {e.detalle}</p>
+    </div>
+  )
 }
 
 type Tipo = T['ImprevistoEntrada']['tipo']
@@ -159,6 +167,7 @@ function Anotar({ o }: { o: T['Obra'] }) {
             {typeof vista === 'string' ? <p className="text-bloqueado">{vista}</p> : vista ? <>
               <p>Terminarían el <strong>{fechaCorta(vista.despues)}</strong>{vista.despues === vista.antes ? ', igual que ahora' : `, en vez del ${fechaCorta(vista.antes)}`}. {vista.dias === 0 ? 'No suma días de trabajo.' : <><strong>{dias(vista.dias)} de trabajo</strong> {vista.dias > 0 ? 'más' : 'menos'}.</>}</p>
               {vista.plata !== null && vista.utilidad !== null && <p className="mt-1">{vista.plata === 0 ? 'Tu ganancia no cambia.' : <>{vista.plata < 0 ? 'Te cuesta' : 'Ganas'} <strong>{pesos(Math.abs(vista.plata))}</strong>{vista.plata > 0 && ' más'}. Quedarías {vista.utilidad < 0 ? 'perdiendo' : 'ganando'} {pesos(Math.abs(vista.utilidad))}.</>}</p>}
+              {vista.evaluacion && <Significa e={vista.evaluacion} className="mt-3 px-4 py-3" />}
               {tipo === 'cancha' && vista.dias === 0 && <p className="mt-1 text-acero-2">Pueden seguir en los otros departamentos.</p>}
               {conFin && !hasta && tipo !== 'refuerzo' && <p className="mt-1 text-acero-2">Sin último día, se cuenta hasta hoy y va subiendo hasta que lo resuelvas.</p>}
             </> : <p className="text-acero-2">{completo ? 'Calculando…' : 'Completa los datos para ver cuánto te cuesta.'}</p>}

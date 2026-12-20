@@ -130,6 +130,7 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     except Exception:
         log.warning("No se pudo interpretar el reporte %s", msg_id)
         lectura = None
+    antes = panel.previo(plan) if notificar else None
     motivo = obras.aplicar(msg_id, lectura)
     if motivo == "Fuera de alcance":
         return False
@@ -138,7 +139,7 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
         await whatsapp.enviar_texto(telefono, panel.para_maestro(plan, motivo, lectura, cambio))
     if not notificar or not permitido(plan.responsable):
         return True
-    aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio)
+    aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio, antes)
     if aviso:
         await panel.enviar_al_dueno(plan, aviso, cambio)
         return True

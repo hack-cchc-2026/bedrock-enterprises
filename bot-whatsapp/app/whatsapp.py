@@ -62,15 +62,22 @@ async def enviar_opciones(telefono: str, texto: str, botones=(), lista=(), boton
     if panel.registrar_salida(telefono, f"{texto}\n\n{nombres}" if nombres else texto):
         return ""
     solo = {"type": "text", "text": {"body": texto[:4096], "preview_url": False}}
-    if not (botones or lista) or len(texto) > 1024:  # tope de Meta para mensajes con opciones
+    if not (botones or lista):
         return await _enviar(telefono, solo)
+    if len(texto) > 1024:  # tope de Meta para mensajes con opciones: los botones van aparte
+        enviado = await _enviar(telefono, solo)
+        texto = "¿Qué quieres hacer?"
+    else:
+        enviado = None
     accion = {"buttons": [{"type": "reply", "reply": {"id": i, "title": t[:20]}} for i, t in botones[:3]]} if botones else {
         "button": boton[:20], "sections": [{"title": "Tus obras", "rows": [
             {"id": i, "title": t[:24], "description": d[:72]} for i, t, d in lista[:10]]}]}
     con_opciones = {"type": "interactive", "interactive": {
         "type": "button" if botones else "list", "body": {"text": texto}, "action": accion}}
-    enviado = await _enviar(telefono, con_opciones)
-    return enviado if enviado is not None else await _enviar(telefono, solo)
+    opciones = await _enviar(telefono, con_opciones)
+    if enviado is not None:
+        return enviado
+    return opciones if opciones is not None else await _enviar(telefono, solo)
 
 
 async def _enviar(telefono: str, contenido: dict, responder_a: str | None = None) -> str | None:

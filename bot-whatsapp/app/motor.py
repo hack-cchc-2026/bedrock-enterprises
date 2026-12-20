@@ -214,8 +214,9 @@ def estimar(o: Obra) -> Estimacion:
         if sin:
             e.impactos[x.id] = (e.ahora.dias - sin.dias, e.ahora.utilidad - sin.utilidad)
     if sum(o.quedan.values()) > 0:
-        d = o.ultimo + UN_DIA
-        while not se_trabaja(o, d):
+        # El próximo día en que sí se podría avanzar: uno ya parado no cuesta más por pararlo de nuevo
+        d, tope = o.ultimo + UN_DIA, o.ultimo + 400 * UN_DIA
+        while d < tope and not (se_trabaja(o, d) and _disponibles(o, o.imprevistos, d, o.quedan)):
             d += UN_DIA
         parado = correr(o, (*o.imprevistos, Imprevisto("parado", "parada", d, d)), factor)
         e.dia_parado = e.ahora.utilidad - parado.utilidad if parado else None

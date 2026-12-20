@@ -224,6 +224,13 @@ class GastoObra(BaseModel):
     cantidad: int
 
 
+class Evaluacion(BaseModel):
+    """Qué significa para esa obra."""
+    nivel: Literal["rojo", "amarillo", "verde"]
+    titulo: str
+    detalle: str
+
+
 class Dinero(BaseModel):
     """Todo sin IVA, para la obra completa."""
     ingreso: int
@@ -271,6 +278,7 @@ class Estimacion(BaseModel):
     m2_usado: float
     dias_con_avance: int
     dinero: Dinero | None
+    evaluacion: Evaluacion | None
     faltan: list[str]
     avisos: list[str]
     parametros: Parametros
@@ -283,6 +291,7 @@ class Simulacion(BaseModel):
     dias: int
     plata: int | None
     utilidad: int | None
+    evaluacion: Evaluacion | None
 
 
 class Integrante(BaseModel):

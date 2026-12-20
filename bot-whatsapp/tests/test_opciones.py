@@ -47,6 +47,6 @@ def test_si_meta_rechaza_los_botones_llega_el_texto(meta):
     assert mandar("Aviso", botones=[("a", "A")]) is None
 
 
-def test_un_aviso_largo_va_sin_botones(meta):
+def test_un_aviso_largo_lleva_los_botones_aparte(meta):
     mandar("x" * 1100, botones=[("a", "A")])
-    assert [x["type"] for x in meta[0]] == ["text"]
+    assert [x["type"] for x in meta[0]] == ["text", "interactive"]

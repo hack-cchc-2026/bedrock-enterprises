@@ -3,7 +3,7 @@ import logging
 import re
 
 from .. import config, db, extractor, obras
-from . import acciones, base, consultas, datos, imprevistos
+from . import acciones, base, consultas, datos, estimacion, imprevistos
 
 log = logging.getLogger("panel")
 
@@ -163,44 +163,47 @@ def _respuesta(plan, motivo, lectura) -> str:
 
 
 # --- Avisos al dueño ------------------------------------------------------
-def _como_va(v) -> str:
-    t = f"La obra va en {base.numero(round(v.avance))}%."
-    if v.listo:
-        t += f" Listo para cobrar: {base.pesos(v.listo)}."
-    if v.trabado:
-        lotes = [x.lote for x in v.lotes.values() if x.estado == "respaldo"]
-        t += (f"\nSin respaldo: {' y '.join(lotes)}. Cuando " + ("lo revises" if len(lotes) == 1 else "los revises")
-              + f" sumas {base.pesos(v.trabado)}.")
-    return t
+def previo(plan: obras.Plan) -> dict | None:
+    """Cómo estaba la obra antes del mensaje, para decir el antes y el ahora."""
+    v = datos.ver(plan)
+    return {"estimacion": estimacion.estimar(v), "avance": v.avance, "listo": v.listo} if v else None
 
 
 def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None,
-               cambio: dict | None = None) -> str | None:
+               cambio: dict | None = None, antes: dict | None = None) -> str | None:
     """None si la obra no tiene ficha en el panel: ahí sigue el resumen del piloto."""
     v = datos.ver(plan)
     if not v:
         return None
-    lineas = [f"*{datos.nombre(telefono)}* avisó:"]
-    if not motivo:
-        for a in lectura.avances:
-            x = v.lotes[a.departamento]
-            falta = base.numero(x.m2 * (100 - x.pct) / 100)
-            lineas.append(f"{x.lote} terminado" if x.pct == 100 else f"{x.lote} va en {x.pct}%, faltan {falta} m²")
-    elif datos.FRENADO in motivo:
-        lineas.append(f"Dice que terminó el {motivo.split()[0]}, pero ya se cobró en un corte anterior. Lo frené.")
-    elif not (lectura and lectura.incidencia.strip()):
-        lineas.append("No quedó claro. Le pregunté y no cambié nada." if motivo == "Información incompleta"
-                      else f"{motivo}. No cambié nada.")
-    if cambio and cambio["hechos"]:
-        lineas.append(imprevistos.al_dueno(cambio))
-        lineas.append("Si no es así, toca *Anular*.")
-        if not lectura.avances:
-            return "\n".join(lineas)
-    elif lectura and lectura.incidencia.strip():
-        lineas.append(f"Problema: {datos.primera_frase(lectura.incidencia)}")
+    quien, problema = datos.nombre(telefono), datos.primera_frase(lectura.incidencia) if lectura and lectura.incidencia.strip() else ""
+    if motivo:
+        if datos.FRENADO in motivo:
+            t = (f"🟡 *Cobro repetido, frenado*\n\n{quien} dice que terminó el {motivo.split()[0]}, pero ese ya se cobró. "
+                 "No lo sumé, para que no cobres dos veces lo mismo.")
+        elif motivo == "Información incompleta":
+            t = f"{quien} mandó un mensaje que no quedó claro. Ya le pregunté. No cambió nada."
+        else:
+            t = f"{quien} avisó algo que no calza: {motivo[0].lower()}{motivo[1:]}. No cambió nada."
+        return t + (f"\n\nTambién avisó un problema: {problema}." if problema else "")
+
+    r = {"v": v, "antes": antes["estimacion"] if antes else estimacion.estimar(v), "despues": estimacion.estimar(v),
+         "hechos": cambio["hechos"] if cambio else [], "tocados": cambio["tocados"] if cambio else set()}
+    que, num, hacer = [], [], []
+    for a in lectura.avances:
+        x = v.lotes[a.departamento]
+        que.append(f"{x.lote} terminado" if x.pct == 100 else
+                   f"{x.lote} va en {x.pct}%, faltan {base.numero(x.m2 * (100 - x.pct) / 100)} m²")
+    if problema and not r["hechos"]:
+        que.append(problema)
+    if lectura.avances and antes:
+        num.append(f"Avance: antes {base.numero(round(antes['avance']))}%, ahora *{base.numero(round(v.avance))}%*")
+        sin = [x for x in (v.lotes[a.departamento] for a in lectura.avances) if x.estado == "respaldo"]
+        if sin:
+            lotes = " y el ".join(x.lote for x in sin)
+            hacer.append(f"Revisa el {lotes}: con eso cobras {base.pesos(sum(x.vale for x in sin))} más en este corte.")
     if cambio and cambio["pregunta"]:
-        lineas.append(f"Le pregunté: {cambio['pregunta']}")
-    return "\n".join(lineas) + "\n\n" + _como_va(v)
+        hacer.append(f"Espera su respuesta. Le pregunté: «{cambio['pregunta']}»")
+    return imprevistos.aviso(quien, r, que, num, hacer, problema=bool(problema and not r["hechos"]))
 
 
 def aviso_foto(msg_id: str, telefono: str) -> tuple[obras.Plan, str] | None:
@@ -214,4 +217,6 @@ def aviso_foto(msg_id: str, telefono: str) -> tuple[obras.Plan, str] | None:
     lotes = [v.lotes[f["lote"]] for f in filas if v.lotes[f["lote"]].estado == "respaldo"]
     if not lotes:
         return None
-    return plan, (f"*{datos.nombre(telefono)}* mandó la foto del {' y del '.join(x.lote for x in lotes)}. Revísala en el panel: con eso sumas {base.pesos(sum(x.vale for x in lotes))}.")
+    quien, cuales = datos.nombre(telefono), " y del ".join(x.lote for x in lotes)
+    return plan, (f"📷 *Foto por revisar*\n\n{quien} mandó la foto del {cuales}.\n\nSi está bien, apruébala en el panel: "
+                  f"cobras *{base.pesos(sum(x.vale for x in lotes))}* más en este corte.")

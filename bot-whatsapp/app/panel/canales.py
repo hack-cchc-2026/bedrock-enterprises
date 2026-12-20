@@ -76,20 +76,18 @@ def _de_cita(wamid: str | None) -> str | None:
 def _resumen(v) -> str:
     """Una línea de hasta 72 letras, que es lo que deja WhatsApp."""
     e = estimacion.estimar(v)
-    partes = []
-    if e.dinero:
-        partes.append(f"{'Ganas' if e.dinero.utilidad >= 0 else 'Pierdes'} {pesos(abs(e.dinero.utilidad))}")
-    if e.termino:
-        partes.append(f"Terminan el {e.termino.day} de {base.MESES[e.termino.month - 1]}")
-    return (". ".join(partes) or f"Va en {base.numero(round(v.avance))}%")[:72]
+    if not e.evaluacion:
+        return f"Va en {base.numero(round(v.avance))}%"
+    return (f"{estimacion.CIRCULO[e.evaluacion.nivel]} {e.evaluacion.titulo}. "
+            f"{'Ganas' if e.dinero.utilidad >= 0 else 'Pierdes'} {pesos(abs(e.dinero.utilidad))}")[:72]
 
 
 def menu(tel: str) -> dict:
     vistas = sorted(datos.mis_obras(tel), key=lambda v: COLORES.index(color(v.codigo)))
     filas = [(f"obra:{v.codigo}", f"{color(v.codigo)} {v.corto}"[:24], _resumen(v)) for v in vistas[:9]]
     if len(vistas) > 1:
-        filas.append(("obra:", "Todas mis obras", "Para preguntar por todas juntas"))
-    return {"texto": "¿Qué obra quieres ver? Los avisos urgentes te llegan igual, de cualquier obra.",
+        filas.append(("obra:", "Todas mis obras", "Cómo van todas juntas"))
+    return {"texto": "¿Qué obra quieres ver?",
             "lista": filas, "boton": "Elegir obra"}
 
 
@@ -100,26 +98,22 @@ def abrir(tel: str, codigo: str) -> dict:
         return menu(tel)
     _elegir(tel, codigo or None)
     if not v:
-        return {"texto": "Estás viendo *todas tus obras*.\n\n" + consultas._total(vistas),
+        lineas = [f"{titulo(x)}\n{_resumen(x)}" for x in sorted(vistas, key=lambda x: COLORES.index(color(x.codigo)))]
+        return {"texto": "*Tus obras*\n\n" + "\n\n".join(lineas) + "\n\n" + consultas._total(vistas),
                 "botones": [("menu", "Elegir una obra")]}
-    texto = f"{titulo(v)}\nAhora tus preguntas son de esta obra.\n\n{_como_va(v)}"
-    ultimos = datos.reportes(codigo)[:3]
-    if ultimos:
-        personas = datos.nombres()
-        texto += "\n\n*Lo último que avisaron*\n" + "\n".join(
-            f"{datos._quien(personas, r['telefono']).split()[0]}, {base.cuando(base.local(r['recibido']).date())}: "
-            f"«{r['original'][:90]}{'…' if len(r['original']) > 90 else ''}»" for r in ultimos)
-    return {"texto": texto, "botones": [("menu", "Cambiar de obra")] if len(vistas) > 1 else []}
-
-
-def _como_va(v) -> str:
-    e = estimacion.estimar(v)
-    t = f"Va en {base.numero(round(v.avance))}%."
-    if fin := estimacion.termino_dicho(e):
-        t += f" {fin[0].upper()}{fin[1:]}."
-    if d := e.dinero:
-        t += f"\n{'Ganarías' if d.utilidad >= 0 else 'Perderías'} cerca de {pesos(abs(d.utilidad))}."
-    return t + f"\nListo para cobrar: {pesos(v.listo)}."
+    e, partes = estimacion.estimar(v), [titulo(v)]
+    numeros = [f"Avance: *{base.numero(round(v.avance))}%*, a esta fecha debería ir en {base.numero(round(v.esperado))}%"]
+    if e.evaluacion:
+        x = e.evaluacion
+        partes[0] += f"\n{estimacion.CIRCULO[x.nivel]} *{x.titulo}*"
+        partes.append(" ".join(y for y in (x.detalle, estimacion.negocio(v, e.dinero.utilidad)) if y))
+        numeros.append(f"Ganancia: al partir {estimacion.gana(e.dinero.plan)}, hoy *{estimacion.gana(e.dinero.utilidad)}*")
+    if e.termino:
+        numeros.append(f"Término: contrato {estimacion.fecha(v.termino)}, hoy *{estimacion.fecha(e.termino)}*")
+    partes.append("*En números*\n" + "\n".join([*numeros, f"Listo para cobrar: *{pesos(v.listo)}*"]))
+    if pendientes := [t for t in datos.tareas(tel, [v]) if t.tipo not in ("atraso", "gasto")][:3]:
+        partes.append("*Por resolver*\n" + "\n".join(f"- {t.titulo}" for t in pendientes))
+    return {"texto": "\n\n".join(partes), "botones": [("menu", "Cambiar de obra")] if len(vistas) > 1 else []}
 
 
 def _es_dueno(tel: str) -> bool:

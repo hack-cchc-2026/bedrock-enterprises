@@ -5,7 +5,7 @@ import os
 from datetime import timedelta
 
 from .. import db, whatsapp
-from . import base, consultas, datos, es_demo
+from . import base, consultas, datos, es_demo, estimacion
 from .base import cuando, numero, pesos
 
 log = logging.getLogger("panel")
@@ -46,6 +46,17 @@ def texto_cierre(tel: str) -> str:
     return "\n".join(lineas)
 
 
+def _atraso(v) -> str:
+    e = estimacion.estimar(v)
+    t = f"🔴 *Va atrasada*\n\nLleva {numero(round(v.avance))}% y a esta fecha debería ir en {numero(round(v.esperado))}%."
+    if e.termino and e.desfase > 0:
+        t += f" Al ritmo que llevan termina el {estimacion.fecha(e.termino)}, {e.desfase} días tarde."
+    if e.evaluacion:
+        t += f"\n\n*Qué significa*\n{e.evaluacion.titulo}. {e.evaluacion.detalle}"
+    return t + (f"\n\n*Qué puedes hacer*\n- Para llegar a la fecha tendrían que hacer {numero(round(v.meta, 1))} m² por día. "
+                f"Hoy hacen unos {numero(e.m2_usado)}.")
+
+
 def pendientes(tel: str) -> list[tuple[str, str]]:
     ahora, hoy, vistas, salida = base.ahora(), base.hoy(), datos.mis_obras(tel), []
     if not vistas or not 8 <= ahora.hour < 22:
@@ -55,9 +66,7 @@ def pendientes(tel: str) -> list[tuple[str, str]]:
         desde = len(salida)
         if v.plazo == "atrasada":
             salida.append((f"{v.codigo}:atraso:{tel}:{v.termino}",
-                           f"*{v.nombre} va atrasada.* Lleva {numero(round(v.avance))}% y a esta fecha debería ir en "
-                           f"{numero(round(v.esperado))}%. Para terminar {cuando(v.termino)} hay que hacer "
-                           f"{numero(v.meta)} m² por día." + consultas.ritmo_dicho(v)))
+                           _atraso(v)))
         if v.fecha_corte - hoy == timedelta(1):
             salida.append((f"{v.codigo}:corte:{tel}:{v.fecha_corte}",
                            consultas._falta(v, True) + f"\nListo para cobrar: {pesos(v.listo)}."))
