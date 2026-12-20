@@ -68,7 +68,7 @@ def cargar(v, extra: dict | None = None):
         personas=tuple(motor.Persona(g["telefono"], g["m2_dia"] or 0, g["costo"] or 0, g["pago"] or "dia") for g in gente),
         imprevistos=tuple(motor.Imprevisto(
             str(f["id"]), f["tipo"], date.fromisoformat(f["desde"]), date.fromisoformat(f["hasta"]) if f["hasta"] else None,
-            f["persona"], frozenset(f["lotes"]), f["m2"] or 0, f["costo"] or 0) for f in filas),
+            f["persona"], frozenset(f["lotes"]), f["m2"] or 0, f["costo"] or 0, f.get("pago") or "dia") for f in filas),
         con_avance=frozenset(d for d, x in con_avance.items() if x > 0), sabado=bool(p["sabado"]),
         feriados=bool(p["feriados"]), gasto_dia=p["gasto_dia"] or 0, material_m2=p["material_m2"] or 0,
         multa_mil=multa, gastado=gastado)
@@ -93,6 +93,8 @@ def zona_dicha(todos, lotes: list[str]) -> str:
 
 
 def _titulo(f, gente, todos) -> str:
+    if f.get("grupo"):  # se movió entre obras: no es que haya faltado
+        return f["motivo"]
     quien = f["nombre"] or next((g["nombre"] for g in gente if g["telefono"] == f["persona"]), None) or "un maestro"
     return TITULO[f["tipo"]].format(quien=quien, zona=zona_dicha(todos, f["lotes"]), m2=base.numero(f["m2"] or 0))
 
@@ -121,7 +123,7 @@ def estimar(v) -> m.Estimacion:
         m2_usado=round(e.usado_dia, 1), dias_con_avance=len(o.con_avance), dinero=dinero, faltan=faltan, avisos=avisos,
         parametros=m.Parametros(**{k: p[k] for k in ("sabado", "feriados", "gasto_dia", "material_m2")}),
         imprevistos=[m.Imprevisto(
-            id=str(f["id"]), tipo=f["tipo"], titulo=_titulo(f, gente, v.plan.superficies), motivo=f["motivo"], desde=f["desde"], hasta=f["hasta"],
+            id=str(f["id"]), tipo=f["tipo"], titulo=_titulo(f, gente, v.plan.superficies), motivo="" if f.get("grupo") else f["motivo"], desde=f["desde"], hasta=f["hasta"],
             dias=e.impactos.get(str(f["id"]), (None,))[0],
             plata=e.impactos[str(f["id"])][1] if dinero and str(f["id"]) in e.impactos else None,
             se_quita=not str(f["id"]).startswith("f"),
@@ -195,8 +197,11 @@ def anotar(tel: str, codigo: str, d: m.ImprevistoEntrada) -> m.Hecho:
 def quitar(tel: str, codigo: str, id: int) -> m.Hecho:
     datos.mi_obra(tel, codigo)
     with db.conexion() as con:
-        if not con.execute("DELETE FROM imprevistos WHERE id=? AND obra=?", (id, codigo)).rowcount:
+        f = con.execute("SELECT grupo FROM imprevistos WHERE id=? AND obra=?", (id, codigo)).fetchone()
+        if not f:
             raise HTTPException(404, "No encontramos ese imprevisto")
+        # Mover a alguien son dos partes: si se quita una, vuelve todo
+        con.execute("DELETE FROM imprevistos WHERE id=? OR (grupo IS NOT NULL AND grupo=?)", (id, f["grupo"]))
     return m.Hecho(mensaje="Se quitó y se calculó todo de nuevo.")
 
 
@@ -224,6 +229,10 @@ def termino_dicho(e: m.Estimacion) -> str:
     return f"terminan cerca del {e.termino.day} de {base.MESES[e.termino.month - 1]}, " + (
         f"{d} día{'s' if d > 1 else ''} {'después' if e.desfase > 0 else 'antes'} de lo que dice el contrato" if d
         else "justo en la fecha del contrato")
+
+
+def n_dias(n: int) -> str:
+    return f"{n} día{'' if n == 1 else 's'}"
 
 
 def fecha(d: date) -> str:

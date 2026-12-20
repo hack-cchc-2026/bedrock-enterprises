@@ -203,7 +203,12 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
             hacer.append(f"Revisa el {lotes}: con eso cobras {base.pesos(sum(x.vale for x in sin))} más en este corte.")
     if cambio and cambio["pregunta"]:
         hacer.append(f"Espera su respuesta. Le pregunté: «{cambio['pregunta']}»")
-    return imprevistos.aviso(quien, r, que, num, hacer, problema=bool(problema and not r["hechos"]))
+    conviene = None
+    if r["hechos"] and (r["despues"].dias or 0) >= (r["antes"].dias or 0):  # algo se complicó
+        from . import recomendar
+        conviene = recomendar.para_aviso(plan.responsable, plan.codigo)
+        cambio["propuesta"] = conviene and conviene.id
+    return imprevistos.aviso(quien, r, que, num, hacer, conviene=conviene, problema=bool(problema and not r["hechos"]))
 
 
 def aviso_foto(msg_id: str, telefono: str) -> tuple[obras.Plan, str] | None:

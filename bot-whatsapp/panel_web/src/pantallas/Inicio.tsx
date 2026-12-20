@@ -1,5 +1,6 @@
 import { useDatos, type T } from '../api'
 import { Con } from '../componentes/Con'
+import { Conviene } from '../componentes/Conviene'
 import { MisObras } from '../componentes/FilaObra'
 import { Mensajes } from '../componentes/Mensajes'
 import { Plata } from '../componentes/Plata'
@@ -15,6 +16,7 @@ export function Inicio() {
           <h1>{saludo()}, {pila(i.dueno)}</h1>
           <p className="mt-1.5 mb-6 text-acero-2">{hoyHablado(i.hoy)}. {i.tareas.length ? `Tienes ${plural(i.tareas.length, 'cosa', 'cosas')} por resolver.` : 'No tienes nada por resolver.'}</p>
           <Plata trabado={i.trabado} listo={i.listo} esperando={i.esperando_pago} pagado={i.pagado} />
+          <Conviene />
           <div className="mt-6 grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1">
             <PorResolver tareas={i.tareas} />
             <section className="panel">

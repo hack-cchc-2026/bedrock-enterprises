@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import acceso, acciones, consultas, contrato, datos, demo, estimacion, push
+from . import acceso, acciones, consultas, contrato, datos, demo, estimacion, push, recomendar
 from . import modelos as m
 
 DIST = Path(__file__).resolve().parents[2] / "panel_web" / "dist"
@@ -72,6 +72,17 @@ def desactivar_push(tel: Dueno, destino: push.Destino):
 @api.get("/inicio", response_model=m.Inicio)
 def inicio(request: Request, tel: Dueno):
     return con_etag(request, datos.inicio(tel))
+
+
+@api.get("/recomendaciones", response_model=m.Recomendaciones)
+def recomendaciones(request: Request, tel: Dueno):
+    return con_etag(request, recomendar.panel(tel))
+
+
+@api.post("/recomendaciones/{id}/aplicar", response_model=m.Hecho, dependencies=ACCION)
+def aplicar_recomendacion(id: int, tel: Dueno):
+    recomendar.aplicar(tel, id)
+    return m.Hecho(mensaje="Cambio hecho. Las dos obras ya lo tienen en cuenta. Avísale a tu equipo.")
 
 
 @api.get("/obras/{codigo}", response_model=m.Obra)

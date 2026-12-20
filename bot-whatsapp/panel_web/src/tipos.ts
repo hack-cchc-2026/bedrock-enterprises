@@ -1057,6 +1057,36 @@ export interface components {
             parametros: components["schemas"]["Parametros"];
             imprevistos: components["schemas"]["Imprevisto"][];
         };
+        /** AntesDespues */
+        AntesDespues: {
+            obra: string;
+            antes: number;
+            despues: number;
+            /** Format: date */
+            termino_antes: string;
+            /** Format: date */
+            termino_despues: string;
+        };
+        /** Recomendacion */
+        Recomendacion: {
+            /** @description Para aplicarla. Vacío si la tiene que hacer el dueño, como pedir plazo */
+            id: number | null;
+            /** @enum {string} */
+            tipo: "mover" | "sabado" | "plazo";
+            que: string;
+            por: string;
+            /** @description Cuánto más gana el negocio completo */
+            mejora: number;
+            obras: components["schemas"]["AntesDespues"][];
+        };
+        /** Recomendaciones */
+        Recomendaciones: {
+            lista: components["schemas"]["Recomendacion"][];
+            /** @description Cuántas obras tienen todos sus costos anotados */
+            comparables: number;
+            /** @description Qué decir cuando no conviene mover nada */
+            nota: string;
+        };
         /** Simulacion */
         Simulacion: {
             /** Format: date */

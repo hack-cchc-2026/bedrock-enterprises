@@ -24,6 +24,12 @@ def dia(d: date) -> str:
     return {0: "hoy", 1: "mañana", -1: "ayer"}.get(n) or f"el {DIAS[d.weekday()]} {d.day} de {base.MESES[d.month - 1]}"
 
 
+def rango(desde: date, hasta: date) -> str:
+    if desde == hasta:
+        return dia(desde)
+    return f"desde {dia(desde)} hasta {dia(hasta)}".replace("desde el", "del").replace("hasta el", "al")
+
+
 # --- La pregunta que quedó pendiente --------------------------------------
 def pendiente(tel: str, tipo: str | None = None, dura=VIGENCIA) -> dict | None:
     with db.conexion() as con:
@@ -68,7 +74,9 @@ def _equipo(codigo: str) -> dict[str, str]:
     with db.conexion() as con:
         return {f["telefono"]: f["nombre"] or "" for f in con.execute(
             """SELECT e.telefono, p.nombre FROM equipo e LEFT JOIN personas p USING (telefono)
-               WHERE e.obra=? AND e.rol='maestro'""", (codigo,))}
+               WHERE e.obra=:o AND e.rol='maestro'
+               UNION SELECT persona, nombre FROM imprevistos WHERE obra=:o AND tipo='refuerzo' AND grupo IS NOT NULL
+                   AND desde<=:h AND hasta>=:h""", {"o": codigo, "h": base.hoy().isoformat()})}
 
 
 def abiertos(codigo: str) -> list[dict]:
@@ -284,7 +292,7 @@ def frase(f: dict, v) -> str:
         return f"{que}, {dia(desde)}"
     if not hasta:
         return f"{que}, desde {dia(desde)}" + ("" if f["tipo"] in motor_siguen() else ", sin fecha de término")
-    return f"{que}, desde {dia(desde)} hasta {dia(hasta)}".replace("desde el", "del").replace("hasta el", "al")
+    return f"{que}, {rango(desde, hasta)}"
 
 
 def motor_siguen():
@@ -367,7 +375,7 @@ def significa(a, d) -> tuple[str, str]:
     return f"{estimacion.CIRCULO[x.nivel]} *{x.titulo}*", x.detalle
 
 
-def que_hacer(r: dict) -> list[str]:
+def que_hacer(r: dict, hay_medida=False) -> list[str]:
     """Pasos concretos según lo que está abierto."""
     v, d, dias = r["v"], r["despues"], (r["despues"].dias or 0) - (r["antes"].dias or 0)
     hoy, lista = base.hoy().isoformat(), []
@@ -380,7 +388,7 @@ def que_hacer(r: dict) -> list[str]:
         libres = sorted((x for x in v.lotes.values() if x.pct < 100 and x.estado != "bloqueado" and x.lote not in cerrados),
                         key=lambda x: (-x.pct, x.lote))
         lista.append(f"Que sigan en el {' y el '.join(x.lote for x in libres[:2])}." if libres else
-                     "No queda otro departamento donde seguir: mueve a la cuadrilla a otra obra si puedes.")
+                     "No queda otro departamento donde seguir.")
         if dias > 0:
             lista.append("Pide más plazo a la constructora: la zona la entrega ella. Quedó anotado desde qué día falta.")
     if "material" in tipos and d.dinero and d.dinero.dia_parado:
@@ -389,7 +397,7 @@ def que_hacer(r: dict) -> list[str]:
         lista.append("Si la causa es de la constructora, pídele más plazo. Quedó anotado desde qué día.")
         if d.dinero and d.dinero.dia_parado and any(not f["hasta"] and f["desde"] <= hoy for f in nuevos):
             lista.append(f"Cada día que siga así te cuesta {pesos(d.dinero.dia_parado)}.")
-    if dias > 0 and tipos & {"falta", "renuncia"}:
+    if dias > 0 and not hay_medida and tipos & {"falta", "renuncia"}:
         with db.conexion() as con:
             m2 = sum(f[0] or 0 for p in nuevos if p["persona"] for f in con.execute(
                 "SELECT m2_dia FROM rendimientos WHERE obra=? AND telefono=?", (v.codigo, p["persona"])))
@@ -399,7 +407,7 @@ def que_hacer(r: dict) -> list[str]:
     return lista
 
 
-def aviso(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), problema=False) -> str:
+def aviso(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), problema=False, conviene=None) -> str:
     """El mensaje al dueño, siempre con la misma forma."""
     titulo, detalle = significa(r["antes"], r["despues"])
     if problema and titulo.startswith("🟢"):
@@ -408,7 +416,9 @@ def aviso(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), probl
               f"*Qué significa*\n{detalle}"]
     if n := [*extra_num, *numeros(r["v"], r["antes"], r["despues"])]:
         partes.append("*En números*\n" + "\n".join(n))
-    if h := [*que_hacer(r), *extra_hacer]:
+    if conviene:
+        partes.append(f"💡 *Lo que más te conviene*\n{conviene.que} {conviene.por}\nEn total ganas *{pesos(conviene.mejora)}* más.")
+    if h := [*que_hacer(r, bool(conviene)), *extra_hacer]:
         partes.append("*Qué puedes hacer*\n" + "\n".join(f"- {x}" for x in h))
     return "\n\n".join(partes)
 
@@ -445,7 +455,8 @@ def anular(tel: str, id_: int | None = None) -> str | None:
         d = p["datos"]
         if any(f["id"] > p["id"] and _tocados(f["datos"]) & _tocados(d) for f in filas):
             return "Después de ese aviso hubo otro cambio sobre lo mismo. Anula primero el más nuevo."
-        con.executemany("DELETE FROM imprevistos WHERE id=? AND obra=?", [(x, p["obra"]) for x in d["nuevos"]])
+        con.executemany("DELETE FROM imprevistos WHERE id=? AND obra IN (SELECT obra FROM equipo WHERE telefono=?"
+                        " AND rol='responsable')", [(x, tel) for x in d["nuevos"]])
         for f in d["antes"]:
             con.execute(f"INSERT OR REPLACE INTO imprevistos ({', '.join(f)}) VALUES ({', '.join('?' * len(f))})", tuple(f.values()))
         con.executemany("UPDATE frentes SET bloqueado=1 WHERE obra=? AND lote=?", [(p["obra"], x) for x in d["frentes"]])

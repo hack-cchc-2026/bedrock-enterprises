@@ -196,6 +196,9 @@ def herramientas(tel: str, vistas: list, dueno: bool) -> dict:
                 return f(plan, d) if plan else "Falta saber de qué obra."
             return correr
 
+        from . import recomendar
+        h["recomendar"] = ("Qué conviene hacer para ganar más entre todas sus obras: mover gente, sábados o pedir plazo. Ya está "
+                           "calculado", False, lambda **_: recomendar.para_chat(tel))
         h["simular_imprevisto"] = ("Cuántos días y cuánta plata costaría un imprevisto. No guarda nada", imprevistos.ESQUEMA,
                                    con_obra(lambda p, d: imprevistos.simular_chat(tel, p, d)))
         h["anotar_imprevisto"] = ("Anota un imprevisto y mueve la estimación", imprevistos.ESQUEMA,
@@ -277,6 +280,7 @@ async def _con_claude(texto, historial, h, vistas, dueno) -> str:
 
 
 TEMAS = [
+    (r"convien|recomiend|optimiz|que hago", "recomendar"),
     (r"gana|perd|rentab|utilidad|margen|imprevisto", "ganancia"),
     (r"contrato|multa|retencion|vano", "contrato"),
     (r"gast|boleta|compr", "gastos"),
@@ -301,7 +305,7 @@ def _por_palabras(texto, historial, h, vistas, dueno) -> str:
                              next(v for v in vistas if v.codigo == o).lotes), None)
         return h["ver_departamento"][2](departamento=lote[1], obra=obra)
     tema = next((n for patron, n in TEMAS if re.search(patron, limpio(texto))), "estado_obra" if obra else None)
-    if tema in ("cobro", "gastos", "contrato", "ganancia") and not dueno:
+    if tema in ("cobro", "gastos", "contrato", "ganancia", "recomendar") and not dueno:
         return "Los montos los ve tu jefe. Yo te puedo decir cómo va la obra y qué falta para el corte."
     if tema:
         t = h[tema][2](obra=obra)

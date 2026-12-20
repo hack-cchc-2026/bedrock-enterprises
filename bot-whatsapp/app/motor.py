@@ -59,6 +59,7 @@ class Imprevisto:
     lotes: frozenset = frozenset()
     m2: float = 0
     costo: int = 0
+    pago: str = "dia"     # solo en refuerzo
 
     def activo(self, d: date, hoy: date) -> bool:
         # Si nadie sabe cuándo termina, se cuenta hasta hoy: no se inventan días futuros
@@ -126,7 +127,7 @@ def _presentes(o: Obra, eventos, d) -> list[Persona]:
     activos = [e for e in eventos if e.activo(d, o.hoy)]
     fuera = {e.persona for e in activos if e.tipo in ("falta", "renuncia")}
     return [p for p in o.personas if p.id not in fuera] + [
-        Persona(e.id, e.m2, e.costo) for e in activos if e.tipo == "refuerzo"]
+        Persona(e.id, e.m2, e.costo, e.pago) for e in activos if e.tipo == "refuerzo"]
 
 
 def _disponibles(o: Obra, eventos, d, quedan) -> list[str]:

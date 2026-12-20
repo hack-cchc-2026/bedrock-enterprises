@@ -89,8 +89,20 @@ def importar(plan: Plan):
             )
 
 
+def _obra_de_hoy(con, telefono: str) -> str | None:
+    """Si el dueño lo movió unos días, sus mensajes son de la obra donde está trabajando."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='imprevistos'").fetchone():
+        return None  # piloto sin panel
+    from .panel import base
+    f = con.execute("""SELECT obra FROM imprevistos WHERE persona=:t AND tipo='refuerzo' AND grupo IS NOT NULL
+                       AND desde<=:h AND hasta>=:h ORDER BY id DESC""", {"t": telefono, "h": base.hoy().isoformat()}).fetchone()
+    return f[0] if f else None
+
+
 def asignaciones(telefono: str, rol: str) -> list[Plan]:
     with db.conexion() as con:
+        if rol == "maestro" and (hoy := _obra_de_hoy(con, telefono)):
+            return [Plan.model_validate_json(con.execute("SELECT plan FROM obras WHERE obra=?", (hoy,)).fetchone()[0])]
         return [Plan.model_validate_json(f[0]) for f in con.execute(
             """SELECT plan FROM obras JOIN equipo USING (obra)
                WHERE telefono=? AND rol=? ORDER BY obra""", (telefono, rol)
@@ -104,6 +116,8 @@ def recibir(con, msg_id, telefono, texto):
     )]
     if not codigos:
         return
+    if hoy := _obra_de_hoy(con, telefono):
+        codigos = [hoy]
     # «muro norte» o «el 202» no son identificadores de obra.
     menciones = set(re.findall(
         r"(?:^([a-z][a-z0-9_-]*)\s*[:,]|\bobra\s+([a-z][a-z0-9_-]*))", texto.lower()

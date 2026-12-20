@@ -159,6 +159,7 @@ export const esperar = (obra: string, p: T['Integrante'], nuevo: Pago): Accion =
 export const simular = (obra: string, d: T['ImprevistoEntrada']) => enviar<T['Simulacion']>(`/obras/${obra}/simular`, d)
 export const anotarImprevisto = (obra: string, d: T['ImprevistoEntrada']): Accion => ({ ruta: `/obras/${obra}/imprevistos`, cuerpo: d })
 export const quitarImprevisto = (obra: string, id: string): Accion => ({ ruta: `/obras/${obra}/imprevistos/${id}/quitar` })
+export const aplicarMedida = (id: number): Accion => ({ ruta: `/recomendaciones/${id}/aplicar` })
 export const ajustar = (o: T['Obra'], p: T['Parametros']): Accion =>
   ({ ruta: `/obras/${o.codigo}/parametros`, cuerpo: p, deshacer: { ruta: `/obras/${o.codigo}/parametros`, cuerpo: o.estimacion.parametros } })
 

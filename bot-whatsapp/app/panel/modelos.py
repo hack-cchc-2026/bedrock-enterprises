@@ -285,6 +285,29 @@ class Estimacion(BaseModel):
     imprevistos: list[Imprevisto]
 
 
+class AntesDespues(BaseModel):
+    obra: str
+    antes: int
+    despues: int
+    termino_antes: date
+    termino_despues: date
+
+
+class Recomendacion(BaseModel):
+    id: int | None = Field(description="Para aplicarla. Vacío si la tiene que hacer el dueño, como pedir plazo")
+    tipo: Literal["mover", "sabado", "plazo"]
+    que: str
+    por: str
+    mejora: int = Field(description="Cuánto más gana el negocio completo")
+    obras: list[AntesDespues]
+
+
+class Recomendaciones(BaseModel):
+    lista: list[Recomendacion]
+    comparables: int = Field(description="Cuántas obras tienen todos sus costos anotados")
+    nota: str = Field(description="Qué decir cuando no conviene mover nada")
+
+
 class Simulacion(BaseModel):
     antes: date
     despues: date

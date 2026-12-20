@@ -14,6 +14,7 @@ const TRAZOS = {
   caja: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
   atras: <path d="M15 5l-7 7 7 7" />,
   pregunta: <path d="M4 5h16v12h-9l-4 4v-4H4zM9.8 9.2a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .7-1 1.2M12 14.6v.1" />,
+  idea: <path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.9 1-1 1.5h-5c-.1-.5-.4-1-1-1.5z" />,
   audio: <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4" />,
 }
 export type NombreIcono = keyof typeof TRAZOS

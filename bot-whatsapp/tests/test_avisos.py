@@ -192,7 +192,7 @@ def test_no_toca_otras_obras(obra):
 # --- Un chat, separado por obra -------------------------------------------
 def test_elige_obra_y_las_preguntas_son_de_esa(obra):
     r = obra.mandar("Obras", de=JEFE)
-    assert "¿Qué obra" in r[JEFE] and obra.botones[JEFE] == ["obra:boldos", "obra:aromos", "obra:central", "obra:"]
+    assert "¿Qué obra" in r[JEFE] and obra.botones[JEFE] == ["obra:boldos", "obra:aromos", "obra:central", "obra:", "conviene"]
     r = obra.mandar("Los Aromos", de=JEFE, toca="obra:aromos")
     assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "*Esta obra pierde plata*" in r[JEFE] and "Al partir" not in r[JEFE].split("*En números*")[1].split("al partir")[0]
     r = obra.mandar("¿cuánto puedo cobrar?", de=JEFE)
@@ -209,8 +209,8 @@ def test_un_aviso_de_otra_obra_llega_igual_y_se_anula_con_su_boton(obra):
     obra.mandar("los aromos", de=JEFE)
     antes = obra.ver()
     r = obra.mandar("Se cortó la luz, parados hasta el miércoles", aviso("parada", hasta="2026-12-23", motivo="Se cortó la luz"))
-    assert r[JEFE].startswith("🟦 *LOS BOLDOS*\n🔴 *Grave*") and obra.botones[JEFE][0] == "obra:boldos"
-    primero, cita = obra.botones[JEFE][1], f"wamid-{len(obra.salidas)}"
+    assert r[JEFE].startswith("🟦 *LOS BOLDOS*\n🔴 *Grave*") and "obra:boldos" in obra.botones[JEFE]
+    primero, cita = next(x for x in obra.botones[JEFE] if x.startswith("anular:")), f"wamid-{len(obra.salidas)}"
     # responder citando el aviso habla de Los Boldos, aunque esté en Los Aromos
     assert obra.mandar("¿cómo va?", de=JEFE, cita=cita)[JEFE].startswith("🟦")
     assert obra.mandar("¿cómo va?", de=JEFE)[JEFE].startswith("🟧")
@@ -224,7 +224,7 @@ def test_un_aviso_de_otra_obra_llega_igual_y_se_anula_con_su_boton(obra):
 
 def test_los_botones_revisan_permiso(obra):
     obra.mandar("No hay luz, parados", aviso("parada"))
-    boton, antes = obra.botones[JEFE][1], obra.ver()
+    boton, antes = next(x for x in obra.botones[JEFE] if x.startswith("anular:")), obra.ver()
     for toca in (boton, "obra:boldos", "menu", "obra:'; DROP TABLE obras"):
         assert "$" not in obra.mandar("x", de=LUIS, toca=toca)[LUIS]
     assert obra.ver() == antes

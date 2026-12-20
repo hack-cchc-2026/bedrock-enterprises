@@ -123,7 +123,7 @@ async def _procesar_mensaje(msg: dict, nombre: str | None):
     # --- El dueño tocó un botón o una obra de la lista ---
     if tipo == "interactive":
         tocado = msg["interactive"].get("button_reply") or msg["interactive"].get("list_reply") or {}
-        await enviar_menu(telefono, panel.toco(telefono, tocado.get("id", "")) or {"texto": mensajes.AYUDA})
+        await enviar_menu(telefono, await panel.toco(telefono, tocado.get("id", "")) or {"texto": mensajes.AYUDA})
         return
 
     # --- Comandos de texto ---

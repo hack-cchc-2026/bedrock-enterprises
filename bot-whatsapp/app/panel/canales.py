@@ -4,12 +4,15 @@ La obra elegida decide de qué hablan sus preguntas. Los avisos llegan siempre, 
 """
 import re
 
+from fastapi import HTTPException
+
 from .. import db, obras
-from . import base, consultas, datos, estimacion, imprevistos
+from . import base, consultas, datos, estimacion, imprevistos, recomendar
 from .base import pesos
 
 COLORES = "🟦🟧🟩🟪🟨🟫⬛"
 MENU = {"obras", "mis obras", "menu", "cambiar obra", "cambiar de obra", "hola", "buenas", "buenos dias", "buenas tardes", "buenas noches"}
+CONVIENE = re.compile(r"(que (me )?conviene( hacer)?|que (hago|puedo hacer|me recomiendas)|optimizar?|recomendacion(es)?)")
 TODAS = re.compile(r"\b(todas|total|cada obra|mis obras|las obras|otras obras)\b")
 
 
@@ -86,7 +89,8 @@ def menu(tel: str) -> dict:
     vistas = sorted(datos.mis_obras(tel), key=lambda v: COLORES.index(color(v.codigo)))
     filas = [(f"obra:{v.codigo}", f"{color(v.codigo)} {v.corto}"[:24], _resumen(v)) for v in vistas[:9]]
     if len(vistas) > 1:
-        filas.append(("obra:", "Todas mis obras", "Cómo van todas juntas"))
+        filas = [*filas[:8], ("obra:", "Todas mis obras", "Cómo van todas juntas"),
+                 ("conviene", "💡 ¿Qué me conviene?", "Cómo ganar más entre todas tus obras")]
     return {"texto": "¿Qué obra quieres ver?",
             "lista": filas, "boton": "Elegir obra"}
 
@@ -130,6 +134,8 @@ def comando(tel: str, texto: str) -> dict | None:
         return None
     if t in MENU:
         return menu(tel)
+    if CONVIENE.fullmatch(t):
+        return recomendar.mensaje(tel)
     if t in ("todas", "todas mis obras"):
         return abrir(tel, "")
     v = next((v for v in vistas if t in (v.codigo, consultas.limpio(v.corto), consultas.limpio(v.nombre))), None)
@@ -146,8 +152,23 @@ def toco(tel: str, id_: str) -> dict | None:
         return abrir(tel, id_[5:])
     if re.fullmatch(r"anular:\d{1,9}", id_):
         return {"texto": imprevistos.anular(tel, int(id_[7:])) or "Ese cambio ya no se puede anular."}
+    if id_ == "conviene":
+        return recomendar.mensaje(tel)
+    if re.fullmatch(r"hacer:\d{1,9}", id_):
+        try:
+            r = recomendar.aplicar(tel, int(id_[6:]))
+        except HTTPException as e:
+            return {"texto": e.detail, "botones": [("conviene", "¿Qué me conviene?")]}
+        return {"texto": r["texto"], "botones": [(f"avisar:{r['deshacer']}", "Avisarle al equipo"),
+                                                 (f"anular:{r['deshacer']}", "Anular")] if r["deshacer"] else []}
     return None
 
 
-def opciones_aviso(plan: obras.Plan, deshacer: int | None) -> list[tuple[str, str]]:
-    return [(f"obra:{plan.codigo}", "Ver obra")] + ([(f"anular:{deshacer}", "Anular")] if deshacer else [])
+async def avisar(tel: str, id_: str) -> dict | None:
+    if not _es_dueno(tel) or not re.fullmatch(r"avisar:\d{1,9}", id_):
+        return None
+    return {"texto": await recomendar.avisar_equipo(tel, int(id_[7:]))}
+
+
+def opciones_aviso(plan: obras.Plan, deshacer: int | None, propuesta: int | None = None) -> list[tuple[str, str]]:
+    return ([(f"hacer:{propuesta}", "Hacer ese cambio")] if propuesta else []) + [(f"obra:{plan.codigo}", "Ver obra")] + ([(f"anular:{deshacer}", "Anular")] if deshacer else [])

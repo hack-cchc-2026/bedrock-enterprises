@@ -58,10 +58,12 @@ def menu(telefono: str, texto: str) -> dict | None:
         return None
 
 
-def toco(telefono: str, id_: str) -> dict | None:
+async def toco(telefono: str, id_: str) -> dict | None:
     from . import canales
     try:
-        return canales.toco(telefono, id_)
+        if id_.startswith("avisar:"):
+            return await canales.avisar(telefono, id_)
+        return await asyncio.to_thread(canales.toco, telefono, id_)
     except Exception:
         log.exception("No se pudo atender el botón")
         return None
@@ -72,7 +74,8 @@ async def enviar_al_dueno(plan, texto: str, cambio: dict | None = None):
     from .. import whatsapp
     from . import canales
     wamid = await whatsapp.enviar_opciones(plan.responsable, canales.con_titulo(plan, texto),
-                                           botones=canales.opciones_aviso(plan, (cambio or {}).get("id")))
+                                           botones=canales.opciones_aviso(plan, (cambio or {}).get("id"),
+                                                                          (cambio or {}).get("propuesta")))
     if isinstance(wamid, str) and wamid:
         canales.recordar_mensaje(wamid, plan.codigo)
 
