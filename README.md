@@ -6,9 +6,13 @@ Una pyme de cerámica debe responder tres preguntas antes del corte. ¿Cuánto i
 
 En el [caso reproducible de Los Boldos](bot-whatsapp/tests/test_terreno.py), terminar el 202 y dejar el 204 a la mitad agrega **55 m² instalados**. El neto sigue en **CLP 420.525**. Cuando el responsable valida el respaldo del 202, sube a **CLP 623.025**. Esa diferencia de **CLP 202.500** explica por qué separamos el registro de avance, la aprobación de evidencia y la presentación del cobro.
 
-> **Alcance de la evidencia.** Documentamos [panel-bedrock en f09c3de](https://github.com/hack-cchc-2026/bedrock-enterprises/tree/f09c3de36fc90ef0be74836f3b9d7130cbf5d31d). Las obras, personas y transacciones de ejemplo son ficticias. Las pruebas verifican comportamiento del software. La literatura fundamenta el problema y las hipótesis de diseño. El efecto sobre tiempos, pagos y errores en obras chilenas queda por medir.
+### El problema, en una cifra
 
-[Demo](#demo-local) · [Evidencia científica](#evidencia-científica) · [Arquitectura](#arquitectura-y-control-de-errores) · [Cálculos](#avance-y-liquidación) · [Plazos](#ritmo-y-plazo) · [Frontend](#decisiones-de-frontend) · [Pruebas](#verificación-reproducible) · [Piloto](#cómo-evaluar-un-piloto)
+En Chile el sector construcción e ingeniería paga sus facturas en **48 días promedio**, contra un máximo legal de 30 ([Ranking de Pagadores de la Bolsa de Productos, julio 2025 a junio 2026](https://www.ex-ante.cl/negocios/estado-incumple-pago-30-dias/)). Ese reloj parte con la factura. Antes hay otra espera, que es la que atacamos: la pyme no puede facturar lo que no logra acreditar en el estado de pago. No encontramos una medición chilena de ese tramo. La medimos con el [piloto](#cómo-evaluar-un-piloto).
+
+> **Alcance de la evidencia.** Las obras, personas y transacciones de ejemplo son ficticias. Las pruebas verifican comportamiento del software. La literatura fundamenta el problema y las hipótesis de diseño. El efecto sobre tiempos, pagos y errores en obras chilenas queda por medir.
+
+[Demo](#demo-local) · [Evidencia científica](#evidencia-científica) · [Arquitectura](#arquitectura-y-control-de-errores) · [Cómo decide el agente](#cómo-decide-el-agente) · [Cálculos](#avance-y-liquidación) · [Plazos](#ritmo-y-plazo) · [Frontend](#decisiones-de-frontend) · [Pruebas](#verificación-reproducible) · [Piloto](#cómo-evaluar-un-piloto)
 
 ## Demo local
 
@@ -61,8 +65,13 @@ flowchart LR
     W --> I[Identidad y deduplicación]
     I --> T[Texto, transcripción o documento]
     T --> L[Extracción estructurada]
-    L --> V[Validación de obra y lote]
+    L --> S[Segunda lectura: anotar o preguntar]
+    S -->|falta algo| WA
+    S --> V[Validación de obra y lote]
     V --> DB[(SQLite)]
+    DB --> E[Motor de días y utilidad]
+    E --> O[Optimizador entre obras]
+    O --> WA
     T --> F[Archivos de evidencia]
     F --> DB
     DB --> D[Resumen y reglas de negocio]
@@ -87,14 +96,46 @@ El diagrama resume el flujo de datos. SQLite conserva referencias a archivos. La
 | [Consultas con herramientas](bot-whatsapp/app/panel/consultas.py) | El servidor determina el rol por teléfono y asignación, ofrece funciones de lectura y limita el bucle a cuatro vueltas. Contrato, cobros y gastos son herramientas del responsable. Se evita dar al modelo acceso SQL libre. | La redacción puede omitir o alterar una cifra. La vista calculada y el detalle de lotes permiten cotejarla. Quien reportó hoy tampoco acredita asistencia. |
 | [Vigía](bot-whatsapp/app/panel/vigia.py) y [Web Push](bot-whatsapp/app/panel/push.py) | Separar avisos programados de cambios entrantes permite avisar de un corte aunque nadie escriba. El vigía opera entre las 08 y las 22 h de Chile, avisa del corte de mañana, del atraso, de bloqueos desde las 17 h si mañana es hábil y del cierre desde las 18 h. | Se inserta una clave única antes del envío. Esto reduce repeticiones, pero un fallo posterior puede dejar el aviso sin entregar. WhatsApp requiere `VIGIA=1` y conversación reciente. Push requiere permiso y suscripción. |
 
+### Cómo decide el agente
+
+La IA entiende y pregunta. El código calcula y valida. El dueño decide.
+
+1. **Clasifica.** Avance, problema, compra, consulta o conversación. Un mensaje puede traer un avance y una compra a la vez.
+2. **Lee** con un esquema tipado. Un plan («mañana terminamos el 203»), una negación, una pregunta o una noticia personal no son avance ni ausencia.
+3. **Calcula el efecto sin anotar.** El [motor](bot-whatsapp/app/motor.py) dice cuántos días movería la obra.
+4. **Relee antes de anotar.** [Otro llamado](bot-whatsapp/app/panel/revalidar.py) compara lo que dijo el maestro, lo que se entendió, el efecto y los departamentos disponibles. Elige anotar, anotar y preguntar, o solo preguntar. La pregunta la redacta según el caso. Si alguien dice «no tenemos dónde trabajar» y queda un departamento libre, pregunta por ese departamento.
+5. **El código tiene la última palabra.** No se anota un departamento que no existe aunque la IA diga que sí. La segunda lectura no recibe montos, así que no puede contárselos a un maestro. Después de dos preguntas sin aclarar, le pide al dueño que llame.
+
+**Corrección con rastro.** «Me equivoqué, era el 204» devuelve el 202 a como estaba y anota el 204, en un solo paso o ninguno. Solo vale sobre el último reporte de esa misma persona y si nadie revisó el respaldo. El mensaje original y los dos cambios quedan en la bitácora.
+
+**Respaldo comprobable.** El panel no deja aprobar «vi la foto» si no hay una foto guardada que se pueda abrir. Si el dueño revisó por otra vía, debe escribir cuál: número de acta, folio o quién lo vio en terreno.
+
+**Si la IA se cae.** El mensaje se guarda, el maestro y el dueño reciben la verdad, y el [vigía](bot-whatsapp/app/panel/vigia.py) lo procesa cuando vuelve, dentro de las 12 horas siguientes.
+
+### Evaluación del agente
+
+La [evaluación](bot-whatsapp/app/evaluar_completo.py) manda cada mensaje por el sistema completo, sobre una copia limpia de la obra, y compara **lo que quedó en la base** con lo esperado. Hay dos juegos de 50 mensajes, escritos antes de corregir el agente. El de [ajuste](bot-whatsapp/evaluacion/mensajes_ajuste.json) sirvió para encontrar fallas. El [cerrado](bot-whatsapp/evaluacion/mensajes_cerrados.json) se reserva para medir una sola vez.
+
+| Corrida con `claude-sonnet-5-5` | Aciertos | Datos falsos anotados | Preguntas innecesarias | Mediana |
+|---|---:|---:|---:|---:|
+| Juego de ajuste, antes de corregir | 43 de 50 | 2 | 4 de 20 | 3,8 s |
+| Juego de ajuste, después de corregir | 50 de 50 | 0 | 0 de 20 | 3,7 s |
+| Juego cerrado | pendiente | pendiente | pendiente | pendiente |
+
+El 50 de 50 no estima el desempeño futuro, porque las correcciones se hicieron mirando esos mensajes. Como piso, no hacer nada acierta 24 de 50: en muchos casos lo correcto es no anotar. Los mensajes los redactó un asistente de IA imitando el habla de obra. Falta repetir la medición con mensajes de maestros reales y con audio.
+
+```bash
+cd bot-whatsapp && python -m app.evaluar_completo evaluacion/mensajes_cerrados.json
+```
+
 ### Qué puede cambiar el sistema
 
 1. **Identidad.** [El webhook](bot-whatsapp/app/whatsapp.py) verifica HMAC-SHA256 cuando se configura `WHATSAPP_APP_SECRET`. Sin secreto se omite la comprobación de firma y el flujo de terreno restringe el procesamiento. En operación hay que configurar también el número receptor y limitar remitentes. El ID de Meta evita volver a procesar el mismo evento.
 2. **Asignación y validación.** [`obras.py`](bot-whatsapp/app/obras.py) exige un plan autorizado. Con varias obras se requiere una referencia inequívoca. Cada lectura admite hasta 40 avances con porcentajes enteros de 0 a 100. Un departamento repetido, ausente del texto, ajeno al contrato o ya reconocido invalida el conjunto. Un parte claro puede registrar solo una incidencia.
 3. **Escritura atómica.** `aplicar` usa `BEGIN IMMEDIATE`, comprueba el reporte y valida todos sus lotes antes de modificarlos. Si falla la validación, guarda el motivo sin aplicar un subconjunto. Si otro ID repite el mismo porcentaje acumulado, el incremento físico es cero. Las dos defensas cubren reintentos de transporte y repeticiones de contenido.
-4. **Corrección.** Un maestro puede bajar un porcentaje si expresa una corrección, es autor del último reporte aceptado para ese lote y todavía no hay respaldo. El responsable puede [corregir desde el panel](bot-whatsapp/app/panel/acciones.py) dejando valor previo, nuevo, autor e incremento en bitácora. Debe retirar antes un respaldo activo. Los lotes anteriores o congelados quedan protegidos en el panel.
-5. **Evidencia.** Una foto puede asociarse por obra y departamento o, si falta el número, por el último pedido de foto de menos de 24 h. Ante varias obras candidatas se solicita aclaración. Validar requiere el 100 % y una referencia. El vínculo contextual requiere revisión humana porque una respuesta tardía puede corresponder a otro pedido.
-6. **Gastos.** El [extractor](bot-whatsapp/app/extractor.py) distingue documentos y compras dictadas. En [`datos.boletas`](bot-whatsapp/app/panel/datos.py), la primera boleta visible por RUT normalizado y folio sin ceros iniciales cuenta en el total. Las repetidas siguen visibles. Si falta parte de la clave no se deduplica por ese criterio. El tipo documental queda fuera de la clave, por lo que dos documentos distintos podrían coincidir. Las compras sin obra se muestran aparte y forman parte del total general.
+4. **Corrección.** Un maestro puede bajar un porcentaje, o cambiar el departamento, si expresa una corrección, es autor del último reporte aceptado para ese lote y todavía no hay respaldo. El responsable puede [corregir desde el panel](bot-whatsapp/app/panel/acciones.py) dejando valor previo, nuevo, autor e incremento en bitácora. Debe retirar antes un respaldo activo. Los lotes anteriores o congelados quedan protegidos en el panel.
+5. **Evidencia.** Una foto puede asociarse por obra y departamento o, si falta el número, por el último pedido de foto de menos de 24 h. Ante varias obras candidatas se solicita aclaración. Validar requiere el 100 % y una foto guardada, o una referencia escrita si se revisó por otra vía. El vínculo contextual requiere revisión humana porque una respuesta tardía puede corresponder a otro pedido.
+6. **Gastos.** El [extractor](bot-whatsapp/app/extractor.py) distingue documentos y compras dictadas o escritas. En [`datos.boletas`](bot-whatsapp/app/panel/datos.py), la primera boleta visible por RUT normalizado y folio sin ceros iniciales cuenta en el total. Las repetidas siguen visibles. Si falta parte de la clave no se deduplica por ese criterio. El tipo documental queda fuera de la clave, por lo que dos documentos distintos podrían coincidir. Las compras sin obra se muestran aparte y forman parte del total general.
 
 ### Qué significa aprobar
 
@@ -242,7 +283,8 @@ python -m pytest -q
 
 | Comprobación | Resultado y alcance |
 |---|---|
-| [Flujo](bot-whatsapp/tests/test_flujo.py), [terreno](bot-whatsapp/tests/test_terreno.py), [contrato](bot-whatsapp/tests/test_contrato.py), [cuadrilla](bot-whatsapp/tests/test_cuadrilla.py) y [motor](bot-whatsapp/tests/test_motor.py) | **74 pruebas aprobadas**, incluidas firma, reenvío, lectura simulada, reversión, aislamiento, contrato y fechas. Se instalaron las dependencias opcionales para ejecutar las pruebas de esquemas y audio. |
+| [Flujo](bot-whatsapp/tests/test_flujo.py), [terreno](bot-whatsapp/tests/test_terreno.py), [contrato](bot-whatsapp/tests/test_contrato.py), [cuadrilla](bot-whatsapp/tests/test_cuadrilla.py) y [motor](bot-whatsapp/tests/test_motor.py) | **130 pruebas aprobadas** y 1 omitida el 20 de diciembre, con la IA simulada. Cubren firma, reenvío, reversión, aislamiento, contrato, fechas, [imprevistos por chat](bot-whatsapp/tests/test_avisos.py), [recomendación entre obras](bot-whatsapp/tests/test_recomendar.py), [correcciones y compras escritas](bot-whatsapp/tests/test_mensajes.py) y [permisos](bot-whatsapp/tests/test_acceso.py). La prueba de Web Push necesita `pywebpush` y no se pudo ejecutar en ese entorno. |
+| [Demo sin red](bot-whatsapp/tests/test_sin_red.py) | Los 16 pasos corren sin claves y la prueba falla si algo intenta salir a internet. |
 | Demo por HTTP en proceso | **16 de 16 pasos** recorridos con `TestClient`. Se verificó estado final y neto del corte de Central. El guion prueba integración de la aplicación con datos simulados. |
 | Compilación y análisis estático | `tsc -b`, Vite y Oxlint terminaron correctamente. La compilación limpia produjo 467,99 kB de JS y 33,22 kB de CSS, equivalentes a 143,93 y 7,58 kB con gzip, sin fuentes. El resultado difiere del `dist` versionado en fuentes y archivos generados. Oxlint emitió dos advertencias sobre exportaciones en Cuadrilla y actualización de estado en un efecto de Estimación. Revisar la compilación que se desplegará. |
 | Comprobación aritmética adicional | En 1.212 combinaciones de lote y porcentaje entero, 924 fueron exactas y el máximo error absoluto fue 0,0048 m². Se verificaron 44.629 entradas de superficie para la función de liquidación de Los Boldos. |
@@ -311,7 +353,7 @@ Salida esperada de las dos líneas de diagnóstico.
 
 </details>
 
-Estos ensayos dejan pendientes la entrega real de WhatsApp y Push, la precisión de Claude y Whisper sobre mensajes nuevos, la interacción en navegadores y las pruebas de concurrencia. La proporción de pruebas aprobadas no estima la probabilidad de acierto en obra.
+Estos ensayos dejan pendientes la entrega de Push, la precisión de Whisper, el juego cerrado de la evaluación del agente, la interacción en navegadores y las pruebas de concurrencia. La proporción de pruebas aprobadas no estima la probabilidad de acierto en obra.
 
 ## Cómo evaluar un piloto
 
@@ -341,21 +383,24 @@ Para cuantificar incertidumbre, remuestrear obras completas en las comparaciones
 
 Seguir la [guía del bot](bot-whatsapp/README.md#con-obras-reales) para importar el plan con `app.bitacora importar` y registrar sus fechas con `app.panel.ficha`. Sin ficha, la obra no aparece en el panel. En producción desactivar `MODO_DEMO`. El [Dockerfile](Dockerfile) y [Railway](railway.json) esperan un servicio con almacenamiento persistente en `/data`. Respaldar de forma consistente la base y los adjuntos y probar la restauración.
 
-[El acceso](bot-whatsapp/app/panel/acceso.py) separa mediante firmas HMAC el enlace de 30 minutos de la sesión de siete días. La [cookie del panel](bot-whatsapp/app/panel/api.py) usa `HttpOnly`, `SameSite=Lax` y `Secure` bajo HTTPS. Los POST del panel requieren `X-Panel: 1`. La autorización se vuelve a comprobar en el servidor. Quien posea el enlace vigente puede usarlo, por lo que se deben evitar URL con tokens en registros compartidos.
+[El acceso](bot-whatsapp/app/panel/acceso.py) separa mediante firmas HMAC el enlace de 30 minutos de la sesión de siete días. La [cookie del panel](bot-whatsapp/app/panel/api.py) usa `HttpOnly`, `SameSite=Lax` y `Secure` bajo HTTPS. Los POST del panel requieren `X-Panel: 1`. La autorización se vuelve a comprobar en el servidor. Con `MODO_DEMO=1`, quien abre `/panel` sin sesión mira el panel de la demo y no puede cambiar nada. Se cierra con `PANEL_ABIERTO=0` y nunca ocurre fuera de la demo. Quien posea el enlace vigente puede usarlo, por lo que se deben evitar URL con tokens en registros compartidos.
 
 Antes de operar con datos reales, definir retención de audios, fotos, RUT, teléfonos y conversaciones, revisar el envío a proveedores externos y acordar revocación de accesos. Para contratos con partidas a precios distintos, pagos parciales por lote o liberación posterior de retenciones, ampliar el modelo y verificarlo con estados de pago conciliados.
 
 ## Avance de la hackathon y trazabilidad
 
+**Qué traíamos y qué construimos.** El repositorio partió el 17 de diciembre con un README de tres líneas (`0195b9f`). El primer archivo de código del producto entró el 19 de diciembre a las 15:53 (`f7f0b04`), dentro del evento. Todo lo propio está en ese historial. No es nuestro lo que listamos abajo en dependencias, ni las herramientas de desarrollo de [third_party](third_party/) y `.agents/`, que no forman parte del producto.
+
 La [rúbrica de main](https://github.com/hack-cchc-2026/bedrock-enterprises/blob/d6395f868121db76dfc53fdfa83773516aa2349a/rubrica.md) asigna 30 % al avance, 25 % a pertinencia, 25 % a decisiones técnicas y 20 % a valor de uso. El historial permite revisar estos hitos de la rama.
 
 | Evidencia en Git | Qué se puede inspeccionar |
 |---|---|
-| [0195b9f](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/0195b9f), 17 de diciembre | El README inicial identifica al equipo. La declaración formal de trabajo previo sigue pendiente de cotejo. El historial por sí solo no demuestra cuándo se desarrolló cada pieza. |
+| [0195b9f](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/0195b9f), 17 de diciembre | El README inicial identifica al equipo. Conviene cotejarlo con la declaración de trabajo previo entregada en el registro. |
 | [f7f0b04](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/f7f0b04), [657d0e2](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/657d0e2) y [a0e1a6e](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/a0e1a6e), 19 de diciembre | Bot de boletas, audio y conexión de los reportes con la bitácora y el borrador. |
 | [81ee358](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/81ee358) y [2044bf2](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/2044bf2), 19 de diciembre | API del panel, consultas, vigía, rediseño y simulación de la jornada. |
 | [f07c3d9](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/f07c3d9), [8faad2d](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/8faad2d), [ae76f6a](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/ae76f6a) y [d1ff5fe](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/d1ff5fe), 19 de diciembre | Versiones del contrato, ritmo, cuadrilla y notificaciones web. |
 | [7b17e61](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/7b17e61) y [f09c3de](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/f09c3de) | Simulación diaria de imprevistos, costes, utilidad e integración con el panel. |
+| [5af020d](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/5af020d), [e311cb5](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/e311cb5), [55353f6](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/55353f6), [d627b05](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/d627b05) y [b521646](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/b521646), 19 y 20 de diciembre | Optimización entre obras, avisos cortos con página de detalle, segunda lectura antes de anotar, respaldo comprobable y evaluación del agente. |
 
 **Autoría y dependencias.** El equipo desarrolló las reglas de obra, liquidación, bitácora, integración de canales, consultas, vigía y visualización por palmetas. Claude Code y Codex asistieron en desarrollo y documentación. Se integran Claude, Whisper, FastAPI, Pydantic, SQLite, React, React Router, Vite, Tailwind CSS, TanStack Query, Radix UI, Sonner, Barlow y Web Push. El repositorio incluye recursos de ECC en [third_party](third_party/).
 

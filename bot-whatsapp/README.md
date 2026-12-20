@@ -174,6 +174,10 @@ formulario. El avance puede llegar escrito, dictado o como foto:
 | Foto sin comentario | La lee como boleta. Si no lo es, pregunta de qué departamento es |
 | «corrijo: el 204 va en 40%» | Baja el avance si ese dato lo informó el mismo maestro y nadie revisó el respaldo |
 | «¿Cómo va el 204?» | Responde. No se registra como avance |
+| «Me equivoqué, era el 204» | Devuelve el anterior a como estaba y anota el correcto, con las mismas condiciones |
+| «Compré adhesivo por 40 lucas» | Registra el gasto declarado, escrito o dictado |
+| «Mañana terminamos el 203», «gracias jefe» | Conversa. No cambia ningún dato |
+| Algo que no se entiende o no calza | Pregunta una sola cosa, y lee la respuesta junto con lo anterior |
 | Boleta o compra dictada que nombra la obra | La asocia a esa obra. Avisa si RUT y folio ya estaban |
 
 Los teléfonos que no están en ninguna obra siguen usando solo la rendición de gastos.
@@ -277,6 +281,14 @@ Para sumar teléfonos reales a las obras de ejemplo:
 ```
 
 Volver a correrlo, o apretar «Reiniciar demo», borra solo las obras de ejemplo y los datos de teléfonos `000`.
+
+### Plan de contingencia para la demo
+
+1. **Falla WhatsApp o la IA:** `/panel/demo` recorre los 16 pasos con el mismo código y sin internet.
+2. **Falla la nube:** `MODO_DEMO=1 bash iniciar.sh` en un computador. No necesita claves.
+3. **Falla todo:** tener a mano la grabación.
+
+Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene saldo, si el token de WhatsApp vence y cuándo llegó el último mensaje. Reiniciar la demo desde `/panel/demo` deja las obras de ejemplo como al partir.
 
 ### Simular un día de obra
 
