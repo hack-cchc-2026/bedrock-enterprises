@@ -45,7 +45,7 @@ def cargar(v, extra: dict | None = None):
     # Un departamento bloqueado en el edificio es una zona sin cancha que sigue abierta
     filas += [{"id": f"f{x.lote}", "tipo": "cancha", "persona": None, "nombre": "", "lotes": [x.lote], "hasta": None,
                "desde": base.local(frentes[x.lote]["desde"]).date().isoformat(), "m2": None, "costo": None,
-               "motivo": x.motivo or ""} for x in v.lotes.values() if x.estado == "bloqueado"]
+               "motivo": x.motivo or "", "quien": None} for x in v.lotes.values() if x.estado == "bloqueado" and x.lote in frentes]
     con_avance = {}
     for r in datos.reportes(v.codigo):
         d = base.local(r["recibido"]).date()
@@ -108,7 +108,8 @@ def estimar(v) -> m.Estimacion:
             id=str(f["id"]), tipo=f["tipo"], titulo=_titulo(f, gente), motivo=f["motivo"], desde=f["desde"], hasta=f["hasta"],
             dias=e.impactos.get(str(f["id"]), (None,))[0],
             plata=e.impactos[str(f["id"])][1] if dinero and str(f["id"]) in e.impactos else None,
-            se_quita=not str(f["id"]).startswith("f")) for f in filas])
+            se_quita=not str(f["id"]).startswith("f"),
+            quien=datos.nombre(f["quien"]) if f["quien"] else None) for f in filas])
 
 
 # --- Lo que el dueño anota ------------------------------------------------
@@ -142,12 +143,18 @@ def _revisar(v, d: m.ImprevistoEntrada) -> dict:
 def simular(tel: str, codigo: str, d: m.ImprevistoEntrada) -> m.Simulacion:
     """Cuánto cambia la obra si pasa esto. No guarda nada."""
     v = datos.mi_obra(tel, codigo)
-    fila = _revisar(v, d)
+    s = comparar(v, _revisar(v, d))
+    if isinstance(s, str):
+        raise HTTPException(409, s)
+    return s
+
+
+def comparar(v, fila: dict) -> m.Simulacion | str:
     o, _, gente, p, _ = cargar(v)
     antes, (con, *_) = motor.estimar(o), cargar(v, fila)
     despues = motor.estimar(con)
     if not antes.ahora or not despues.ahora:
-        raise HTTPException(409, "Así la obra no termina: no queda nadie que instale.")
+        return "Así la obra no termina: no queda nadie que instale."
     dias, plata = despues.impactos["0"]
     con_plata = not _sin_dato(gente, p)
     return m.Simulacion(antes=antes.ahora.termino, despues=despues.ahora.termino, dias=dias,

@@ -75,6 +75,7 @@ def borrar(tel, endpoint):
 CAMBIOS = """
 WITH cambios(obra, prioridad) AS (
     SELECT obra, 1 FROM problemas WHERE mensaje=:id
+    UNION ALL SELECT obra, 1 FROM imprevistos WHERE mensaje=:id
     UNION ALL SELECT obra, 2 FROM reportes WHERE mensaje=:id AND incremento != 0
     UNION ALL SELECT obra, 3 FROM evidencias WHERE mensaje=:id
     UNION ALL SELECT e.obra, 4 FROM boletas b JOIN equipo e ON e.telefono=b.telefono

@@ -1,0 +1,445 @@
+"""De un mensaje a un cambio en la estimación.
+
+La IA solo propone (obras.Aviso). Aquí el código revisa que las personas, zonas y fechas existan, lo
+anota, vuelve a estimar y redacta: al maestro sin montos, al jefe con días y plata. Lo último se puede anular.
+"""
+import json
+import logging
+import re
+from datetime import date, timedelta
+
+from .. import db, obras
+from . import base, datos, estimacion
+from .base import numero, pesos
+
+log = logging.getLogger("panel")
+
+DIAS = "lunes martes miércoles jueves viernes sábado domingo".split()
+VIGENCIA = 12 * 3600  # segundos que se recuerda una pregunta
+UN_DIA = timedelta(1)
+
+
+def dia(d: date) -> str:
+    n = (d - base.hoy()).days
+    return {0: "hoy", 1: "mañana", -1: "ayer"}.get(n) or f"el {DIAS[d.weekday()]} {d.day} de {base.MESES[d.month - 1]}"
+
+
+# --- La pregunta que quedó pendiente --------------------------------------
+def pendiente(tel: str, tipo: str | None = None, dura=VIGENCIA) -> dict | None:
+    with db.conexion() as con:
+        f = con.execute("SELECT * FROM chat_pendiente WHERE telefono=?", (tel,)).fetchone()
+    if not f or (tipo and f["tipo"] != tipo) or (base.ahora() - base.local(f["creado_en"])).total_seconds() > dura:
+        return None
+    return {**f, "datos": json.loads(f["datos"])}
+
+
+def recordar(tel: str, tipo: str, obra: str | None, datos_: dict):
+    with db.conexion() as con:
+        con.execute("INSERT OR REPLACE INTO chat_pendiente VALUES (?, ?, ?, ?, ?)",
+                    (tel, tipo, obra, json.dumps(datos_, ensure_ascii=False), base.utc()))
+
+
+def olvidar(tel: str):
+    with db.conexion() as con:
+        con.execute("DELETE FROM chat_pendiente WHERE telefono=?", (tel,))
+
+
+def foto_pendiente(tel: str, texto: str) -> str | None:
+    """«202» después de «¿de qué departamento es la foto?»."""
+    p = pendiente(tel, "foto")
+    n = re.fullmatch(r"\W*(?:(?:es |era )?(?:del|de|el|la|depto\.?|departamento)\s+)*(\d{3,4})\W*", texto.strip().lower())
+    if not p or not n:
+        return None
+    from . import acciones
+    respuesta = acciones.guardar_evidencia(tel, p["datos"]["mensaje"], p["datos"]["archivo"], n[1])
+    if respuesta.startswith("Listo"):
+        olvidar(tel)
+    return respuesta
+
+
+# --- Lo que necesita la IA para entender «el piso 3» o «el miércoles» -----
+def calendario() -> str:
+    hoy = base.hoy()
+    return (f"Hoy es {DIAS[hoy.weekday()]} {hoy.isoformat()}. Próximos días: "
+            + ", ".join(f"{DIAS[(hoy + n * UN_DIA).weekday()]} {(hoy + n * UN_DIA).isoformat()}" for n in range(1, 8)) + ".")
+
+
+def _equipo(codigo: str) -> dict[str, str]:
+    with db.conexion() as con:
+        return {f["telefono"]: f["nombre"] or "" for f in con.execute(
+            """SELECT e.telefono, p.nombre FROM equipo e LEFT JOIN personas p USING (telefono)
+               WHERE e.obra=? AND e.rol='maestro'""", (codigo,))}
+
+
+def abiertos(codigo: str) -> list[dict]:
+    with db.conexion() as con:
+        return [{**f, "lotes": json.loads(f["lotes"])} for f in con.execute(
+            "SELECT * FROM imprevistos WHERE obra=? AND tipo IN ('falta','renuncia','cancha','material','parada')"
+            " AND (hasta IS NULL OR hasta>=?)", (codigo, base.hoy().isoformat()))]
+
+
+def contexto(plan: obras.Plan, tel: str) -> str:
+    pisos = {}
+    for lote in sorted(plan.superficies):
+        pisos.setdefault(lote[:-2] or "0", []).append(lote)
+    equipo = _equipo(plan.codigo)
+    t = (f"\n{calendario()}\nDepartamentos: " + "; ".join(f"piso {p}: {', '.join(x)}" for p, x in pisos.items())
+         + f".\nEscribe: {equipo.get(tel) or 'un maestro'}. Cuadrilla: {', '.join(x for x in equipo.values() if x)}.")
+    if activos := abiertos(plan.codigo):
+        t += "\nImprevistos abiertos: " + "; ".join(
+            f"{f['tipo']}" + (f" de {equipo.get(f['persona'], '')}" if f["persona"] else "")
+            + (f" en {', '.join(f['lotes'])}" if f["lotes"] else "") + (f" ({f['motivo']})" if f["motivo"] else "")
+            for f in activos) + "."
+    if p := pendiente(tel, "imprevisto"):
+        if p["obra"] == plan.codigo:
+            t += (f"\nCatena le acaba de preguntar: «{p['datos']['pregunta']}» por este imprevisto: "
+                  f"{json.dumps(p['datos']['aviso'], ensure_ascii=False)}. Si el mensaje responde eso, devuelve ese mismo "
+                  "imprevisto completo con el dato nuevo y estado claro. Si habla de otra cosa, ignora la pregunta.")
+    return t
+
+
+# --- Validar y anotar -----------------------------------------------------
+class Duda(Exception):
+    """Falta un dato. El texto es la pregunta para la persona."""
+
+
+def _fecha(texto: str | None) -> date | None:
+    try:
+        return date.fromisoformat(texto) if texto else None
+    except ValueError:
+        return None
+
+
+def _persona(v, quien: str, dicho: str) -> str:
+    equipo, limpio = _equipo(v.codigo), _limpio(dicho)
+    if limpio in ("yo", ""):
+        if quien in equipo:
+            return quien
+        raise Duda("¿De quién hablas?")
+    calzan = [t for t, n in equipo.items() if _limpio(n) == limpio or limpio.split()[0] == (_limpio(n).split() or [""])[0]]
+    if len(calzan) != 1:
+        nombres = ", ".join(n for n in equipo.values() if n)
+        raise Duda(f"No encuentro a «{dicho}» en esta obra. ¿Quién es? Están: {nombres}.")
+    return calzan[0]
+
+
+def _limpio(t):
+    from .consultas import limpio
+    return limpio(t).strip()
+
+
+def _zona(v, a: obras.Aviso, texto: str | None) -> list[str]:
+    lotes = sorted(set(a.departamentos))
+    if not lotes:
+        raise Duda("¿Qué departamentos no están disponibles?")
+    # La IA puede pasar «piso 3» a sus departamentos, pero no inventar uno que nadie nombró
+    if texto is not None and not re.search(r"\bpisos?\b", _limpio(texto)):
+        lotes = [x for x in lotes if datos.menciona(texto, x)]
+    if not lotes or not set(lotes) <= v.lotes.keys():
+        raise Duda(f"Uno de esos departamentos no está en {v.corto}. ¿Cuáles son?")
+    return [x for x in lotes if v.lotes[x].pct < 100]
+
+
+def _fila(v, quien: str, a: obras.Aviso, texto: str | None) -> dict | None:
+    """Los datos revisados. None si no hay nada que anotar."""
+    hoy = base.hoy()
+    desde, hasta = _fecha(a.desde) or hoy, _fecha(a.hasta)
+    if not v.inicio <= desde <= hoy + timedelta(120) or (hasta and not desde <= hasta <= hoy + timedelta(365)):
+        raise Duda("No me quedaron claras las fechas. ¿Desde qué día y hasta cuándo?")
+    f = {"tipo": a.tipo, "persona": None, "nombre": "", "lotes": [], "desde": desde.isoformat(),
+         "hasta": hasta and hasta.isoformat(), "m2": None, "costo": None, "motivo": a.motivo.strip()[:200]}
+    if a.tipo in ("falta", "renuncia"):
+        f["persona"] = _persona(v, quien, a.persona)
+        if a.tipo == "renuncia":
+            f["hasta"] = None
+        elif not hasta and not a.sin_fecha:
+            f["hasta"] = f["desde"]  # «mañana no puedo ir» es ese día
+    elif a.tipo == "cancha":
+        f["lotes"] = _zona(v, a, texto)
+        if not f["lotes"]:
+            return None
+    elif a.tipo == "material":
+        if a.detiene == "no":
+            return None
+        if a.detiene != "si":
+            raise Duda("¿Pueden seguir trabajando en otra cosa, o están parados por eso?")
+    elif a.tipo == "rehacer":
+        if not a.m2:
+            raise Duda("¿Cuántos m² hay que rehacer?")
+        total = sum(x.m2 for x in v.lotes.values())
+        if a.m2 > total:
+            raise Duda("Esos m² son más que toda la obra. ¿Cuántos hay que rehacer?")
+        f |= {"m2": a.m2, "hasta": f["desde"], "lotes": [x for x in a.departamentos if x in v.lotes]}
+    return f
+
+
+def _igual(f: dict, nueva: dict) -> bool:
+    return f["tipo"] == nueva["tipo"] and f["persona"] == nueva["persona"] and (
+        f["tipo"] != "cancha" or bool(set(f["lotes"]) & set(nueva["lotes"])))
+
+
+class Cambio:
+    """Escribe y recuerda cómo estaba todo, para poder anularlo."""
+
+    def __init__(self, con, v, quien, mensaje):
+        self.con, self.v, self.quien, self.mensaje = con, v, quien, mensaje
+        self.nuevos, self.antes, self.frentes, self.problemas = [], [], [], []
+
+    def crear(self, f, mensaje=None, quien=None) -> int:
+        id_ = self.con.execute(
+            """INSERT INTO imprevistos (obra, tipo, persona, nombre, lotes, desde, hasta, m2, costo, motivo, creado_en, mensaje, quien)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (self.v.codigo, f["tipo"], f["persona"], f["nombre"], json.dumps(f["lotes"]), f["desde"], f["hasta"], f["m2"],
+             f["costo"], f["motivo"], base.utc(), mensaje or self.mensaje, quien or self.quien)).lastrowid
+        self.nuevos.append(id_)
+        return id_
+
+    def guardar_antes(self, id_):
+        if id_ not in self.nuevos and all(x["id"] != id_ for x in self.antes):
+            self.antes.append(dict(self.con.execute("SELECT * FROM imprevistos WHERE id=?", (id_,)).fetchone()))
+
+    def poner(self, id_, **campos):
+        self.guardar_antes(id_)
+        self.con.execute(f"UPDATE imprevistos SET {', '.join(c + '=?' for c in campos)} WHERE id=?", (*campos.values(), id_))
+
+    def cerrar(self, f: dict, lotes: list[str] | None = None):
+        """Deja de contar desde hoy. Si solo se abrieron algunos departamentos, los otros siguen cerrados."""
+        ayer, hoy = (base.hoy() - UN_DIA).isoformat(), base.hoy().isoformat()
+        quedan = [x for x in f["lotes"] if x not in lotes] if lotes else []
+        if f["desde"] >= hoy:
+            self.guardar_antes(f["id"])
+            if quedan:
+                self.con.execute("UPDATE imprevistos SET lotes=? WHERE id=?", (json.dumps(quedan), f["id"]))
+            else:
+                self.con.execute("DELETE FROM imprevistos WHERE id=?", (f["id"],))
+        else:
+            self.poner(f["id"], hasta=ayer)
+            if quedan:
+                self.crear({**f, "lotes": quedan, "desde": hoy}, f["mensaje"], f["quien"])
+        if f["mensaje"] and not quedan:
+            for p in self.con.execute("SELECT id FROM problemas WHERE mensaje=? AND resuelto_en IS NULL", (f["mensaje"],)).fetchall():
+                self.problemas.append(p["id"])
+                self.con.execute("UPDATE problemas SET resuelto_en=?, resuelto_por=? WHERE id=?", (base.utc(), self.quien, p["id"]))
+
+    def desbloquear(self, lotes):
+        for x in lotes:
+            f = self.con.execute("SELECT * FROM frentes WHERE obra=? AND lote=? AND bloqueado=1", (self.v.codigo, x)).fetchone()
+            if f:
+                self.frentes.append(x)
+                self.con.execute("UPDATE frentes SET bloqueado=0 WHERE obra=? AND lote=?", (self.v.codigo, x))
+
+    def hubo(self):
+        return self.nuevos or self.antes or self.frentes
+
+    def datos(self):
+        return {"nuevos": self.nuevos, "antes": self.antes, "frentes": self.frentes, "problemas": self.problemas}
+
+
+def _aplicar_uno(c: Cambio, a: obras.Aviso, f: dict | None, activos: list[dict]) -> str | None:
+    """Devuelve qué pasó, en palabras. None si no cambió nada."""
+    v = c.v
+    if a.accion == "cerrar":
+        persona = f["persona"] if f else None
+        calzan = [x for x in activos if x["tipo"] == a.tipo and (not persona or x["persona"] == persona)
+                  and (a.tipo != "cancha" or not a.departamentos or set(x["lotes"]) & set(a.departamentos))]
+        for x in calzan:
+            c.cerrar(x, a.departamentos if a.tipo == "cancha" else None)
+        if a.tipo == "cancha":
+            antes = len(c.frentes)
+            c.desbloquear(a.departamentos or [])
+            if not calzan and len(c.frentes) == antes:
+                return None
+            return "Ya hay cancha" + (f" en {', '.join(sorted(a.departamentos))}" if a.departamentos else "")
+        if not calzan:
+            return None
+        return {"falta": "Vuelve {q}", "renuncia": "{q} sigue en la obra", "material": "Llegó el material",
+                "parada": "Se puede trabajar de nuevo"}.get(a.tipo, "Resuelto").format(q=datos.nombre(persona) if persona else "el maestro")
+    previo = next((x for x in activos if _igual(x, f)), None) if a.tipo != "rehacer" else None
+    if previo:  # lo mismo con más detalle, como «es hasta el miércoles»
+        lotes = sorted(set(previo["lotes"]) | set(f["lotes"]))
+        if (f["hasta"] or previo["hasta"], lotes) == (previo["hasta"], previo["lotes"]):
+            return None
+        c.poner(previo["id"], hasta=f["hasta"] or previo["hasta"], lotes=json.dumps(lotes))
+        f = {**previo, "hasta": f["hasta"] or previo["hasta"], "lotes": lotes}
+    else:
+        if f["tipo"] == "cancha":  # si el jefe ya los bloqueó y no hay fecha nueva, no se anotan dos veces
+            cerrados = {r[0] for r in c.con.execute("SELECT lote FROM frentes WHERE obra=? AND bloqueado=1", (v.codigo,))}
+            if not f["hasta"] and set(f["lotes"]) <= cerrados:
+                return None
+        c.crear(f)
+    return frase(f)
+
+
+def frase(f: dict) -> str:
+    que = estimacion.TITULO[f["tipo"]].format(
+        quien=f["nombre"] or (datos.nombre(f["persona"]) if f["persona"] else "un maestro"), zona=", ".join(f["lotes"]),
+        m2=numero(f["m2"] or 0))
+    if f["tipo"] in ("falta", "refuerzo"):
+        que = que.replace("Faltó", "No va").replace("Entró", "Entra")
+    desde, hasta = date.fromisoformat(f["desde"]), _fecha(f["hasta"])
+    if f["tipo"] == "rehacer":
+        return que
+    if hasta == desde:
+        return f"{que}, {dia(desde)}"
+    if not hasta:
+        return f"{que}, desde {dia(desde)}" + ("" if f["tipo"] in motor_siguen() else ", sin fecha de término")
+    return f"{que}, desde {dia(desde)} hasta {dia(hasta)}".replace("desde el", "del").replace("hasta el", "al")
+
+
+def motor_siguen():
+    from .. import motor
+    return motor.SIGUEN
+
+
+def registrar(plan: obras.Plan, quien: str, mensaje: str | None, avisos: list[obras.Aviso], texto: str | None = None):
+    """(qué cambió, pregunta, estimación antes y después, para anular). texto=None es el dueño desde el chat."""
+    v, hechos, pregunta = datos.ver(plan), [], None
+    if not v:
+        return None
+    antes, activos, listos = estimacion.estimar(v), abiertos(plan.codigo), []
+    previa = pendiente(quien, "imprevisto")
+    base_texto = None if texto is None else texto + " " + (previa["datos"]["texto"] if previa else "")
+    for a in avisos:
+        try:
+            if a.accion == "cerrar":
+                persona = {"persona": _persona(v, quien, a.persona)} if a.tipo in ("falta", "renuncia") else None
+                if a.tipo == "cancha" and not set(a.departamentos) <= v.lotes.keys():
+                    raise Duda(f"Uno de esos departamentos no está en {v.corto}. ¿Cuáles son?")
+                listos.append((a, persona))
+            elif f := _fila(v, quien, a, base_texto):
+                listos.append((a, f))
+        except Duda as e:
+            pregunta = pregunta or (str(e), a)
+    with db.conexion() as con:
+        con.execute("BEGIN IMMEDIATE")
+        c = Cambio(con, v, quien, mensaje)
+        for a, f in listos:
+            if hecho := _aplicar_uno(c, a, f, activos):
+                hechos.append(hecho)
+    if texto is not None:
+        if pregunta:
+            recordar(quien, "imprevisto", plan.codigo,
+                     {"pregunta": pregunta[0], "aviso": pregunta[1].model_dump(), "texto": (base_texto or "")[:1000]})
+        elif previa:
+            olvidar(quien)
+    v = datos.ver(plan)
+    return {"v": v, "hechos": hechos, "pregunta": pregunta[0] if pregunta else None, "antes": antes,
+            "despues": estimacion.estimar(v) if c.hubo() else antes, "deshacer": c.datos() if c.hubo() else None}
+
+
+# --- Lo que se le dice a cada uno -----------------------------------------
+def al_maestro(r: dict) -> str:
+    """Nunca lleva montos."""
+    lineas = [f"Anotado en *{r['v'].corto}*: {h}." for h in r["hechos"]]
+    if r["hechos"]:
+        lineas.append("Le avisé a tu jefe.")
+    if r["pregunta"]:
+        lineas.append(r["pregunta"])
+    return "\n".join(lineas)
+
+
+def al_dueno(r: dict) -> str:
+    """Qué pasó, cuánto cuesta y qué se puede hacer."""
+    a, d, v = r["antes"], r["despues"], r["v"]
+    lineas = [f"{h}." for h in r["hechos"]]
+    if not d.termino or not a.termino:
+        if v.faltan > 0 and not d.termino:
+            lineas.append("Así no queda nadie que instale y la obra no termina.")
+        return "\n".join(lineas)
+    dias = (d.dias or 0) - (a.dias or 0)
+    plata = d.dinero.utilidad - a.dinero.utilidad if d.dinero and a.dinero else None
+    fin = f"{d.termino.day} de {base.MESES[d.termino.month - 1]}"
+    if dias:
+        n = abs(dias)
+        t = f"{'Suma' if dias > 0 else 'Ahorra'} {n} día{'s' if n > 1 else ''} de trabajo: terminarían el {fin}"
+        t += f", en vez del {a.termino.day} de {base.MESES[a.termino.month - 1]}." if d.termino != a.termino else "."
+        lineas.append(t)
+    else:
+        lineas.append(f"Por ahora no suma días: terminarían el {fin}.")
+    if plata:
+        lineas.append(f"{'Te cuesta' if plata < 0 else 'Recuperas'} {pesos(abs(plata))}. Quedarías "
+                      f"{'ganando' if d.dinero.utilidad >= 0 else 'perdiendo'} {pesos(abs(d.dinero.utilidad))}.")
+    activos = abiertos(v.codigo)
+    detenida = any(f["tipo"] in ("parada", "material") and f["desde"] <= base.hoy().isoformat() for f in activos)
+    if detenida and any(not f["hasta"] for f in activos) and d.dinero and d.dinero.dia_parado:
+        lineas.append(f"Cada día de trabajo que siga así te cuesta {pesos(d.dinero.dia_parado)}.")
+    elif any(f["tipo"] == "cancha" for f in activos) and not detenida:
+        cerrados = {x for f in activos if f["tipo"] == "cancha" for x in f["lotes"]}
+        libres = [x.lote for x in v.lotes.values() if x.pct < 100 and x.estado != "bloqueado" and x.lote not in cerrados]
+        libres.sort(key=lambda x: (-v.lotes[x].pct, x))
+        lineas.append(f"Mientras tanto pueden seguir en {', '.join(libres[:4])}." if libres else
+                      "No les queda ningún otro departamento donde seguir.")
+    return "\n".join(lineas)
+
+
+# --- Anular lo último -----------------------------------------------------
+def anular(tel: str) -> str | None:
+    """Deshace el último cambio que se le avisó al dueño. None si no hay, o si después mandó una boleta."""
+    p = pendiente(tel, "anular", 24 * 3600)
+    if not p:
+        return None
+    with db.conexion() as con:
+        b = con.execute("SELECT max(recibido_en) FROM boletas WHERE telefono=? AND anulada=0", (tel,)).fetchone()[0]
+        if b and base.local(b) > base.local(p["creado_en"]):
+            return None
+        if not con.execute("SELECT 1 FROM equipo WHERE obra=? AND telefono=? AND rol='responsable'", (p["obra"], tel)).fetchone():
+            return None
+        d = p["datos"]
+        con.execute("BEGIN IMMEDIATE")
+        con.executemany("DELETE FROM imprevistos WHERE id=? AND obra=?", [(x, p["obra"]) for x in d["nuevos"]])
+        for f in d["antes"]:
+            con.execute(f"INSERT OR REPLACE INTO imprevistos ({', '.join(f)}) VALUES ({', '.join('?' * len(f))})", tuple(f.values()))
+        con.executemany("UPDATE frentes SET bloqueado=1 WHERE obra=? AND lote=?", [(p["obra"], x) for x in d["frentes"]])
+        con.executemany("UPDATE problemas SET resuelto_en=NULL, resuelto_por=NULL WHERE id=?", [(x,) for x in d["problemas"]])
+        con.execute("DELETE FROM chat_pendiente WHERE telefono=?", (tel,))
+    v = datos.ver(next(x for x in obras.asignaciones(tel, "responsable") if x.codigo == p["obra"]))
+    fin = estimacion.termino_dicho(estimacion.estimar(v))
+    return f"Anulé el último cambio de {v.corto}. La estimación volvió a como estaba" + (f": {fin}." if fin else ".")
+
+
+# --- Herramientas del dueño en el chat ------------------------------------
+ESQUEMA = {
+    "type": "object", "additionalProperties": False, "required": ["obra", "tipo"],
+    "properties": {
+        "obra": {"type": "string"},
+        "tipo": {"type": "string", "enum": ["falta", "renuncia", "cancha", "material", "parada", "rehacer"],
+                 "description": "falta: alguien no va unos días. renuncia: no sigue. cancha: zona no entregada. "
+                                "material: falta y están parados. parada: no se puede trabajar en la obra"},
+        "persona": {"type": "string", "description": "Nombre, en falta y renuncia"},
+        "departamentos": {"type": "array", "items": {"type": "string"}, "description": "En cancha. Un piso son todos sus departamentos"},
+        "desde": {"type": "string", "description": "AAAA-MM-DD. Si no lo dice, hoy"},
+        "hasta": {"type": "string", "description": "AAAA-MM-DD, último día afectado. No lo inventes"},
+        "m2": {"type": "number", "description": "En rehacer"},
+        "motivo": {"type": "string"}}}
+
+
+def _aviso(accion, d) -> obras.Aviso:
+    return obras.Aviso(accion=accion, tipo=d["tipo"], persona=d.get("persona", ""), departamentos=d.get("departamentos", []),
+                       desde=d.get("desde"), hasta=d.get("hasta"), m2=float(d["m2"]) if d.get("m2") else None,
+                       detiene="si", sin_fecha=not d.get("hasta") and d["tipo"] != "falta", motivo=d.get("motivo", "")[:200])
+
+
+def desde_chat(tel: str, accion: str, plan: obras.Plan, d: dict) -> str:
+    r = registrar(plan, tel, None, [_aviso(accion, d)])
+    if r["pregunta"]:
+        return f"No se anotó nada. Falta un dato: {r['pregunta']}"
+    if not r["deshacer"]:
+        return "Eso ya estaba así. No cambió nada."
+    recordar(tel, "anular", plan.codigo, r["deshacer"])
+    return al_dueno(r) + "\nSe puede deshacer escribiendo «anular»."
+
+
+def simular_chat(tel: str, plan: obras.Plan, d: dict) -> str:
+    v = datos.ver(plan)
+    try:
+        f = _fila(v, tel, _aviso("nuevo", d), None)
+    except Duda as e:
+        return f"Falta un dato: {e}"
+    if not f:
+        return "Eso no cambia la estimación."
+    s = estimacion.comparar(v, f)
+    if isinstance(s, str):
+        return s
+    t = f"Simulación en {v.corto}, no se anotó nada. {frase(f)}: {estimacion.efecto(s.dias, s.plata)}. " \
+        f"Terminarían el {s.despues.day} de {base.MESES[s.despues.month - 1]}, hoy es el {s.antes.day} de {base.MESES[s.antes.month - 1]}."
+    return t + (f" Quedaría {'ganando' if s.utilidad >= 0 else 'perdiendo'} {pesos(abs(s.utilidad))}." if s.utilidad is not None else "")

@@ -251,6 +251,7 @@ class Imprevisto(BaseModel):
     dias: int | None = Field(description="Días de trabajo que suma. Negativo es que ahorra")
     plata: int | None = Field(description="Cuánto mueve la ganancia. Negativo es pérdida")
     se_quita: bool
+    quien: str | None = Field(description="Quién lo avisó, si llegó por WhatsApp")
 
 
 class Parametros(BaseModel):

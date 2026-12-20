@@ -44,7 +44,7 @@ export function Estimacion({ o }: { o: T['Obra'] }) {
         {e.imprevistos.length ? (
           <ul className="mt-2 divide-y divide-linea">{e.imprevistos.map((x) => (
             <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-6 gap-y-1 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div><strong>{x.titulo}</strong><span className="block text-chico text-acero-2">{x.motivo && `${x.motivo.replace(/\.$/, '')}. `}{rango(x)}</span></div>
+              <div><strong>{x.titulo}</strong><span className="block text-chico text-acero-2">{x.motivo && `${x.motivo.replace(/\.$/, '')}. `}{rango(x)}{x.quien && `. Lo avisó ${x.quien} por WhatsApp`}</span></div>
               <Efecto dias={x.dias} plata={x.plata} />
               {x.se_quita ? <button type="button" className="min-h-[44px] min-w-[112px] text-right underline underline-offset-4 max-sm:col-start-1 max-sm:text-left" aria-label={`Quitar: ${x.titulo}`} disabled={accion.isPending} onClick={() => accion.mutate(quitarImprevisto(o.codigo, x.id))}>Quitar</button>
                 : <span className="min-w-[112px] text-right text-chico text-acero-2 max-sm:text-left">En el edificio</span>}

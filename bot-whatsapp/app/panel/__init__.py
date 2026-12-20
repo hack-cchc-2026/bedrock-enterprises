@@ -98,15 +98,63 @@ def anotar_boleta(telefono: str, id_boleta: int, texto: str | None) -> str:
         return ""
 
 
-def para_maestro(plan, motivo: str, lectura) -> str:
+def contexto(plan, telefono: str) -> str:
+    """Fechas, pisos, cuadrilla y pregunta pendiente, para que la IA entienda el mensaje."""
+    from . import imprevistos
+    try:
+        return imprevistos.contexto(plan, telefono)
+    except Exception:
+        log.exception("No se pudo armar el contexto")
+        return ""
+
+
+def anotar_imprevistos(plan, telefono: str, msg_id: str, texto: str, lectura) -> dict | None:
+    """Mueve la estimación. Si falla, el avance del mismo mensaje ya quedó anotado."""
+    if not lectura or not lectura.imprevistos:
+        return None
+    from . import imprevistos
+    try:
+        r = imprevistos.registrar(plan, telefono, msg_id, lectura.imprevistos, texto)
+        if r and r["deshacer"]:
+            imprevistos.recordar(plan.responsable, "anular", plan.codigo, r["deshacer"])
+        return r
+    except Exception:
+        log.exception("No se pudieron anotar los imprevistos de %s", msg_id)
+        return None
+
+
+def anular_imprevisto(telefono: str) -> str | None:
+    from . import imprevistos
+    try:
+        return imprevistos.anular(telefono)
+    except Exception:
+        log.exception("No se pudo anular el imprevisto")
+        return None
+
+
+def foto_pendiente(telefono: str, msg_id: str, texto: str) -> str | None:
+    """El número que faltaba para una foto que ya llegó."""
+    from .. import obras
+    from . import imprevistos
+    try:
+        respuesta = imprevistos.foto_pendiente(telefono, texto)
+        if respuesta and obras.pendiente(msg_id):  # no es un reporte de avance
+            obras.aplicar(msg_id, obras.Lectura(estado="otro", avances=[], incidencia=""))
+        return respuesta
+    except Exception:
+        log.exception("No se pudo completar la foto")
+        return None
+
+
+def para_maestro(plan, motivo: str, lectura, cambio=None) -> str:
     from . import entrada
-    return entrada.para_maestro(plan, motivo, lectura)
+    return entrada.para_maestro(plan, motivo, lectura, cambio)
 
 
-def para_dueno(plan, telefono: str, motivo: str, lectura) -> str | None:
+def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None) -> str | None:
     from . import entrada
     try:
-        return entrada.para_dueno(plan, telefono, motivo, lectura)
+        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio)
     except Exception:
         log.exception("No se pudo redactar el aviso al dueño")
         return None
@@ -120,6 +168,9 @@ async def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str
     from . import acciones
     try:
         respuesta = await asyncio.to_thread(acciones.guardar_evidencia, telefono, msg_id, archivo, texto)
+        if "¿De qué departamento es?" in respuesta:
+            from . import imprevistos
+            imprevistos.recordar(telefono, "foto", None, {"mensaje": msg_id, "archivo": archivo})
     except Exception:
         log.exception("No se pudo guardar la evidencia %s", msg_id)
         return "Recibí la foto, pero no pude guardarla. Mándamela de nuevo, por favor."

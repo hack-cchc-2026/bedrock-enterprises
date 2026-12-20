@@ -126,7 +126,8 @@ async def _procesar_mensaje(msg: dict, nombre: str | None):
         if texto == "resumen":
             await whatsapp.enviar_texto(telefono, mensajes.resumen(db.resumen_mes(telefono)))
         elif texto == "anular":
-            await whatsapp.enviar_texto(telefono, mensajes.anulada(db.anular_ultima(telefono)))
+            await whatsapp.enviar_texto(
+                telefono, panel.anular_imprevisto(telefono) or mensajes.anulada(db.anular_ultima(telefono)))
         else:
             await atender_obra(msg)
         return
@@ -178,8 +179,11 @@ async def _procesar_mensaje(msg: dict, nombre: str | None):
 
 async def atender_obra(msg: dict):
     """Reporte, comando o consulta de una obra. Da lo mismo si llegó escrito, dictado o junto a una foto."""
+    telefono = msg["from"]
+    if respuesta := panel.foto_pendiente(telefono, msg["id"], msg["text"]["body"]):
+        await whatsapp.enviar_texto(telefono, respuesta)
+        return
     if not await terreno.atender(msg):
-        telefono = msg["from"]
         await whatsapp.enviar_texto(telefono, await panel.responder(telefono, msg["text"]["body"]) or mensajes.AYUDA)
 
 

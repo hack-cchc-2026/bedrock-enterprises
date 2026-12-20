@@ -73,7 +73,11 @@ def ver(plan: obras.Plan):
         ficha = con.execute("SELECT * FROM ficha_obra WHERE obra=?", (plan.codigo,)).fetchone()
         if not ficha:
             return None
-        bloqueos = {f["lote"]: f["motivo"] for f in con.execute(
+        hoy_ = base.hoy().isoformat()
+        bloqueos = {x: f["motivo"] for f in con.execute(
+            """SELECT lotes, motivo FROM imprevistos WHERE obra=? AND tipo='cancha' AND desde<=?
+               AND (hasta IS NULL OR hasta>=?)""", (plan.codigo, hoy_, hoy_)) for x in json.loads(f["lotes"])}
+        bloqueos |= {f["lote"]: f["motivo"] for f in con.execute(
             "SELECT * FROM frentes WHERE obra=? AND bloqueado=1", (plan.codigo,))}
         cobro = con.execute("SELECT * FROM cobros WHERE obra=? AND corte=?",
                             (plan.codigo, plan.corte)).fetchone()

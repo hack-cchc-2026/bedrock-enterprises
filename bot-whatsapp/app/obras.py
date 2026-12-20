@@ -47,11 +47,27 @@ class Avance(BaseModel):
     porcentaje_acumulado: int = Field(ge=0, le=100)
 
 
+class Aviso(BaseModel):
+    """Algo que cambia la estimación. Es una propuesta de la IA: panel/imprevistos.py la revisa."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    accion: Literal["nuevo", "cerrar"] = Field(description="cerrar: se resolvió, llegó, volvió o ya se puede trabajar")
+    tipo: Literal["falta", "renuncia", "cancha", "material", "parada", "rehacer"]
+    persona: str = Field("", max_length=80, description="Solo en falta y renuncia. yo, si habla de sí mismo")
+    departamentos: list[Lote] = Field([], max_length=200, description="En cancha y rehacer")
+    desde: str | None = Field(None, description="AAAA-MM-DD, primer día afectado. null es hoy")
+    hasta: str | None = Field(None, description="AAAA-MM-DD, último día afectado. Si lo entregan el miércoles, es el martes")
+    sin_fecha: bool = Field(False, description="true si dice que no sabe hasta cuándo")
+    m2: float | None = Field(None, gt=0, description="Solo en rehacer, si lo dice")
+    detiene: Literal["si", "no", "no_se"] = Field("no_se", description="En material: si están parados por eso")
+    motivo: str = Field("", max_length=200, description="Por qué, con sus palabras y corto")
+
+
 class Lectura(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     estado: Literal["claro", "revisar", "otro"]
     avances: list[Avance] = Field(max_length=40)
     incidencia: str = Field(max_length=300)
+    imprevistos: list[Aviso] = Field([], max_length=6)
 
 
 def importar(plan: Plan):
@@ -144,7 +160,8 @@ def _puede_corregir(con, fila, lote):
 def _revisar(con, fila, lectura):
     if lectura.estado == "otro":
         return "Fuera de alcance"
-    if lectura.estado != "claro" or not (lectura.avances or lectura.incidencia.strip()):
+    if lectura.estado != "claro" or not (
+            lectura.avances or lectura.incidencia.strip() or lectura.imprevistos):
         return "Información incompleta"
     vistos = set()
     for item in lectura.avances:

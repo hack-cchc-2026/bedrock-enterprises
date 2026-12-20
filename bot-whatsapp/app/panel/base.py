@@ -30,7 +30,11 @@ CREATE TABLE IF NOT EXISTS parametros_obra (
 CREATE TABLE IF NOT EXISTS imprevistos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, obra TEXT NOT NULL REFERENCES obras, tipo TEXT NOT NULL,
     persona TEXT, nombre TEXT NOT NULL, lotes TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT,
-    m2 REAL, costo INTEGER, motivo TEXT NOT NULL, creado_en TEXT NOT NULL
+    m2 REAL, costo INTEGER, motivo TEXT NOT NULL, creado_en TEXT NOT NULL,
+    mensaje TEXT, quien TEXT             -- si llegó por WhatsApp
+);
+CREATE TABLE IF NOT EXISTS chat_pendiente (   -- lo último que Catena preguntó, o que se puede anular
+    telefono TEXT PRIMARY KEY, tipo TEXT NOT NULL, obra TEXT, datos TEXT NOT NULL, creado_en TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS personas (telefono TEXT PRIMARY KEY, nombre TEXT NOT NULL, oficio TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS frentes (
@@ -84,6 +88,9 @@ END;
 def iniciar():
     with db.conexion() as con:
         con.executescript(ESQUEMA)
+        if "mensaje" not in {f["name"] for f in con.execute("PRAGMA table_info(imprevistos)")}:
+            con.execute("ALTER TABLE imprevistos ADD COLUMN mensaje TEXT")
+            con.execute("ALTER TABLE imprevistos ADD COLUMN quien TEXT")
         if "costo" not in {f["name"] for f in con.execute("PRAGMA table_info(rendimientos)")}:  # bases anteriores
             con.execute("ALTER TABLE rendimientos ADD COLUMN costo INTEGER")
             con.execute("ALTER TABLE rendimientos ADD COLUMN pago TEXT NOT NULL DEFAULT 'dia'")

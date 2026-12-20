@@ -13,17 +13,28 @@ ni incrementos diarios en porcentajes. No confundas piso con departamento.
 Registra por separado el bloqueo o falta de materiales en incidencia (vacío si no hay).
 Si el avance, la obra o el departamento son ambiguos, hay una corrección o se habla
 sólo de un recinto dentro del lote, usa estado revisar. Usa otro para saludos o
-consultas sin reporte. Nunca valides respaldos ni autorices cobros."""
+consultas sin reporte. Nunca valides respaldos ni autorices cobros.
+
+En imprevistos pon lo que cambia quién trabaja, dónde o cuándo:
+- falta: alguien no va uno o varios días. renuncia: alguien no sigue en la obra.
+- cancha: una zona no está entregada o disponible. Un piso son todos sus departamentos.
+- material: falta material. detiene=si solo si dice que están parados, no si solo avisa que falta.
+- parada: no se puede trabajar en toda la obra, como lluvia, corte de luz o paro.
+- rehacer: hay que hacer de nuevo un trabajo.
+- accion=cerrar cuando cuenta que se resolvió: llegó el material, entregaron la zona, volvió la persona.
+Un mensaje que trae un imprevisto claro tiene estado claro aunque no traiga avance. No inventes fechas,
+personas ni m²: si no los dice, déjalos vacíos. Un atraso corto o una queja no es un imprevisto.
+En incidencia repite solo los de cancha, material, parada y rehacer. Al cerrar, déjala vacía."""
 
 
 AL_CORREGIR = """
 Este mensaje corrige un reporte anterior. Si dice el porcentaje correcto, usa ese valor con estado claro."""
 
 
-async def interpretar(texto: str, plan: obras.Plan) -> obras.Lectura:
+async def interpretar(texto: str, plan: obras.Plan, contexto: str = "") -> obras.Lectura:
     respuesta = await extractor._cliente_claude().messages.create(
-        model=config.CLAUDE_MODEL, max_tokens=1600,
-        system=f"{INSTRUCCIONES}\nÚnica obra asignada: {plan.nombre}."
+        model=config.CLAUDE_MODEL, max_tokens=3000,
+        system=f"{INSTRUCCIONES}\nÚnica obra asignada: {plan.nombre}.{contexto}"
                + (AL_CORREGIR if obras.CORRECCION.search(texto) else ""),
         tools=[{"name": "leer_reporte", "description": "Extraer un parte de terreno",
                 "input_schema": obras.Lectura.model_json_schema()}],
@@ -115,18 +126,19 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
         return True
 
     try:
-        lectura = await interpretar(texto, plan)
+        lectura = await interpretar(texto, plan, panel.contexto(plan, telefono))
     except Exception:
         log.warning("No se pudo interpretar el reporte %s", msg_id)
         lectura = None
     motivo = obras.aplicar(msg_id, lectura)
     if motivo == "Fuera de alcance":
         return False
+    cambio = panel.anotar_imprevistos(plan, telefono, msg_id, texto, lectura) if not motivo else None
     if notificar and telefono != plan.responsable:
-        await whatsapp.enviar_texto(telefono, panel.para_maestro(plan, motivo, lectura))
+        await whatsapp.enviar_texto(telefono, panel.para_maestro(plan, motivo, lectura, cambio))
     if not notificar or not permitido(plan.responsable):
         return True
-    aviso = panel.para_dueno(plan, telefono, motivo, lectura)
+    aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio)
     if aviso:
         await whatsapp.enviar_texto(plan.responsable, aviso)
         return True

@@ -1022,6 +1022,8 @@ export interface components {
             /** @description Cuánto mueve la ganancia. Negativo es pérdida */
             plata: number | null;
             se_quita: boolean;
+            /** @description Quién lo avisó, si llegó por WhatsApp */
+            quien: string | null;
         };
         /** Parametros */
         Parametros: {

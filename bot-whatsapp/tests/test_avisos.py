@@ -1,0 +1,179 @@
+"""Un aviso por WhatsApp mueve la estimación. Meta y Claude simulados; el resto es el sistema real."""
+import hashlib
+import hmac
+import json
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import config, db, extractor, main, whatsapp
+from app.panel import acciones, base, consultas, datos, imprevistos, modelos as m, sembrar
+
+JEFE, LUIS, ROSA = "56911111111", "56922222222", "00000000008"
+PISO3 = ["301", "302", "303", "304"]
+
+
+@pytest.fixture
+def obra(tmp_path, monkeypatch):
+    for k, x in dict(DB_PATH=str(tmp_path / "t.db"), ARCHIVOS_DIR=str(tmp_path), WHATSAPP_APP_SECRET="test",
+                     WHATSAPP_PHONE_NUMBER_ID="123", NUMEROS_PERMITIDOS=set(), TRANSCRIPCION="off").items():
+        monkeypatch.setattr(config, k, x)
+    monkeypatch.delenv("DEMO_EQUIPO", raising=False)
+    monkeypatch.delenv("MODO_DEMO", raising=False)
+    monkeypatch.setattr(base, "hoy", lambda: date(2026, 12, 21))  # lunes
+    salidas, sistemas, sigue = [], [], {}
+
+    async def enviar(destino, texto):
+        salidas.append((destino, texto))
+        return True
+
+    async def nada(*_):
+        pass
+
+    async def crear(**k):
+        sistemas.append(k["system"])
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", name="leer_reporte", input=sigue["lectura"])])
+
+    monkeypatch.setattr(whatsapp, "enviar_texto", enviar)
+    monkeypatch.setattr(whatsapp, "marcar_leido", nada)
+    monkeypatch.setattr(extractor, "_cliente_claude", lambda: SimpleNamespace(messages=SimpleNamespace(create=crear)))
+    with TestClient(main.app) as cliente:
+        sembrar.sembrar(JEFE, LUIS)
+        n = [0]
+
+        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1):
+            sigue["lectura"] = dict(estado=estado, incidencia=incidencia, imprevistos=list(avisos), avances=[
+                dict(departamento=x, porcentaje_acumulado=p) for x, p in avances])
+            n[0] += 1
+            msg = {"id": f"m{n[0]}", "type": "text", "from": de, "text": {"body": texto}}
+            cuerpo = json.dumps({"entry": [{"changes": [{"value": {
+                "messages": [msg], "metadata": {"phone_number_id": "123"}}}]}]}).encode()
+            antes = len(salidas)
+            for _ in range(repetir):
+                firma = hmac.new(b"test", cuerpo, hashlib.sha256).hexdigest()
+                assert cliente.post("/webhook", content=cuerpo, headers={"X-Hub-Signature-256": "sha256=" + firma}).status_code == 200
+            return {d: t for d, t in salidas[antes:]}
+
+        yield SimpleNamespace(mandar=mandar, sistemas=sistemas, ver=lambda: datos.obra(JEFE, "boldos").estimacion,
+                              obra=lambda: datos.obra(JEFE, "boldos"))
+
+
+def aviso(tipo, accion="nuevo", **k):
+    return {"tipo": tipo, "accion": accion, **k}
+
+
+def test_sin_cancha_mueve_el_edificio_avisa_y_se_anula(obra):
+    antes = obra.ver()
+    r = obra.mandar("No nos entregaron el piso 3, dicen que el miércoles",
+                    aviso("cancha", departamentos=PISO3, hasta="2026-12-22", motivo="No entregaron el piso 3"),
+                    incidencia="No entregaron el piso 3", repetir=2)
+    assert "$" not in r[LUIS] and "Le avisé a tu jefe" in r[LUIS]
+    assert "Por ahora no suma días" in r[JEFE] and "seguir en 202, 204" in r[JEFE] and "*anular*" in r[JEFE]
+    o = obra.obra()
+    assert [d.lote for d in o.departamentos if d.estado == "bloqueado"] == PISO3
+    x = o.estimacion.imprevistos[0]
+    assert len(o.estimacion.imprevistos) == len(antes.imprevistos) + 1 and x.quien == "Luis Soto"
+    assert "miércoles 2026-12-23" in obra.sistemas[0] and "piso 3: 301, 302, 303, 304" in obra.sistemas[0]
+    r = obra.mandar("anular", de=JEFE)
+    assert "Anulé" in r[JEFE] and obra.ver() == antes
+    assert "Anulé" not in obra.mandar("anular", de=JEFE)[JEFE]
+
+
+def test_falta_material_pregunta_y_la_respuesta_cierra_el_ciclo(obra):
+    antes = obra.ver()
+    r = obra.mandar("Se acabó el adhesivo", aviso("material", motivo="Se acabó el adhesivo"), incidencia="Se acabó el adhesivo")
+    assert "¿Pueden seguir trabajando" in r[LUIS] and obra.ver() == antes
+    r = obra.mandar("No, estamos parados. Llega el miércoles",
+                    aviso("material", detiene="si", hasta="2026-12-22", motivo="Se acabó el adhesivo"))
+    assert "Catena le acaba de preguntar" in obra.sistemas[-1]
+    assert "Suma 2 días" in r[JEFE] and "Te cuesta $" in r[JEFE] and "$" not in r[LUIS]
+    peor = obra.ver()
+    assert peor.dinero.utilidad < antes.dinero.utilidad and peor.dias == antes.dias + 2
+    r = obra.mandar("Ya llegó el adhesivo", aviso("material", "cerrar"))
+    assert "Recuperas" in r[JEFE] and obra.ver().termino == antes.termino
+    obra.mandar("anular", de=JEFE)
+    assert obra.ver().dias == peor.dias
+
+
+def test_un_maestro_que_no_va(obra):
+    antes = obra.ver()
+    r = obra.mandar("Mañana no puedo ir, tengo médico", aviso("falta", persona="yo", desde="2026-12-22", motivo="Médico"))
+    assert "No va Luis Soto, mañana" in r[JEFE]
+    assert obra.ver().termino >= antes.termino
+    r = obra.mandar("Al final sí puedo ir", aviso("falta", "cerrar", persona="yo"))
+    assert "Vuelve Luis Soto" in r[JEFE] and obra.ver().imprevistos == antes.imprevistos
+    r = obra.mandar("Rosa no sigue", aviso("renuncia", persona="Rosa"))
+    assert "Rosa Muñoz ya no sigue" in r[JEFE] and obra.ver().dias > antes.dias
+
+
+@pytest.mark.parametrize("texto, a, pregunta", [
+    ("No entregaron el 301", aviso("cancha", departamentos=["302"]), "¿Cuáles son?"),       # la IA inventó otro
+    ("No entregaron el 909", aviso("cancha", departamentos=["909"]), "no está en"),
+    ("Pancho no viene", aviso("falta", persona="Pancho"), "No encuentro a «Pancho»"),
+    ("Hay que rehacer el baño del 201", aviso("rehacer", departamentos=["201"]), "¿Cuántos m²"),
+    ("No se puede trabajar", aviso("parada", desde="2026-12-24", hasta="2026-12-22"), "fechas"),
+])
+def test_con_dudas_pregunta_y_no_cambia_nada(obra, texto, a, pregunta):
+    antes = obra.ver()
+    assert pregunta in obra.mandar(texto, a)[LUIS]
+    assert obra.ver() == antes
+
+
+def test_el_mismo_aviso_con_mas_detalle_no_se_duplica(obra):
+    n = len(obra.ver().imprevistos)
+    obra.mandar("Cortaron el agua, estamos parados", aviso("parada", motivo="Cortaron el agua"))
+    obra.mandar("Es hasta el miércoles", aviso("parada", hasta="2026-12-23"))
+    x = obra.ver().imprevistos
+    assert len(x) == n + 1 and x[0].hasta == date(2026, 12, 23) and x[0].motivo == "Cortaron el agua"
+    obra.mandar("Seguimos parados", aviso("parada"))
+    assert len(obra.ver().imprevistos) == n + 1
+
+
+def test_avance_e_imprevisto_en_el_mismo_mensaje(obra):
+    r = obra.mandar("Terminamos el 202 pero no hay luz, estamos parados", aviso("parada", motivo="No hay luz"),
+                    avances=[("202", 100)], incidencia="No hay luz")
+    assert "202: terminado" in r[LUIS] and "Obra detenida" in r[LUIS]
+    assert "202 terminado" in r[JEFE] and "Obra detenida" in r[JEFE]
+
+
+def test_si_el_jefe_resuelve_en_el_panel_deja_de_sumar(obra):
+    obra.mandar("Se cortó la luz, parados", aviso("parada", motivo="Se cortó la luz"), incidencia="Se cortó la luz")
+    acciones.resolver(JEFE, next(p.id for p in obra.obra().problemas if "luz" in p.texto), True)
+    assert all(x.motivo != "Se cortó la luz" for x in obra.ver().imprevistos)
+    obra.mandar("No entregaron el piso 3", aviso("cancha", departamentos=PISO3))
+    acciones.bloquear(JEFE, "boldos", "301", m.BloquearEntrada(bloqueado=False, motivo=""))
+    assert [d.lote for d in obra.obra().departamentos if d.estado == "bloqueado"] == PISO3[1:]
+
+
+def test_la_foto_sin_numero_recuerda_cual_era(obra, tmp_path):
+    (tmp_path / "f.jpg").write_bytes(b"x")
+    obra.mandar("Terminamos el 202", avances=[("202", 100)])
+    imprevistos.recordar(LUIS, "foto", None, {"mensaje": "foto1", "archivo": str(tmp_path / "f.jpg")})
+    leidos = len(obra.sistemas)
+    assert "guardé la foto del 202" in obra.mandar("es del 202")[LUIS]
+    assert len(obra.sistemas) == leidos and datos.evidencias("boldos")["202"]
+    assert imprevistos.pendiente(LUIS) is None
+
+
+def test_el_jefe_simula_y_anota_desde_el_chat(obra):
+    antes = obra.ver()
+    vistas, dueno = consultas.contexto(JEFE)
+    h = consultas.herramientas(JEFE, vistas, dueno)
+    t = h["simular_imprevisto"][2](obra="boldos", tipo="falta", persona="Rosa", desde="2026-12-22", hasta="2026-12-24")
+    assert "no se anotó nada" in t and obra.ver() == antes
+    assert "Suma" in h["anotar_imprevisto"][2](obra="boldos", tipo="parada", desde="2026-12-22", hasta="2026-12-24")
+    assert obra.ver().dias == antes.dias + 3
+    obra.mandar("anular", de=JEFE)
+    assert obra.ver() == antes
+    assert "Falta un dato" in h["anotar_imprevisto"][2](obra="boldos", tipo="falta", persona="Pancho")
+    assert "Falta saber" in h["anotar_imprevisto"][2](obra="ajena", tipo="parada")
+    vistas, dueno = consultas.contexto(LUIS)
+    assert "anotar_imprevisto" not in consultas.herramientas(LUIS, vistas, dueno)
+
+
+def test_no_toca_otras_obras(obra):
+    otras = [datos.obra(JEFE, c).estimacion for c in ("aromos", "central")]
+    obra.mandar("No hay luz, parados", aviso("parada"))
+    assert [datos.obra(JEFE, c).estimacion for c in ("aromos", "central")] == otras

@@ -1,4 +1,5 @@
 """Lo que el dueño puede cambiar. Nada de esto cobra ni le escribe a la constructora."""
+import json
 import logging
 import os
 import re
@@ -8,7 +9,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .. import config, db, obras, whatsapp
-from . import base, consultas, datos, es_demo
+from . import base, consultas, datos, es_demo, imprevistos
 from . import modelos as m
 
 log = logging.getLogger("panel")
@@ -87,6 +88,11 @@ def bloquear(tel: str, codigo: str, lote: str, d: m.BloquearEntrada) -> m.Hecho:
     with db.conexion() as con:
         con.execute("INSERT OR REPLACE INTO frentes VALUES (?, ?, ?, ?, ?)",
                     (codigo, lote, d.bloqueado, d.motivo.strip() or None, base.utc()))
+        if not d.bloqueado:  # también se abre lo que un maestro avisó por WhatsApp
+            c = imprevistos.Cambio(con, datos.mi_obra(tel, codigo), tel, None)
+            for f in imprevistos.abiertos(codigo):
+                if f["tipo"] == "cancha" and lote in f["lotes"]:
+                    c.cerrar(f, [lote])
     return m.Hecho(mensaje=f"El {lote} quedó marcado: no se puede trabajar." if d.bloqueado
                    else f"El {lote} se puede trabajar de nuevo.")
 
@@ -185,7 +191,7 @@ def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> s
         if pedido and (base.ahora() - base.local(pedido["creado_en"])).total_seconds() < 24 * 3600:
             candidatos = [(p, pedido["lote"]) for p in planes if p.codigo == pedido["obra"]]
     if not candidatos:
-        return "Me llegó la foto. ¿De qué departamento es? Mándamela de nuevo con el número, por ejemplo: «202»."
+        return "Me llegó la foto. ¿De qué departamento es? Respóndeme solo el número, por ejemplo: «202»."
     if len({p.codigo for p, _ in candidatos}) > 1:
         return "Me llegó la foto. ¿De qué obra es? Mándamela de nuevo con la obra y el número del departamento."
     cobrados = [lote for p, lote in candidatos if lote in p.anteriores]
@@ -203,6 +209,13 @@ def resolver(tel: str, id: int, resuelto: bool) -> m.Hecho:
             """UPDATE problemas SET resuelto_en=?, resuelto_por=? WHERE id=? AND obra IN
                (SELECT obra FROM equipo WHERE telefono=? AND rol='responsable')""",
             (base.utc() if resuelto else None, tel if resuelto else None, id, tel)).rowcount
+        # El imprevisto que nació del mismo mensaje deja de sumar días
+        f = con.execute("""SELECT i.*, p.obra AS o FROM problemas p JOIN imprevistos i ON i.mensaje=p.mensaje AND i.obra=p.obra
+                           WHERE p.id=? AND (i.hasta IS NULL OR i.hasta>=?) AND i.tipo!='rehacer'""",
+                        (id, base.hoy().isoformat())).fetchone() if hecho and resuelto else None
+        if f:
+            fila = {k: f[k] for k in f.keys() if k != "o"} | {"lotes": json.loads(f["lotes"])}
+            imprevistos.Cambio(con, datos.mi_obra(tel, f["o"]), tel, None).cerrar(fila)
     if not hecho:
         raise HTTPException(404, "No encontramos ese problema")
     return m.Hecho(mensaje="Problema resuelto." if resuelto else "El problema quedó abierto de nuevo.")

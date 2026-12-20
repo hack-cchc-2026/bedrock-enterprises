@@ -3,12 +3,13 @@ import logging
 import re
 
 from .. import config, db, extractor, obras
-from . import acciones, base, consultas, datos
+from . import acciones, base, consultas, datos, imprevistos
 
 log = logging.getLogger("panel")
 
 COMPRA = re.compile(r"\b(compr\w+|pag(ue|amos|o)|boleta|factura|vale|recibo|cost(o|aron)|lucas?|pesos|bencina|almuerzo)\b|\$")
 AVANCE = re.compile(r"\b(termin\w+|list[oa]s?|complet\w+|avan\w+|mitad|por ciento|instal\w+|dejamos|corrijo|falta\w*)\b|%")
+IMPREVISTO = re.compile(r"\b(cancha|entreg\w+|se acabo|no queda\w*|no hay|no (puedo|podemos|va|fue|llego|vino)|renunci\w+|rehacer|parad[oa]s?|cort(e|aron))\b")
 PREGUNTA = re.compile(r"\W*(como (va|van|vamos|esta|estan)|cuanto|cuantos|que (me |nos )?falta|quien|cuando)\b")
 
 
@@ -38,6 +39,9 @@ async def es_de_obra(telefono: str, texto: str) -> bool:
     if es_consulta(texto):
         return True
     compra, avance = COMPRA.search(t), AVANCE.search(t)
+    # «Se acabó el adhesivo, hay que comprar» no es una compra
+    if compra and not avance and IMPREVISTO.search(t):
+        avance = compra
     if bool(compra) != bool(avance):
         return bool(avance)
     if consultas.con_clave():
@@ -106,7 +110,14 @@ def anotar_boleta(telefono: str, id_boleta: int, texto: str | None) -> str:
 
 
 # --- Respuesta al maestro -------------------------------------------------
-def para_maestro(plan: obras.Plan, motivo: str, lectura: obras.Lectura | None) -> str:
+def para_maestro(plan: obras.Plan, motivo: str, lectura: obras.Lectura | None, cambio: dict | None = None) -> str:
+    extra = imprevistos.al_maestro(cambio) if cambio else ""
+    if extra and not lectura.avances:
+        if cambio["hechos"] or not lectura.incidencia.strip():
+            return extra
+        return f"Le avisé a tu jefe: {datos.primera_frase(lectura.incidencia)}.\n{extra}"
+    if extra:
+        return _respuesta(plan, motivo, lectura) + "\n\n" + extra
     if motivo and lectura and lectura.incidencia.strip():  # el problema sí queda abierto
         aviso = f"Le avisé a tu jefe: {datos.primera_frase(lectura.incidencia)}."
         return aviso + ("\n" + _respuesta(plan, motivo, lectura) if lectura.avances else "")
@@ -163,7 +174,8 @@ def _como_va(v) -> str:
     return t
 
 
-def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None) -> str | None:
+def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None,
+               cambio: dict | None = None) -> str | None:
     """None si la obra no tiene ficha en el panel: ahí sigue el resumen del piloto."""
     v = datos.ver(plan)
     if not v:
@@ -179,8 +191,15 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
     elif not (lectura and lectura.incidencia.strip()):
         lineas.append("No quedó claro. Le pregunté y no cambié nada." if motivo == "Información incompleta"
                       else f"{motivo}. No cambié nada.")
-    if lectura and lectura.incidencia.strip():
+    if cambio and cambio["hechos"]:
+        lineas.append(imprevistos.al_dueno(cambio))
+        lineas.append("Si no es así, responde *anular*.")
+        if not lectura.avances:
+            return "\n".join(lineas)
+    elif lectura and lectura.incidencia.strip():
         lineas.append(f"Problema: {datos.primera_frase(lectura.incidencia)}")
+    if cambio and cambio["pregunta"]:
+        lineas.append(f"Le pregunté: {cambio['pregunta']}")
     return "\n".join(lineas) + "\n\n" + _como_va(v)
 
 

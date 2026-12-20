@@ -1,5 +1,6 @@
 """Demo sin Meta (MODO_DEMO=1). Los mensajes simulados recorren el mismo camino que los reales."""
 import json
+from datetime import timedelta
 import logging
 import mimetypes
 import os
@@ -59,13 +60,13 @@ def iniciar():
 # --- Lectura sin Claude ---------------------------------------------------
 def _con_respaldo(original):
     """Si Claude no está, los mensajes simulados se leen con reglas. Los reales nunca."""
-    async def interpretar(texto, plan):
+    async def interpretar(texto, plan, contexto=""):
         global _claude_fallo
         if not _simulado.get():
-            return await original(texto, plan)
+            return await original(texto, plan, contexto)
         if consultas.con_clave():
             try:
-                lectura = await original(texto, plan)
+                lectura = await original(texto, plan, contexto)
                 _claude_fallo = False
                 return lectura
             except Exception as e:
@@ -73,7 +74,7 @@ def _con_respaldo(original):
                 log.warning("Claude no pudo leer el mensaje de la demo (%s): se usan reglas", type(e).__name__)
         if "lectura" in guion.get():
             return obras.Lectura.model_validate(guion.get()["lectura"])
-        return leer_con_reglas(texto)
+        return leer_con_reglas(texto, plan)
     interpretar.de_demo = True
     return interpretar
 
@@ -101,11 +102,33 @@ def _con_boleta(original):
     return analizar_boleta
 
 
-def leer_con_reglas(texto: str) -> obras.Lectura:
+def _imprevisto_con_reglas(t: str, plan) -> obras.Lectura | None:
+    lotes = re.findall(r"(?<!\d)\d{3,4}(?!\d)", t)
+    if piso := re.search(r"piso (\d)", t):
+        lotes = [x for x in plan.superficies if x[:-2] == piso[1]]
+    llego = re.search(r"\b(ya|por fin)\b", t) and not re.search(r"\bno\b", t)
+    if re.search(r"cancha|entreg", t) and lotes:
+        tipo = {"tipo": "cancha", "departamentos": sorted(lotes)}
+    elif re.search(r"no (puedo|voy a) (ir|poder)|no voy", t):
+        tipo = {"tipo": "falta", "persona": "yo"}
+        if "manana" in t:
+            tipo["desde"] = (base.hoy() + timedelta(1)).isoformat()
+    elif re.search(r"parad|no se puede trabajar|cortaron", t) or (llego and re.search(r"llego|volvio", t)):
+        tipo = {"tipo": "material" if re.search(r"adhesivo|material|ceramica|fragu", t) else "parada", "detiene": "si"}
+    else:
+        return None
+    nuevo = not llego
+    return obras.Lectura(estado="claro", avances=[], incidencia="", imprevistos=[
+        obras.Aviso(accion="nuevo" if nuevo else "cerrar", **tipo)])
+
+
+def leer_con_reglas(texto: str, plan=None) -> obras.Lectura:
     # ponytail: solo entiende frases como las de la demo; para lo demás está Claude
     t = consultas.limpio(texto)
     if "?" in texto or re.match(r"\s*(como|cuanto|que|quien|cuando) ", t):
         return obras.Lectura(estado="otro", avances=[], incidencia="")
+    if plan and not re.search(r"termin|mitad|%", t) and (imprevisto := _imprevisto_con_reglas(t, plan)):
+        return imprevisto
     falta = re.search(r"\b(falta\w*|no hay|no queda\w*|se acabo)\b[^.;\n]*", t)
     incidencia = texto[falta.start():falta.end()].strip() if falta and len(t) == len(texto) else ""
     if falta and not incidencia:  # limpio() cambió el largo: se busca en el original
