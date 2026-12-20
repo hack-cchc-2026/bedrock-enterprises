@@ -1,0 +1,238 @@
+"""Junta los datos de una obra, se los pasa al motor y los deja listos para el panel y WhatsApp."""
+import json
+from datetime import date, timedelta
+
+from fastapi import HTTPException
+
+from .. import db, motor
+from . import base, contrato, datos
+from . import modelos as m
+from .base import pesos
+
+TITULO = {"falta": "Faltó {quien}", "renuncia": "{quien} ya no sigue", "refuerzo": "Entró {quien}",
+          "cancha": "Sin cancha: {zona}", "material": "Faltó material", "parada": "Obra detenida",
+          "rehacer": "Rehacer {m2} m²"}
+# Costos ficticios de la demo. En dos obras los ceramistas van a trato, por m²; en la otra, todos por día
+PAGO_DEMO = {"Maestro ceramista": 42000, "Ceramista": 38000, "Ayudante": 26000, "Bodega y compras": 9000}
+TRATO_DEMO = {"boldos": 3500, "aromos": 3700}
+# gasto diario y materiales por m²
+OBRA_DEMO = {"boldos": (8000, 900), "aromos": (8000, 0), "central": (6000, 900)}
+# tipo, desde y hasta en días desde el inicio, motivo
+IMPREVISTOS_DEMO = {"boldos": ("material", 6, 7, "No llegó el adhesivo"),
+                    "aromos": ("parada", 9, 12, "La constructora cerró la torre por un corte de agua")}
+
+
+def _parametros(con, codigo) -> dict:
+    f = con.execute("SELECT * FROM parametros_obra WHERE obra=?", (codigo,)).fetchone()
+    return dict(f) if f else {"sabado": 0, "feriados": 1, "gasto_dia": None, "material_m2": None}
+
+
+def cargar(v, extra: dict | None = None):
+    """(obra para el motor, filas de imprevistos, personas, parámetros, avisos)."""
+    with db.conexion() as con:
+        p = _parametros(con, v.codigo)
+        gente = [dict(f) for f in con.execute(
+            """SELECT e.telefono, pe.nombre, r.m2_dia, r.costo, r.pago FROM equipo e
+               LEFT JOIN personas pe USING (telefono)
+               LEFT JOIN rendimientos r ON r.obra=e.obra AND r.telefono=e.telefono
+               WHERE e.obra=? AND e.rol='maestro'""", (v.codigo,))]
+        filas = [{**f, "lotes": json.loads(f["lotes"])} for f in con.execute(
+            "SELECT * FROM imprevistos WHERE obra=? ORDER BY desde DESC, id DESC", (v.codigo,))]
+        frentes = {f["lote"]: dict(f) for f in con.execute(
+            "SELECT * FROM frentes WHERE obra=? AND bloqueado=1", (v.codigo,))}
+    if extra:
+        filas.insert(0, {"id": 0, **extra})
+    # Un departamento bloqueado en el edificio es una zona sin cancha que sigue abierta
+    filas += [{"id": f"f{x.lote}", "tipo": "cancha", "persona": None, "nombre": "", "lotes": [x.lote], "hasta": None,
+               "desde": base.local(frentes[x.lote]["desde"]).date().isoformat(), "m2": None, "costo": None,
+               "motivo": x.motivo or ""} for x in v.lotes.values() if x.estado == "bloqueado"]
+    con_avance = {}
+    for r in datos.reportes(v.codigo):
+        d = base.local(r["recibido"]).date()
+        con_avance[d] = con_avance.get(d, 0) + (r["incremento"] or 0)
+    ingreso, avisos, gastado = (round(v.area * v.plan.precio_m2) + 50) // 100, [], 0
+    for b in datos.boletas(v.plan.responsable):
+        if b["obra"] == v.codigo and not b["repetida_de"]:
+            monto = b["monto_total"] or 0
+            if monto > ingreso:
+                avisos.append(f"No contamos una boleta de {pesos(monto)}: es más que todo el contrato. Revísala en Gastos.")
+            else:
+                gastado += monto
+    vigente = contrato.contrato(v).versiones[-1]
+    multa = float(next(c.dato for c in vigente.condiciones if c.campo == "multa") or 0)
+    o = motor.Obra(
+        inicio=v.inicio, termino=v.termino, hoy=base.hoy(), hecho=v.resumen["instalado_m2"], ingreso=ingreso,
+        quedan={x.lote: x.m2 * (100 - x.pct) / 100 for x in v.lotes.values() if x.pct < 100},
+        personas=tuple(motor.Persona(g["telefono"], g["m2_dia"] or 0, g["costo"] or 0, g["pago"] or "dia") for g in gente),
+        imprevistos=tuple(motor.Imprevisto(
+            str(f["id"]), f["tipo"], date.fromisoformat(f["desde"]), date.fromisoformat(f["hasta"]) if f["hasta"] else None,
+            f["persona"], frozenset(f["lotes"]), f["m2"] or 0, f["costo"] or 0) for f in filas),
+        con_avance=frozenset(d for d, x in con_avance.items() if x > 0), sabado=bool(p["sabado"]),
+        feriados=bool(p["feriados"]), gasto_dia=p["gasto_dia"] or 0, material_m2=p["material_m2"] or 0,
+        multa_mil=multa, gastado=gastado)
+    return o, filas, gente, p, avisos
+
+
+def _sin_dato(gente, p) -> list[str]:
+    faltan = [f"cuánto le pagas a {g['nombre'] or 'un maestro'}" for g in gente if g["m2_dia"] and g["costo"] is None]
+    faltan += ["cuánto gastas por día"] if p["gasto_dia"] is None else []
+    return faltan + (["cuánto gastas en materiales por m²"] if p["material_m2"] is None else [])
+
+
+def _titulo(f, gente) -> str:
+    quien = f["nombre"] or next((g["nombre"] for g in gente if g["telefono"] == f["persona"]), None) or "un maestro"
+    return TITULO[f["tipo"]].format(quien=quien, zona=", ".join(f["lotes"]), m2=base.numero(f["m2"] or 0))
+
+
+def estimar(v) -> m.Estimacion:
+    o, filas, gente, p, avisos = cargar(v)
+    e, faltan = motor.estimar(o), _sin_dato(gente, p)
+    original = {c.campo: c.dato for c in contrato.contrato(v).versiones[0].condiciones}
+    plan = motor.plan(o, {x.lote: x.m2 for x in v.lotes.values()},
+                      (round(v.area * int(original["precio_m2"])) + 50) // 100,
+                      date.fromisoformat(original["termino"]), float(original["multa"] or 0))
+    r, dinero = e.ahora, None
+    if r and plan and not faltan:
+        dinero = m.Dinero(
+            ingreso=o.ingreso, mano_obra=r.mano_obra, gastado=o.gastado, por_gastar=r.material + r.otros, multa=r.multa,
+            utilidad=r.utilidad, margen=round(r.utilidad * 100 / o.ingreso, 1), plan=plan.utilidad,
+            plan_margen=round(plan.utilidad * 100 / plan_ingreso, 1) if (plan_ingreso := plan.utilidad + plan.mano_obra
+                + plan.otros + plan.material + plan.multa) else 0, dia_parado=e.dia_parado)
+    return m.Estimacion(
+        termino=r.termino if r and v.faltan > 0 else None, desfase=r.atraso if r and v.faltan > 0 else None,
+        dias_plan=plan.dias if plan else None, dias=r.dias if r else None,
+        m2_esperado=round(e.esperado_dia, 1), m2_real=round(e.real_dia, 1) if e.real_dia else None,
+        m2_usado=round(e.usado_dia, 1), dias_con_avance=len(o.con_avance), dinero=dinero, faltan=faltan, avisos=avisos,
+        parametros=m.Parametros(**{k: p[k] for k in ("sabado", "feriados", "gasto_dia", "material_m2")}),
+        imprevistos=[m.Imprevisto(
+            id=str(f["id"]), tipo=f["tipo"], titulo=_titulo(f, gente), motivo=f["motivo"], desde=f["desde"], hasta=f["hasta"],
+            dias=e.impactos.get(str(f["id"]), (None,))[0],
+            plata=e.impactos[str(f["id"])][1] if dinero and str(f["id"]) in e.impactos else None,
+            se_quita=not str(f["id"]).startswith("f")) for f in filas])
+
+
+# --- Lo que el dueño anota ------------------------------------------------
+def _revisar(v, d: m.ImprevistoEntrada) -> dict:
+    with db.conexion() as con:
+        equipo = [f[0] for f in con.execute("SELECT telefono FROM equipo WHERE obra=? AND rol='maestro'", (v.codigo,))]
+    persona = next((t for t in equipo if base.ficha_de(t) == d.persona), None) if d.persona else None
+    if d.tipo in ("falta", "renuncia") and not persona:
+        raise HTTPException(422, "Elige a quién le pasó.")
+    if d.tipo == "cancha" and not (d.lotes and set(d.lotes) <= v.lotes.keys()):
+        raise HTTPException(422, "Elige los departamentos que no están disponibles.")
+    if d.tipo in ("rehacer", "refuerzo") and not d.m2:
+        raise HTTPException(422, "Escribe cuántos m² son.")
+    if d.tipo == "refuerzo" and (d.costo is None or not d.nombre.strip()):
+        raise HTTPException(422, "Escribe el nombre y cuánto le pagarías por día.")
+    if d.desde < v.inicio:
+        raise HTTPException(422, "La fecha es anterior al inicio de la obra.")
+    if (d.hasta or d.desde) < d.desde:
+        raise HTTPException(422, "La fecha final tiene que ser después de la primera.")
+    if (d.hasta or d.desde) > base.hoy() + timedelta(365):
+        raise HTTPException(422, "Esa fecha está demasiado lejos.")
+    un_dia = d.tipo == "rehacer"
+    return {"tipo": d.tipo, "persona": persona if d.tipo in ("falta", "renuncia") else None,
+            "nombre": d.nombre.strip() if d.tipo == "refuerzo" else "", "lotes": d.lotes if d.tipo == "cancha" else [],
+            "desde": d.desde.isoformat(),
+            "hasta": None if d.tipo == "renuncia" else d.desde.isoformat() if un_dia else d.hasta and d.hasta.isoformat(),
+            "m2": d.m2 if d.tipo in ("rehacer", "refuerzo") else None,
+            "costo": d.costo if d.tipo == "refuerzo" else None, "motivo": d.motivo.strip()}
+
+
+def simular(tel: str, codigo: str, d: m.ImprevistoEntrada) -> m.Simulacion:
+    """Cuánto cambia la obra si pasa esto. No guarda nada."""
+    v = datos.mi_obra(tel, codigo)
+    fila = _revisar(v, d)
+    o, _, gente, p, _ = cargar(v)
+    antes, (con, *_) = motor.estimar(o), cargar(v, fila)
+    despues = motor.estimar(con)
+    if not antes.ahora or not despues.ahora:
+        raise HTTPException(409, "Así la obra no termina: no queda nadie que instale.")
+    dias, plata = despues.impactos["0"]
+    con_plata = not _sin_dato(gente, p)
+    return m.Simulacion(antes=antes.ahora.termino, despues=despues.ahora.termino, dias=dias,
+                        plata=plata if con_plata else None, utilidad=despues.ahora.utilidad if con_plata else None)
+
+
+def anotar(tel: str, codigo: str, d: m.ImprevistoEntrada) -> m.Hecho:
+    s = simular(tel, codigo, d)
+    f = _revisar(datos.mi_obra(tel, codigo), d)
+    with db.conexion() as con:
+        con.execute("""INSERT INTO imprevistos (obra, tipo, persona, nombre, lotes, desde, hasta, m2, costo, motivo, creado_en)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (codigo, f["tipo"], f["persona"], f["nombre"], json.dumps(f["lotes"]), f["desde"], f["hasta"],
+                     f["m2"], f["costo"], f["motivo"], base.utc()))
+    return m.Hecho(mensaje="Anotado. " + efecto(s.dias, s.plata).capitalize() + ".")
+
+
+def quitar(tel: str, codigo: str, id: int) -> m.Hecho:
+    datos.mi_obra(tel, codigo)
+    with db.conexion() as con:
+        if not con.execute("DELETE FROM imprevistos WHERE id=? AND obra=?", (id, codigo)).rowcount:
+            raise HTTPException(404, "No encontramos ese imprevisto")
+    return m.Hecho(mensaje="Se quitó y se calculó todo de nuevo.")
+
+
+def ajustar(tel: str, codigo: str, d: m.Parametros) -> m.Hecho:
+    datos.mi_obra(tel, codigo)
+    with db.conexion() as con:
+        con.execute("INSERT OR REPLACE INTO parametros_obra VALUES (?, ?, ?, ?, ?)",
+                    (codigo, d.sabado, d.feriados, d.gasto_dia, d.material_m2))
+    return m.Hecho(mensaje="Guardado. La estimación ya usa estos datos.")
+
+
+# --- En palabras, para WhatsApp -------------------------------------------
+def efecto(dias: int | None, plata: int | None) -> str:
+    n = abs(dias or 0)
+    t = "no cambia los días" if not n else f"{'suma' if dias > 0 else 'ahorra'} {n} día{'s' if n > 1 else ''} de trabajo"
+    if plata:
+        t += f" y {'cuesta' if plata < 0 else 'mejora la ganancia en'} {pesos(abs(plata))}"
+    return t
+
+
+def termino_dicho(e: m.Estimacion) -> str:
+    if not e.termino:
+        return ""
+    d = abs(e.desfase)
+    return f"terminan cerca del {e.termino.day} de {base.MESES[e.termino.month - 1]}, " + (
+        f"{d} día{'s' if d > 1 else ''} {'después' if e.desfase > 0 else 'antes'} de lo que dice el contrato" if d
+        else "justo en la fecha del contrato")
+
+
+def dicho(v) -> str:
+    e = estimar(v)
+    t = f"*{v.corto}*: " + (termino_dicho(e) or "no hay datos para estimar el término") + "."
+    if d := e.dinero:
+        t += (f" Ganarías cerca de {pesos(d.utilidad)} sin IVA" if d.utilidad >= 0 else
+              f" Perderías cerca de {pesos(-d.utilidad)} sin IVA")
+        t += f". Al partir se esperaba ganar {pesos(d.plan)}." if d.plan >= 0 else "."
+        if d.dia_parado:
+            t += f" Cada día parado cuesta {pesos(d.dia_parado)}."
+    elif e.faltan:
+        t += " Para calcular la ganancia falta anotar en el panel " + ", ".join(e.faltan) + "."
+    for x in e.imprevistos[:5]:
+        t += f"\n{x.titulo}{f' ({x.motivo})' if x.motivo else ''}: {efecto(x.dias, x.plata)}."
+    return t
+
+
+# --- Demo -----------------------------------------------------------------
+def sembrar_demo():
+    """Costos e imprevistos ficticios. Solo en obras de ejemplo que todavía no tienen parámetros."""
+    with db.conexion() as con:
+        for codigo, (gasto, material) in OBRA_DEMO.items():
+            f = con.execute("SELECT inicio FROM ficha_obra WHERE obra=?", (codigo,)).fetchone()
+            if not f:
+                continue
+            for oficio, costo in PAGO_DEMO.items():
+                trato = codigo in TRATO_DEMO and "eramista" in oficio
+                con.execute("""UPDATE rendimientos SET costo=?, pago=? WHERE obra=? AND costo IS NULL AND telefono IN
+                               (SELECT telefono FROM personas WHERE oficio=?)""",
+                            (TRATO_DEMO[codigo] if trato else costo, "m2" if trato else "dia", codigo, oficio))
+            if con.execute("SELECT 1 FROM parametros_obra WHERE obra=?", (codigo,)).fetchone():
+                continue
+            con.execute("INSERT INTO parametros_obra VALUES (?, 0, 1, ?, ?)", (codigo, gasto, material))
+            if codigo in IMPREVISTOS_DEMO:
+                tipo, desde, hasta, motivo = IMPREVISTOS_DEMO[codigo]
+                dia = [(date.fromisoformat(f["inicio"]) + timedelta(n)).isoformat() for n in (desde, hasta)]
+                con.execute("""INSERT INTO imprevistos (obra, tipo, nombre, lotes, desde, hasta, motivo, creado_en)
+                               VALUES (?, ?, '', '[]', ?, ?, ?, ?)""", (codigo, tipo, *dia, motivo, base.utc()))

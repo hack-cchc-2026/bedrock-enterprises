@@ -1,6 +1,5 @@
 """Todo número del panel sale de aquí, y aquí sale de obras.resumen."""
 import json
-import math
 import os
 import re
 from datetime import date, timedelta
@@ -115,7 +114,7 @@ def ver(plan: obras.Plan):
     ya_presentado = cobro["neto"] if cobro and cobro["estado"] != "preparado" else 0
     return SimpleNamespace(
         plan=plan, codigo=plan.codigo, nombre=plan.nombre, corto=corto(plan.nombre), ficha=ficha,
-        inicio=inicio, termino=termino, fecha_corte=date.fromisoformat(ficha["fecha_corte"]),
+        inicio=inicio, termino=termino, fecha_corte=date.fromisoformat(ficha["fecha_corte"]), area=total,
         resumen=r, lotes=lotes, avance=avance, esperado=esperado, plazo=plazo(avance, esperado),
         faltan=round(faltan, 2), meta=round(faltan / max(1, dias_habiles(hoy, termino)), 2),
         listo=max(0, neto - ya_presentado),
@@ -146,58 +145,25 @@ def reportes(codigo: str) -> list[dict]:
     return [{**f, "lectura": json.loads(f["lectura"]) if f["lectura"] else None} for f in filas]
 
 
-def _terminaria(faltan: float, m2_dia: float, desde: date) -> date:
-    """Desde el día siguiente, de lunes a viernes y siempre al mismo ritmo."""
-    quedan, fin = math.ceil(round(faltan / m2_dia, 6)), desde
-    while quedan:
-        fin += timedelta(1)
-        quedan -= fin.weekday() < 5
-    return fin
-
-
 def cuadrilla(v) -> m.Cuadrilla:
     """Quiénes trabajan en la obra y lo que el dueño espera de cada uno por día."""
     with db.conexion() as con:
         filas = con.execute(
-            """SELECT e.telefono, p.nombre, p.oficio, r.m2_dia FROM equipo e
+            """SELECT e.telefono, p.nombre, p.oficio, r.m2_dia, r.costo, r.pago FROM equipo e
                LEFT JOIN personas p USING (telefono)
                LEFT JOIN rendimientos r ON r.obra=e.obra AND r.telefono=e.telefono
                WHERE e.obra=? AND e.rol='maestro'
                ORDER BY coalesce(r.m2_dia, -1) DESC, e.telefono LIKE '000%', p.nombre""", (v.codigo,)).fetchall()
-    ultimos, hoy = {}, base.hoy()
+    ultimos = {}
     for r in reportes(v.codigo):  # del más nuevo al más viejo
         ultimos.setdefault(r["telefono"], r["recibido"])
-    total = sum(f["m2_dia"] or 0 for f in filas)
-    ya_hoy = any((r["incremento"] or 0) > 0 and base.local(r["recibido"]).date() == hoy for r in reportes(v.codigo))
-    fin = _terminaria(v.faltan, total, hoy if ya_hoy else hoy - timedelta(1)) if total and v.faltan > 0 else None
     return m.Cuadrilla(
-        m2_dia=round(total, 1), termino=fin, desfase=(fin - v.termino).days if fin else None,
+        m2_dia=round(sum(f["m2_dia"] or 0 for f in filas), 1),
         personas=[m.Integrante(
             id=base.ficha_de(f["telefono"]), nombre=f["nombre"] or f"Teléfono terminado en {f['telefono'][-4:]}",
-            oficio=f["oficio"] or "Sin oficio anotado", m2_dia=f["m2_dia"], ultimo_en=ultimos.get(f["telefono"]))
+            oficio=f["oficio"] or "Sin oficio anotado", m2_dia=f["m2_dia"], costo=f["costo"], pago=f["pago"] or "dia",
+            ultimo_en=ultimos.get(f["telefono"]))
             for f in filas])
-
-
-def ritmo(v) -> m.Ritmo:
-    """m² por día hábil de toda la cuadrilla, y cuándo terminaría si sigue igual. Es un promedio, sin IA.
-
-    Los días parados cuentan: si hubo días sin cancha, el ritmo baja y la fecha se corre.
-    """
-    por_dia = {}
-    for r in reportes(v.codigo):
-        d = base.local(r["recibido"]).date()
-        por_dia[d] = por_dia.get(d, 0) + (r["incremento"] or 0)
-    con_avance, hoy = sum(x > 0 for x in por_dia.values()), base.hoy()
-    # Hoy cuenta solo si ya anotaron avance: en la mañana no se castiga el ritmo
-    ultimo = hoy if por_dia.get(hoy, 0) > 0 else hoy - timedelta(1)
-    habiles, hecho = dias_habiles(v.inicio, ultimo), v.resumen["instalado_m2"]
-    if con_avance < 3 or not habiles or hecho <= 0:
-        return m.Ritmo(dias_con_avance=con_avance, m2_dia=None, termino=None, desfase=None)
-    por_habil = hecho / habiles
-    if v.faltan <= 0:
-        return m.Ritmo(dias_con_avance=con_avance, m2_dia=round(por_habil, 1), termino=None, desfase=None)
-    fin = _terminaria(v.faltan, por_habil, ultimo)
-    return m.Ritmo(dias_con_avance=con_avance, m2_dia=round(por_habil, 1), termino=fin, desfase=(fin - v.termino).days)
 
 
 def _mensaje(personas, r) -> m.Mensaje:
@@ -486,7 +452,7 @@ def _etapas(v, cambios: int) -> list[m.Etapa]:
 
 
 def obra(tel: str, codigo: str) -> m.Obra:
-    from . import contrato  # contrato usa datos
+    from . import contrato, estimacion  # las dos usan datos
     v = mi_obra(tel, codigo)
     pactado = contrato.contrato(v)
     rs, fotos, personas = reportes(codigo), evidencias(codigo), nombres()
@@ -507,7 +473,7 @@ def obra(tel: str, codigo: str) -> m.Obra:
         tiene_plano=codigo == "boldos", etapas=_etapas(v, len(pactado.versiones) - 1), departamentos=deptos, cobro=cobro_de(v),
         problemas=problemas(codigo), reportaron_hoy=reportaron_hoy(codigo),
         actividad=[m.Actividad(**_actividad(personas, r)) for r in rs[:12]],
-        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado, ritmo=ritmo(v),
+        gastos=m.GastoObra(total=sum(b["monto_total"] or 0 for b in suyas), cantidad=len(suyas)), contrato=pactado, estimacion=estimacion.estimar(v),
         cuadrilla=cuadrilla(v))
 
 

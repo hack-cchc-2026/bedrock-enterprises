@@ -11,7 +11,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from .. import config, db, extractor
-from . import acceso, base, contrato, datos
+from . import acceso, base, contrato, datos, estimacion
 from .base import cuando, numero, pesos
 
 log = logging.getLogger("panel")
@@ -82,14 +82,9 @@ def _falta(v, dueno):
 
 
 def ritmo_dicho(v) -> str:
-    r = datos.ritmo(v)
-    if not r.termino:
-        return ""
-    d = abs(r.desfase)
-    contra = "justo en la fecha del contrato" if not d else (
-        f"{d} día{'s' if d > 1 else ''} {'después' if r.desfase > 0 else 'antes'} de lo que dice el contrato")
-    return f" Llevan {numero(r.m2_dia)} m² por día hábil. A ese ritmo terminan cerca del {r.termino.day} de " \
-           f"{base.MESES[r.termino.month - 1]}, {contra}."
+    e = estimacion.estimar(v)
+    t = estimacion.termino_dicho(e)
+    return f" Contando a {numero(e.m2_usado)} m² por día, {t}." if t else ""
 
 
 def _plazo(v, _dueno):
@@ -182,6 +177,8 @@ def herramientas(tel: str, vistas: list, dueno: bool) -> dict:
     if dueno:
         h["contrato"] = ("Qué dice el contrato: precio, anticipo, retención, término, pago, multa, puertas y ventanas, "
                          "materiales, y qué cambió", False, en(_contrato))
+        h["ganancia"] = ("Cuánto va a ganar o perder en la obra, cuándo terminaría y cuántos días y plata costó cada imprevisto",
+                         False, en(lambda v, _: estimacion.dicho(v)))
         h["cobro"] = ("Cuánto se puede cobrar y cuánto está sin respaldo", False, en(_cobro))
         h["total_cobro"] = ("Total listo para cobrar, sumando todas sus obras", False, lambda **_: _total(vistas))
         h["gastos"] = ("Gastos por obra y boletas repetidas", False, lambda **_: _gastos(tel))
@@ -253,6 +250,7 @@ async def _con_claude(texto, historial, h, vistas, dueno) -> str:
 
 
 TEMAS = [
+    (r"gana|perd|rentab|utilidad|margen|imprevisto", "ganancia"),
     (r"contrato|multa|retencion|vano", "contrato"),
     (r"gast|boleta|compr", "gastos"),
     (r"quien|reporto|escribio", "quien_reporto"),
@@ -276,7 +274,7 @@ def _por_palabras(texto, historial, h, vistas, dueno) -> str:
                              next(v for v in vistas if v.codigo == o).lotes), None)
         return h["ver_departamento"][2](departamento=lote[1], obra=obra)
     tema = next((n for patron, n in TEMAS if re.search(patron, limpio(texto))), "estado_obra" if obra else None)
-    if tema in ("cobro", "gastos", "contrato") and not dueno:
+    if tema in ("cobro", "gastos", "contrato", "ganancia") and not dueno:
         return "Los montos los ve tu jefe. Yo te puedo decir cómo va la obra y qué falta para el corte."
     if tema:
         t = h[tema][2](obra=obra)

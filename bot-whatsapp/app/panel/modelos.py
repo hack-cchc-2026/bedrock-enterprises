@@ -224,11 +224,64 @@ class GastoObra(BaseModel):
     cantidad: int
 
 
-class Ritmo(BaseModel):
-    dias_con_avance: int
-    m2_dia: float | None = Field(description="Por día hábil, toda la cuadrilla. Vacío si hay menos de 3 días con avance")
-    termino: date | None = Field(description="Cuándo terminaría si sigue igual")
+class Dinero(BaseModel):
+    """Todo sin IVA, para la obra completa."""
+    ingreso: int
+    mano_obra: int
+    gastado: int = Field(description="Boletas ya registradas")
+    por_gastar: int = Field(description="Materiales y gastos diarios que faltan")
+    multa: int
+    utilidad: int
+    margen: float
+    plan: int = Field(description="La ganancia que se esperaba al partir")
+    plan_margen: float
+    dia_parado: int | None
+
+
+TipoImprevisto = Literal["falta", "renuncia", "refuerzo", "cancha", "material", "parada", "rehacer"]
+
+
+class Imprevisto(BaseModel):
+    id: str
+    tipo: TipoImprevisto
+    titulo: str
+    motivo: str
+    desde: date
+    hasta: date | None
+    dias: int | None = Field(description="Días de trabajo que suma. Negativo es que ahorra")
+    plata: int | None = Field(description="Cuánto mueve la ganancia. Negativo es pérdida")
+    se_quita: bool
+
+
+class Parametros(BaseModel):
+    sabado: bool
+    feriados: bool
+    gasto_dia: int | None = Field(ge=0, le=50_000_000)
+    material_m2: int | None = Field(ge=0, le=1_000_000)
+
+
+class Estimacion(BaseModel):
+    termino: date | None
     desfase: int | None = Field(description="Días corridos contra el contrato. Positivo es atraso")
+    dias_plan: int | None
+    dias: int | None
+    m2_esperado: float
+    m2_real: float | None
+    m2_usado: float
+    dias_con_avance: int
+    dinero: Dinero | None
+    faltan: list[str]
+    avisos: list[str]
+    parametros: Parametros
+    imprevistos: list[Imprevisto]
+
+
+class Simulacion(BaseModel):
+    antes: date
+    despues: date
+    dias: int
+    plata: int | None
+    utilidad: int | None
 
 
 class Integrante(BaseModel):
@@ -236,13 +289,13 @@ class Integrante(BaseModel):
     nombre: str
     oficio: str
     m2_dia: float | None = Field(description="Lo que el dueño espera por día hábil. 0 es que no instala")
+    costo: int | None = Field(description="Cuánto se le paga, por día o por m²")
+    pago: Literal["dia", "m2"]
     ultimo_en: str | None
 
 
 class Cuadrilla(BaseModel):
     m2_dia: float
-    termino: date | None = Field(description="Cuándo terminan si cada uno cumple")
-    desfase: int | None
     personas: list[Integrante]
 
 
@@ -299,7 +352,7 @@ class Obra(BaseModel):
     actividad: list[Actividad]
     gastos: GastoObra
     contrato: Contrato
-    ritmo: Ritmo
+    estimacion: Estimacion
     cuadrilla: Cuadrilla
 
 
@@ -372,6 +425,20 @@ class CambioEntrada(BaseModel):
 
 class RendimientoEntrada(BaseModel):
     m2_dia: float | None = Field(ge=0, le=100, description="Vacío lo deja sin definir")
+    costo: int | None = Field(ge=0, le=10_000_000)
+    pago: Literal["dia", "m2"] = "dia"
+
+
+class ImprevistoEntrada(BaseModel):
+    tipo: TipoImprevisto
+    persona: str | None = None
+    nombre: str = Field("", max_length=60)
+    lotes: list[str] = Field([], max_length=200)
+    desde: date
+    hasta: date | None = None
+    m2: float | None = Field(None, gt=0, le=10_000)
+    costo: int | None = Field(None, ge=0, le=10_000_000)
+    motivo: str = Field("", max_length=200)
 
 
 class GastoEntrada(BaseModel):

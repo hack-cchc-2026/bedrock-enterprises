@@ -7,7 +7,7 @@ import { Dialogo } from './ui'
 type Campo = T['Condicion']['campo']
 const AYUDA: Record<Campo, string> = {
   precio_m2: 'Precio por m², sin IVA', devolucion_pct: 'Porcentaje del anticipo', retencion_pct: 'Porcentaje de retención',
-  termino: 'Nueva fecha de término', pago: 'Cuándo pagan', multa: 'Multa por atraso', vanos: 'Cómo se miden puertas y ventanas', materiales: 'Quién pone los materiales',
+  termino: 'Nueva fecha de término', pago: 'Cuándo pagan', multa: 'Multa por día de atraso, en por mil del contrato', vanos: 'Cómo se miden puertas y ventanas', materiales: 'Quién pone los materiales',
 }
 
 export function Contrato({ o }: { o: T['Obra'] }) {
@@ -84,7 +84,7 @@ function Registrar({ o, alGuardar }: { o: T['Obra']; alGuardar: () => void }) {
           <label htmlFor="campo">Qué cambió</label>
           <select id="campo" value={campo} onChange={(e) => cambiarA(e.target.value as Campo)}>{vigente.condiciones.map((x) => <option key={x.campo} value={x.campo}>{x.nombre}</option>)}</select>
           <label htmlFor="valor" className="mt-2">{AYUDA[campo]}</label>
-          <input id="valor" required maxLength={160} type={campo === 'termino' ? 'date' : 'text'} inputMode={c.uso === 'cobro' ? 'numeric' : undefined} value={valor} onChange={(e) => ponerValor(e.target.value)} />
+          <input id="valor" required maxLength={160} type={campo === 'termino' ? 'date' : 'text'} inputMode={c.uso === 'cobro' ? 'numeric' : campo === 'multa' ? 'decimal' : undefined} value={valor} onChange={(e) => ponerValor(e.target.value)} />
           <p className="text-chico text-acero-2">Hoy dice: {c.valor}</p>
           <label htmlFor="porque" className="mt-2">Por qué cambió</label>
           <input id="porque" required minLength={3} maxLength={200} value={motivo} onChange={(e) => ponerMotivo(e.target.value)} placeholder="La constructora entregó tarde el piso" />

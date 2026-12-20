@@ -20,7 +20,17 @@ CREATE TABLE IF NOT EXISTS contratos (
     motivo TEXT NOT NULL, condiciones TEXT NOT NULL, PRIMARY KEY (obra, numero)
 );
 CREATE TABLE IF NOT EXISTS rendimientos (   -- m² por día hábil que el dueño espera de cada uno
-    obra TEXT NOT NULL REFERENCES obras, telefono TEXT NOT NULL, m2_dia REAL NOT NULL, PRIMARY KEY (obra, telefono)
+    obra TEXT NOT NULL REFERENCES obras, telefono TEXT NOT NULL, m2_dia REAL,
+    costo INTEGER, pago TEXT NOT NULL DEFAULT 'dia', PRIMARY KEY (obra, telefono)   -- costo por día o por m²
+);
+CREATE TABLE IF NOT EXISTS parametros_obra (
+    obra TEXT PRIMARY KEY REFERENCES obras, sabado INTEGER NOT NULL, feriados INTEGER NOT NULL,
+    gasto_dia INTEGER, material_m2 INTEGER
+);
+CREATE TABLE IF NOT EXISTS imprevistos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, obra TEXT NOT NULL REFERENCES obras, tipo TEXT NOT NULL,
+    persona TEXT, nombre TEXT NOT NULL, lotes TEXT NOT NULL, desde TEXT NOT NULL, hasta TEXT,
+    m2 REAL, costo INTEGER, motivo TEXT NOT NULL, creado_en TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS personas (telefono TEXT PRIMARY KEY, nombre TEXT NOT NULL, oficio TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS frentes (
@@ -70,6 +80,9 @@ END;
 def iniciar():
     with db.conexion() as con:
         con.executescript(ESQUEMA)
+        if "costo" not in {f["name"] for f in con.execute("PRAGMA table_info(rendimientos)")}:  # bases anteriores
+            con.execute("ALTER TABLE rendimientos ADD COLUMN costo INTEGER")
+            con.execute("ALTER TABLE rendimientos ADD COLUMN pago TEXT NOT NULL DEFAULT 'dia'")
 
 
 def ajuste(clave: str, crear=None) -> str | None:

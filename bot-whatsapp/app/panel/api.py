@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import acceso, acciones, consultas, contrato, datos, demo
+from . import acceso, acciones, consultas, contrato, datos, demo, estimacion
 from . import modelos as m
 
 DIST = Path(__file__).resolve().parents[2] / "panel_web" / "dist"
@@ -59,7 +59,27 @@ def obra(request: Request, codigo: str, tel: Dueno):
 
 @api.post("/obras/{codigo}/cuadrilla/{persona}", response_model=m.Hecho, dependencies=ACCION)
 def rendimiento(codigo: str, persona: str, datos_: m.RendimientoEntrada, tel: Dueno):
-    return acciones.rendimiento(tel, codigo, persona, datos_.m2_dia)
+    return acciones.rendimiento(tel, codigo, persona, datos_)
+
+
+@api.post("/obras/{codigo}/simular", response_model=m.Simulacion, dependencies=ACCION)
+def simular(codigo: str, datos_: m.ImprevistoEntrada, tel: Dueno):
+    return estimacion.simular(tel, codigo, datos_)
+
+
+@api.post("/obras/{codigo}/imprevistos", response_model=m.Hecho, dependencies=ACCION)
+def imprevisto(codigo: str, datos_: m.ImprevistoEntrada, tel: Dueno):
+    return estimacion.anotar(tel, codigo, datos_)
+
+
+@api.post("/obras/{codigo}/imprevistos/{id}/quitar", response_model=m.Hecho, dependencies=ACCION)
+def quitar_imprevisto(codigo: str, id: int, tel: Dueno):
+    return estimacion.quitar(tel, codigo, id)
+
+
+@api.post("/obras/{codigo}/parametros", response_model=m.Hecho, dependencies=ACCION)
+def parametros(codigo: str, datos_: m.Parametros, tel: Dueno):
+    return estimacion.ajustar(tel, codigo, datos_)
 
 
 @api.post("/obras/{codigo}/contrato", response_model=m.Hecho, dependencies=ACCION)

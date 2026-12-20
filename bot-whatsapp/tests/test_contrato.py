@@ -48,7 +48,7 @@ def test_no_cambia_la_plata_con_el_cobro_preparado():
     with pytest.raises(HTTPException) as e:
         cambio("retencion_pct", "10")
     assert e.value.status_code == 409
-    cambio("multa", "No tiene")
+    cambio("multa", "2,5")
 
 
 @pytest.mark.parametrize("campo, valor", [("devolucion_pct", "96"), ("precio_m2", "0"), ("precio_m2", "7,5"), ("retencion_pct", "5.5"),

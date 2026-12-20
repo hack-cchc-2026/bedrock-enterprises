@@ -18,17 +18,17 @@ from . import modelos as m
 CAMPOS = {
     "precio_m2": ("Precio por m²", "cobro"), "devolucion_pct": ("Anticipo", "cobro"),
     "retencion_pct": ("Retención", "cobro"), "termino": ("Termina", "plazo"),
-    "pago": ("Cuándo pagan", "consulta"), "multa": ("Multa por atraso", "consulta"),
+    "pago": ("Cuándo pagan", "consulta"), "multa": ("Multa por atraso", "plazo"),
     "vanos": ("Puertas y ventanas", "consulta"), "materiales": ("Materiales", "consulta"),
 }
 SIN_DATO = "Sin anotar"
 # Ficticias. De la más antigua a la vigente: días desde el inicio, motivo y lo que valía antes del cambio siguiente.
 TEXTOS = {
-    "boldos": {"pago": "A 30 días de la factura", "multa": "1 por mil del contrato por cada día de atraso",
+    "boldos": {"pago": "A 30 días de la factura", "multa": 1,
                "vanos": "No se descuentan", "materiales": "La cerámica la pone la constructora. Adhesivo y fragüe, tú."},
-    "aromos": {"pago": "A 30 días de la factura", "multa": "2 por mil del contrato por cada día de atraso",
+    "aromos": {"pago": "A 30 días de la factura", "multa": 2,
                "vanos": "Se descuentan los de más de 1 m²", "materiales": "Todo lo pone la constructora."},
-    "central": {"pago": "A 45 días de la factura", "multa": "No tiene",
+    "central": {"pago": "A 45 días de la factura", "multa": 0,
                 "vanos": "No se descuentan", "materiales": "La cerámica la pone la constructora. Adhesivo y fragüe, tú."},
 }
 CAMBIOS = {
@@ -50,6 +50,8 @@ def _dicho(campo: str, valor) -> str:
         return base.pesos(valor)
     if campo == "termino":
         return fecha(valor)
+    if campo == "multa":
+        return f"{base.numero(valor)} por mil del contrato por día de atraso" if valor else "No tiene"
     return f"{valor}%" if campo.endswith("_pct") else valor
 
 
@@ -67,6 +69,10 @@ def _guardar(con, obra, numero, cuando, motivo, condiciones):
 def _filas(con, plan, ficha) -> list[dict]:
     filas = [{**f, "condiciones": json.loads(f["condiciones"])} for f in con.execute(
         "SELECT * FROM contratos WHERE obra=? ORDER BY numero", (plan.codigo,))]
+    for f in filas:  # antes la multa se guardaba escrita: «1 por mil del contrato…»
+        if f["condiciones"]["multa"] and isinstance(f["condiciones"]["multa"], str):
+            n = re.search(r"([0-9]+(?:[.,][0-9]+)?) por mil", f["condiciones"]["multa"])
+            f["condiciones"]["multa"] = float(n[1].replace(",", ".")) if n else 0
     # Una obra cargada sin contrato guardado muestra las condiciones con que se importó
     return filas or [{"numero": 1, "fecha": ficha["inicio"], "motivo": "", "condiciones": _actual(plan, ficha, {})}]
 
@@ -108,6 +114,14 @@ def _leer(v, campo: str, texto: str):
         if campo == "precio_m2" and not 0 < int(limpio) <= 10_000_000:
             raise HTTPException(422, "Revisa el precio por m².")
         return int(limpio)
+    if campo == "multa":
+        try:
+            multa = float(texto.replace(",", "."))
+        except ValueError:
+            raise HTTPException(422, "Escribe solo el número. Si no hay multa, escribe 0.")
+        if not 0 <= multa <= 100:
+            raise HTTPException(422, "Revisa la multa. Va en por mil del contrato por cada día.")
+        return multa
     if campo == "termino":
         try:
             termino = date.fromisoformat(texto)

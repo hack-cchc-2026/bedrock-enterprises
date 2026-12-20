@@ -961,7 +961,7 @@ export interface components {
             actividad: components["schemas"]["Actividad"][];
             gastos: components["schemas"]["GastoObra"];
             contrato: components["schemas"]["Contrato"];
-            ritmo: components["schemas"]["Ritmo"];
+            estimacion: components["schemas"]["Estimacion"];
             cuadrilla: components["schemas"]["Cuadrilla"];
         };
         /** Integrante */
@@ -977,6 +977,10 @@ export interface components {
              * @description Lo que el dueño espera por día hábil. 0 es que no instala
              */
             m2_dia: number | null;
+            /** @description Cuánto se le paga, por día o por m² */
+            costo: number | null;
+            /** @enum {string} */
+            pago: "dia" | "m2";
             /** Ultimo En */
             ultimo_en: string | null;
         };
@@ -984,15 +988,88 @@ export interface components {
         Cuadrilla: {
             /** M2 Dia */
             m2_dia: number;
-            /**
-             * Termino
-             * @description Cuándo terminan si cada uno cumple
-             */
-            termino: string | null;
-            /** Desfase */
-            desfase: number | null;
             /** Personas */
             personas: components["schemas"]["Integrante"][];
+        };
+        /** Dinero: todo sin IVA, para la obra completa */
+        Dinero: {
+            ingreso: number;
+            mano_obra: number;
+            /** @description Boletas ya registradas */
+            gastado: number;
+            /** @description Materiales y gastos diarios que faltan */
+            por_gastar: number;
+            multa: number;
+            utilidad: number;
+            margen: number;
+            /** @description La ganancia que se esperaba al partir */
+            plan: number;
+            plan_margen: number;
+            dia_parado: number | null;
+        };
+        /** Imprevisto */
+        Imprevisto: {
+            id: string;
+            /** @enum {string} */
+            tipo: "falta" | "renuncia" | "refuerzo" | "cancha" | "material" | "parada" | "rehacer";
+            titulo: string;
+            motivo: string;
+            /** Format: date */
+            desde: string;
+            hasta: string | null;
+            /** @description Días de trabajo que suma. Negativo es que ahorra */
+            dias: number | null;
+            /** @description Cuánto mueve la ganancia. Negativo es pérdida */
+            plata: number | null;
+            se_quita: boolean;
+        };
+        /** Parametros */
+        Parametros: {
+            sabado: boolean;
+            feriados: boolean;
+            gasto_dia: number | null;
+            material_m2: number | null;
+        };
+        /** Estimacion */
+        Estimacion: {
+            termino: string | null;
+            /** @description Días corridos contra el contrato. Positivo es atraso */
+            desfase: number | null;
+            dias_plan: number | null;
+            dias: number | null;
+            m2_esperado: number;
+            m2_real: number | null;
+            m2_usado: number;
+            dias_con_avance: number;
+            dinero: components["schemas"]["Dinero"] | null;
+            faltan: string[];
+            avisos: string[];
+            parametros: components["schemas"]["Parametros"];
+            imprevistos: components["schemas"]["Imprevisto"][];
+        };
+        /** Simulacion */
+        Simulacion: {
+            /** Format: date */
+            antes: string;
+            /** Format: date */
+            despues: string;
+            dias: number;
+            plata: number | null;
+            utilidad: number | null;
+        };
+        /** ImprevistoEntrada */
+        ImprevistoEntrada: {
+            /** @enum {string} */
+            tipo: "falta" | "renuncia" | "refuerzo" | "cancha" | "material" | "parada" | "rehacer";
+            persona?: string | null;
+            nombre?: string;
+            lotes?: string[];
+            /** Format: date */
+            desde: string;
+            hasta?: string | null;
+            m2?: number | null;
+            costo?: number | null;
+            motivo?: string;
         };
         /** Ritmo */
         Ritmo: {

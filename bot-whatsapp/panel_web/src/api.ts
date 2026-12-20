@@ -151,9 +151,16 @@ export const resolver = (id: number, obra?: string | null): Accion => ({
   deshacer: { ruta: `/problemas/${id}/resolver`, cuerpo: { resuelto: false } },
 })
 
-const ponerRendimiento = (obra: string, persona: string, m2_dia: number | null): Accion => ({ ruta: `/obras/${obra}/cuadrilla/${persona}`, cuerpo: { m2_dia } })
-export const esperar = (obra: string, p: T['Integrante'], m2_dia: number): Accion =>
-  ({ ...ponerRendimiento(obra, p.id, m2_dia), deshacer: ponerRendimiento(obra, p.id, p.m2_dia) })
+type Pago = Pick<T['Integrante'], 'm2_dia' | 'costo' | 'pago'>
+const ponerRendimiento = (obra: string, persona: string, { m2_dia, costo, pago }: Pago): Accion => ({ ruta: `/obras/${obra}/cuadrilla/${persona}`, cuerpo: { m2_dia, costo, pago } })
+export const esperar = (obra: string, p: T['Integrante'], nuevo: Pago): Accion =>
+  ({ ...ponerRendimiento(obra, p.id, nuevo), deshacer: ponerRendimiento(obra, p.id, p) })
+
+export const simular = (obra: string, d: T['ImprevistoEntrada']) => enviar<T['Simulacion']>(`/obras/${obra}/simular`, d)
+export const anotarImprevisto = (obra: string, d: T['ImprevistoEntrada']): Accion => ({ ruta: `/obras/${obra}/imprevistos`, cuerpo: d })
+export const quitarImprevisto = (obra: string, id: string): Accion => ({ ruta: `/obras/${obra}/imprevistos/${id}/quitar` })
+export const ajustar = (o: T['Obra'], p: T['Parametros']): Accion =>
+  ({ ruta: `/obras/${o.codigo}/parametros`, cuerpo: p, deshacer: { ruta: `/obras/${o.codigo}/parametros`, cuerpo: o.estimacion.parametros } })
 
 export const cambiarContrato = (o: T['Obra'], campo: T['Condicion']['campo'], valor: string, motivo: string): Accion => ({
   ruta: `/obras/${o.codigo}/contrato`,
