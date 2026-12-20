@@ -209,10 +209,29 @@ async def segunda_mirada(plan, telefono: str, texto: str, lectura, objecion: str
         return None, False
 
 
-def recordar_pregunta(plan, telefono: str, texto: str, lectura, pregunta, sigue_la_anterior=False):
+def opciones_de(pregunta, decision) -> list:
+    from . import revalidar
+    return revalidar.opciones_de(pregunta, decision)
+
+
+def con_opciones(pregunta: str, opciones: list) -> str:
+    from . import revalidar
+    return revalidar.con_opciones(pregunta, opciones)
+
+
+def opcion_elegida(plan, telefono: str, texto: str) -> str:
     from . import revalidar
     try:
-        revalidar.recordar(plan, telefono, texto, lectura, pregunta, sigue_la_anterior)
+        return revalidar.elegida(plan, telefono, texto)
+    except Exception:
+        log.exception("No se pudo leer la opción elegida")
+        return ""
+
+
+def recordar_pregunta(plan, telefono: str, texto: str, lectura, pregunta, sigue_la_anterior=False, opciones=()):
+    from . import revalidar
+    try:
+        revalidar.recordar(plan, telefono, texto, lectura, pregunta, sigue_la_anterior, opciones)
     except Exception:
         log.exception("No se pudo guardar la pregunta")
 

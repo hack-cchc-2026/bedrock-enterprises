@@ -88,7 +88,7 @@ async def dudas() -> tuple[int, int]:
     for c, d in zip(casos, await asyncio.gather(*map(uno, casos))):
         ok = d is not None and (d.decision != "anotar") == c["p"]
         bien += ok
-        print("✓" if ok else "✗", c["t"], "→", f"{d.decision}. {d.pregunta or d.por_que}" if d else "sin revisión")
+        print("✓" if ok else "✗", c["t"], "→", f"{d.decision}. {d.pregunta or d.por_que} {[('PEOR: ' if x.peor else '') + x.texto for x in d.opciones] or ''}" if d else "sin revisión")
     print(f"{bien} de {len(casos)} decisiones como se esperaba")
     return bien, len(casos)
 

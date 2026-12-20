@@ -41,15 +41,29 @@ Los días y el costo los calcula el sistema: no preguntes cuánto se demoran ni 
 la obra: si ya dijo que están parados y cuándo llega, no preguntes para qué departamento era. Para rehacer basta saber dónde y cuántos m².
 
 pregunta: una sola cosa, la que más cambia el resultado, corta y fácil de responder caminando por la obra, en español de Chile, tuteando. Nombra el departamento, el día o
-la persona, y da opciones si ayuda, solo entre los departamentos de la lista que no están terminados. Nada de plata ni de explicar el sistema. Vacía si decision es anotar.
+la persona. Nada de plata ni de explicar el sistema. Vacía si decision es anotar.
+opciones: si la respuesta sale de unas pocas posibilidades, escribe 2 o 3, cortas y como las diría él, sin numerarlas ni repetirlas en la pregunta, solo
+entre los departamentos de la lista que no están terminados. Pon peor en true en la que más atrasaría la obra: más departamentos cerrados, más días, más metros
+por rehacer o todos parados. Una sola, o ninguna si dan lo mismo. Deja opciones vacía si la respuesta es libre, como un día o una cantidad.
 anterior_sin_responder: true solo si había una pregunta anterior y este mensaje habla de otra cosa.
 por_que: en una frase, qué podía salir mal."""
+
+
+# La pregunta del código que también es de elegir
+FIJAS = {"¿Pueden seguir trabajando en otra cosa, o están parados por eso?": [("Podemos seguir en otra cosa", False), ("Estamos parados", True)]}
+
+
+class Opcion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    texto: str
+    peor: bool
 
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: Literal["anotar", "anotar_y_preguntar", "preguntar"]
     pregunta: str
+    opciones: list[Opcion]
     anterior_sin_responder: bool
     por_que: str
 
@@ -124,23 +138,50 @@ async def revisar(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectu
         log.warning("No se pudo revalidar el mensaje: %s", type(e).__name__)
         return None
     d.pregunta = d.pregunta.strip()[:300]
-    if d.decision != "anotar" and (not d.pregunta or MONTOS.search(d.pregunta)):
+    d.opciones = [Opcion(texto=x.texto.strip().rstrip(".")[:80], peor=x.peor) for x in d.opciones if x.texto.strip()][:3]
+    if len(d.opciones) < 2:
+        d.opciones = []
+    todo = " ".join([d.pregunta, *(x.texto for x in d.opciones)])
+    if d.decision != "anotar" and (not d.pregunta or MONTOS.search(todo)):
         log.warning("La pregunta de la revisión no se puede mandar")
         return None
     conocidos = set(plan.superficies) | set(re.findall(r"\d{3,4}", texto))
-    if set(re.findall(r"\b\d{3,4}\b", d.pregunta)) - conocidos:
+    if set(re.findall(r"\b\d{3,4}\b", todo)) - conocidos:
         log.warning("La pregunta nombra un departamento que no existe")
         return None
     log.info("Revisión: %s. %s", d.decision, d.por_que)
     return d
 
 
-def recordar(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectura, pregunta: str | None, sigue_la_anterior=False):
+def opciones_de(pregunta: str | None, d: Decision | None) -> list[tuple[str, bool]]:
+    """(opción, si es la peor) de la pregunta que se va a mandar."""
+    if d and pregunta and pregunta == d.pregunta:
+        return [(x.texto, x.peor) for x in d.opciones]
+    return FIJAS.get(pregunta or "", [])
+
+
+def con_opciones(pregunta: str, opciones: list[tuple[str, bool]]) -> str:
+    """Para el maestro: numeradas, y la más grave destacada para que no se le pase."""
+    if not opciones:
+        return pregunta
+    una = sum(peor for _, peor in opciones) == 1
+    lineas = [f"🔴 *{i}. {t} (lo más grave)*" if peor and una else f"{i}. {t}" for i, (t, peor) in enumerate(opciones, 1)]
+    return "\n".join([pregunta, "", *lineas, "", "Responde con el número."])
+
+
+def elegida(plan: obras.Plan, quien: str, texto: str) -> str:
+    """Si contestó «2» o «la 2», el texto de esa opción."""
+    p, n = conversacion(quien, plan.codigo), re.fullmatch(r"(?:la |el |opci[oó]n |n[uú]mero )*([1-3])[.!)]*", texto.strip().lower())
+    opciones = (p or {}).get("opciones", [])
+    return opciones[int(n[1]) - 1] if n and int(n[1]) <= len(opciones) else ""
+
+
+def recordar(plan: obras.Plan, quien: str, texto: str, lectura: obras.Lectura, pregunta: str | None, sigue_la_anterior=False, opciones=()):
     """Guarda la pregunta para que la respuesta se lea junto con lo que ya había dicho."""
     previa = conversacion(quien, plan.codigo)
     if pregunta:
         imprevistos.recordar(quien, "imprevisto", plan.codigo, {
-            "pregunta": pregunta, "texto": (f"{previa['texto']} / {texto}" if previa else texto)[-1000:],
+            "pregunta": " ".join([pregunta, *(f"{i}. {t}." for i, (t, _) in enumerate(opciones, 1))]), "opciones": [t for t, _ in opciones], "texto": (f"{previa['texto']} / {texto}" if previa else texto)[-1000:],
             "veces": previa["veces"] + 1 if previa else 1, "lectura": lectura.model_dump(exclude_defaults=True)})
     elif previa and not sigue_la_anterior:
         imprevistos.olvidar(quien)
