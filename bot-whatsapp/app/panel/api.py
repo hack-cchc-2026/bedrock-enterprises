@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
@@ -254,26 +254,6 @@ def estado_cobro(id: int, datos_: m.EstadoEntrada, tel: Dueno):
 
 
 # --- Demo (solo con MODO_DEMO=1) ------------------------------------------
-@api.get("/demo/chat", response_model=m.Chat, dependencies=DEMO)
-def demo_chat(request: Request, tel: Dueno):
-    return con_etag(request, demo.chat(tel))
-
-
-@api.post("/demo/mensaje", response_model=m.Hecho, dependencies=DEMO + ACCION)
-def demo_mensaje(datos_: m.MensajeEntrada, tareas: BackgroundTasks, tel: Dueno):
-    return demo.mandar(tareas, datos_.como, texto=datos_.texto)
-
-
-@api.post("/demo/adjunto", response_model=m.Hecho, dependencies=DEMO + ACCION)
-async def demo_adjunto(request: Request, tareas: BackgroundTasks, tel: Dueno,
-                       como: Literal["luis", "juan"] = "luis",
-                       texto: Annotated[str, Query(max_length=1000)] = ""):
-    """Foto o audio como cuerpo crudo, con su Content-Type."""
-    contenido = await leer_archivo(request)
-    return demo.mandar(tareas, como, texto=texto, contenido=contenido,
-                       mime=request.headers.get("content-type", ""))
-
-
 @api.post("/demo/noticia/{cual}", response_model=m.Hecho, dependencies=DEMO + ACCION)
 def demo_noticia(cual: Literal["buena", "mala", "dudosa"], tareas: BackgroundTasks, tel: Dueno):
     return demo.noticia(tareas, cual)

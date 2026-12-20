@@ -272,7 +272,7 @@ El servidor genera las claves VAPID y guarda las suscripciones en SQLite. Conser
 MODO_DEMO=1 bash iniciar.sh
 ```
 
-La primera vez carga tres obras ficticias. En la consola aparece un enlace de entrada que dura 30 minutos, y `/panel/demo` simula los chats de Luis y Juan. Los mensajes pasan por `terreno.encolar` y `procesar_mensaje`, igual que los reales. Usa otra base si ya tienes datos: `DB_PATH=demo.db`.
+La primera vez carga tres obras ficticias. En la consola aparece un enlace de entrada que dura 30 minutos, y `/panel/demo` simula los mensajes del equipo. Los mensajes pasan por `terreno.encolar` y `procesar_mensaje`, igual que los reales. Usa otra base si ya tienes datos: `DB_PATH=demo.db`.
 
 Para sumar teléfonos reales a las obras de ejemplo:
 
@@ -292,7 +292,7 @@ Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene
 
 ### Simular un día de obra
 
-En `/panel/demo`, **Buena**, **Mala** y **Dudosa** mandan un mensaje del maestro y la obra reacciona al lado. Si la IA no responde se usa la lectura escrita en `app/panel/demo.py`. **Día completo** recorre los 16 pasos del guion. Todo cabe en una pantalla de 1280 × 720.
+En `/panel/demo`, **Buena**, **Mala** y **Dudosa** mandan un mensaje del maestro y la obra reacciona. Si la IA no responde se usa la lectura escrita en `app/panel/demo.py`. **Día completo** recorre los 16 pasos del guion. Todo cabe en una pantalla de 1280 × 720.
 
 También se puede desde otra terminal, con la misma base:
 

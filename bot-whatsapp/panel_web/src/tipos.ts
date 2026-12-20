@@ -296,60 +296,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/panel/api/demo/chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Demo Chat */
-        get: operations["demo_chat_panel_api_demo_chat_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/panel/api/demo/mensaje": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Demo Mensaje */
-        post: operations["demo_mensaje_panel_api_demo_mensaje_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/panel/api/demo/adjunto": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Demo Adjunto
-         * @description Foto o audio como cuerpo crudo, con su Content-Type.
-         */
-        post: operations["demo_adjunto_panel_api_demo_adjunto_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/panel/api/demo/reiniciar": {
         parameters: {
             query?: never;
@@ -517,20 +463,6 @@ export interface components {
             estado: "pendiente" | "ejecucion" | "respaldo" | "listo" | "reconocido" | "bloqueado";
             /** Pct */
             pct: number;
-        };
-        /** Chat */
-        Chat: {
-            /**
-             * Lectura
-             * @enum {string}
-             */
-            lectura: "claude" | "reglas";
-            /** Luis */
-            luis: components["schemas"]["MensajeChat"][];
-            /** Juan */
-            juan: components["schemas"]["MensajeChat"][];
-            /** Equipo */
-            equipo: components["schemas"]["MensajeChat"][];
         };
         /**
          * Cobro
@@ -851,39 +783,6 @@ export interface components {
             texto: string;
             /** Creado En */
             creado_en: string;
-        };
-        /** MensajeChat */
-        MensajeChat: {
-            /** Id */
-            id: string;
-            /**
-             * Direccion
-             * @enum {string}
-             */
-            direccion: "entrada" | "salida";
-            /** Tipo */
-            tipo: string;
-            /** Texto */
-            texto: string;
-            /** Foto */
-            foto: string | null;
-            /** Creado En */
-            creado_en: string;
-            /**
-             * Quien
-             * @description Solo en el chat del equipo
-             */
-            quien?: string | null;
-        };
-        /** MensajeEntrada */
-        MensajeEntrada: {
-            /**
-             * Como
-             * @enum {string}
-             */
-            como: "luis" | "juan";
-            /** Texto */
-            texto: string;
         };
         /** Obra */
         Obra: {
@@ -1953,95 +1852,6 @@ export interface operations {
                 "application/json": components["schemas"]["EstadoEntrada"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Hecho"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    demo_chat_panel_api_demo_chat_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Chat"];
-                };
-            };
-        };
-    };
-    demo_mensaje_panel_api_demo_mensaje_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-panel"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MensajeEntrada"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Hecho"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    demo_adjunto_panel_api_demo_adjunto_post: {
-        parameters: {
-            query?: {
-                como?: "luis" | "juan";
-                texto?: string;
-            };
-            header?: {
-                "x-panel"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

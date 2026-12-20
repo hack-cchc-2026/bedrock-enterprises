@@ -164,9 +164,11 @@ def resuelto(id_: str, plan, motivo: str, lectura, cambio, antes: dict | None, p
 
 
 @_seguro
-def cerrar(id_: str, plan, avisado: bool):
-    if avisado:
-        paso(id_, "aviso", f"Le avisó a {datos.nombre(plan.responsable).split()[0]}", "Por WhatsApp")
+def cerrar(id_: str, plan, aviso: str | None):
+    """`aviso` es lo que se le mandó al jefe. Aquí va solo el titular: el resto ya está en los pasos anteriores."""
+    if aviso:
+        titular = re.sub(r"[^\w\s.,;:¿?¡!«»%$-]", "", aviso.strip().split("\n")[0]).strip()
+        paso(id_, "aviso", f"Le avisó a {datos.nombre(plan.responsable).split()[0]} por WhatsApp", f"«{titular}»")
     _cambiar(id_, terminado=True)
 
 

@@ -17,8 +17,7 @@ export function Escenario({ vivo, r, puede, className, children }: { vivo: T['Vi
   const foco = cerca && s && pasos.length ? s.lotes : []
   const otros = vivo.sucesos.filter((x) => x.id !== s?.id && x.tono).slice(0, 3)
   return (
-    <section aria-label="La obra en vivo" className={`grid ${children ? 'grid-cols-[320px_minmax(0,1fr)_350px]' : 'grid-cols-[minmax(0,1fr)_380px]'} max-md:grid-cols-1 ${className}`}>
-      {children}
+    <section aria-label="La obra en vivo" className={`grid grid-cols-[minmax(0,1fr)_380px] max-md:grid-cols-1 ${className}`}>
       <div className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-noche px-7 pt-5 pb-3 max-lg:px-6 text-blanco max-sm:px-4">
         <div className="z-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div>
@@ -29,7 +28,7 @@ export function Escenario({ vivo, r, puede, className, children }: { vivo: T['Vi
             {vivo.obras.map((o) => <button key={o.codigo} type="button" aria-pressed={o.codigo === obra.codigo} onClick={() => r.verObra(o.codigo)} className="min-h-9 rounded-[7px] px-2.5 text-chico font-semibold text-noche-4 transition-colors hover:text-blanco aria-pressed:bg-blanco aria-pressed:text-noche max-sm:px-2.5">{o.corto}</button>)}
           </div>
         </div>
-        <div className="flex min-h-0 flex-1 items-center py-3 max-md:py-6"><Edificio key={obra.codigo} deptos={r.deptos} foco={foco} quien={cerca ? s?.quien : undefined} alElegir={(l) => ir(`/obras/${obra.codigo}?depto=${l}`)} className="h-full max-h-full max-md:h-auto" /></div>
+        <div className="-mx-7 mt-3 flex min-h-0 flex-1 items-center overflow-hidden px-7 pb-3 max-sm:-mx-4 max-sm:px-4 max-md:py-4"><Edificio key={obra.codigo} deptos={r.deptos} foco={foco} quien={cerca ? s?.quien : undefined} alElegir={(l) => ir(`/obras/${obra.codigo}?depto=${l}`)} className="h-full max-h-full max-md:h-auto" /></div>
         <div className="z-1 -mx-7 border-t border-noche-2 bg-noche px-7 pt-3 max-sm:-mx-4 max-sm:px-4"><Cifras c={cifras} antes={s && r.cambio ? s.antes : null} /></div>
       </div>
       <div className="flex min-h-0 flex-col border-l border-linea bg-blanco">
@@ -40,6 +39,7 @@ export function Escenario({ vivo, r, puede, className, children }: { vivo: T['Vi
             {otros.map((x) => <Fila key={x.id} s={x} texto={x.titulo} alVer={r.repetir} />)}
           </ul>
         )}
+        {children}
       </div>
     </section>
   )

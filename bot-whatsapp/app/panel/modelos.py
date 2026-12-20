@@ -578,23 +578,6 @@ class EstadoEntrada(BaseModel):
 
 
 # --- Demo -----------------------------------------------------------------
-class MensajeChat(BaseModel):
-    id: str
-    direccion: Literal["entrada", "salida"]
-    tipo: str
-    texto: str
-    foto: str | None
-    creado_en: str
-    quien: str | None = Field(None, description="Solo en el chat del equipo")
-
-
-class Chat(BaseModel):
-    lectura: Literal["claude", "reglas"]
-    luis: list[MensajeChat]
-    juan: list[MensajeChat]
-    equipo: list[MensajeChat]
-
-
 class PasoDia(BaseModel):
     """Un paso del día simulado. El guion está en demo_dia.json."""
     n: int
@@ -611,11 +594,6 @@ class Dia(BaseModel):
     total: int
     hecho: PasoDia | None
     siguiente: PasoDia | None
-
-
-class MensajeEntrada(BaseModel):
-    como: Literal["luis", "juan"]
-    texto: str = Field(min_length=1, max_length=1000)
 
 
 Vivo.model_rebuild()

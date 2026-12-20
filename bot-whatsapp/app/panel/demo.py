@@ -21,7 +21,6 @@ log = logging.getLogger("panel")
 QUIEN = {"juan": "00000000001", "luis": "00000000002"}
 _simulado: ContextVar[bool] = ContextVar("simulado", default=False)
 guion: ContextVar[dict] = ContextVar("guion", default={})  # lo que trae escrito cada paso de simular.py
-_claude_fallo = False
 
 
 def simulando() -> bool:
@@ -61,16 +60,12 @@ def iniciar():
 def _con_respaldo(original):
     """Si Claude no está, los mensajes simulados se leen con reglas. Los reales nunca."""
     async def interpretar(texto, plan, contexto=""):
-        global _claude_fallo
         if not _simulado.get():
             return await original(texto, plan, contexto)
         if consultas.con_clave():
             try:
-                lectura = await original(texto, plan, contexto)
-                _claude_fallo = False
-                return lectura
+                return await original(texto, plan, contexto)
             except Exception as e:
-                _claude_fallo = True
                 log.warning("Claude no pudo leer el mensaje de la demo (%s): se usan reglas", type(e).__name__)
         if "lectura" in guion.get():
             return obras.Lectura.model_validate(guion.get()["lectura"])
@@ -172,11 +167,6 @@ def media(media_id: str) -> tuple[bytes, str]:
     return ruta.read_bytes(), mimetypes.guess_type(ruta.name)[0] or "application/octet-stream"
 
 
-def mandar(tareas, como: str, texto="", contenido=b"", mime="") -> m.Hecho:
-    tareas.add_task(_procesar, *recibir(QUIEN[como], texto, contenido, mime))
-    return m.Hecho(mensaje="Enviado")
-
-
 def recibir(tel: str, texto="", contenido=b"", mime="") -> tuple[dict, str]:
     """Deja el mensaje recibido, igual que el webhook. Falta procesarlo."""
     msg = {"id": f"sim-{uuid4().hex}", "from": tel}
@@ -212,27 +202,6 @@ async def _procesar(msg, nombre):
     from .. import main
     _simulado.set(True)
     await main.procesar_mensaje(msg, nombre)
-
-
-def chat(_tel: str) -> m.Chat:
-    # Con un jefe real, los avisos de los maestros le llegan a él: aquí se ven igual
-    jefes = {p.responsable for p in obras.asignaciones(QUIEN["juan"], "responsable")} | {QUIEN["juan"]}
-
-    otros = [t for t in sembrar.PERSONAS if t not in QUIEN.values()]
-
-    def de(telefonos):
-        marcas = ",".join("?" * len(telefonos))
-        with db.conexion() as con:
-            filas = con.execute(f"""SELECT * FROM conversaciones WHERE telefono IN ({marcas}) AND tipo!='panel'
-                                    ORDER BY creado_en DESC LIMIT 60""", tuple(telefonos)).fetchall()
-        return [m.MensajeChat(
-            id=f["id"], direccion=f["direccion"], tipo=f["tipo"], texto=f["texto"], creado_en=f["creado_en"],
-            foto=f"/panel/api/archivo/c{f['id']}" if f["archivo"] and f["tipo"] == "image" else None,
-            quien=sembrar.PERSONAS[f["telefono"]][0] if f["telefono"] in otros else None)
-            for f in reversed(filas)]
-
-    return m.Chat(lectura="claude" if consultas.con_clave() and not _claude_fallo else "reglas",
-                  luis=de([QUIEN["luis"]]), juan=de(sorted(jefes)), equipo=de(otros))
 
 
 def dia() -> m.Dia:
