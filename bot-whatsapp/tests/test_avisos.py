@@ -264,7 +264,7 @@ def test_la_ia_decide_si_pregunta_y_junta_la_respuesta(obra):
     antes = obra.ver().dinero.utilidad
     q = "¿El 202 también está cerrado, o pueden seguir ahí?"
     r = obra.mandar("Nos cerraron el piso 3, no hay dónde trabajar", aviso("cancha", departamentos=PISO3, hasta="2026-12-23"), decide=("preguntar", q))
-    assert r[LUIS] == q and "«" + q in r[JEFE] and "No cambié nada" in r[JEFE] and obra.ver().dinero.utilidad == antes
+    assert r[LUIS] == q and "«" + q in r[JEFE] and "no cambia todavía" in r[JEFE] and "También avisó" not in r[JEFE] and obra.ver().dinero.utilidad == antes
     visto = obra.revisiones[-1]  # lo que tuvo a la vista para decidir
     assert "no hay dónde trabajar" in visto and "Efecto:" in visto and "202" in visto and "$" not in visto
     r = obra.mandar("también", aviso("cancha", departamentos=["202", "204", *PISO3], hasta="2026-12-23"), decide=("anotar", ""))

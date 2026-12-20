@@ -188,12 +188,12 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
                  "No anoté nada. Mejor llámalo.")
         elif pregunta:
             t = (f"🟡 *Estoy aclarando algo con {quien}*\n\nMe escribió: «{original[:300]}»\nLe pregunté: «{pregunta}»\n\n"
-                 "No cambié nada todavía. Te aviso cuando responda.")
+                 "La estimación no cambia todavía. Te aviso cuando responda.")
         elif motivo == "Información incompleta":
             t = f"{quien} mandó un mensaje que no quedó claro. Ya le pregunté. No cambió nada."
         else:
             t = f"{quien} avisó algo que no calza: {motivo[0].lower()}{motivo[1:]}. No cambió nada."
-        return t + (f"\n\nTambién avisó un problema: {problema}." if problema else "")
+        return t + (f"\n\nTambién avisó un problema: {problema}." if problema and not (pregunta or agotado) else "")
 
     r = {"v": v, "antes": antes["estimacion"] if antes else estimacion.estimar(v), "despues": estimacion.estimar(v),
          "hechos": cambio["hechos"] if cambio else [], "tocados": cambio["tocados"] if cambio else set()}
