@@ -23,11 +23,16 @@ def obra(tmp_path, monkeypatch):
     monkeypatch.delenv("DEMO_EQUIPO", raising=False)
     monkeypatch.delenv("MODO_DEMO", raising=False)
     monkeypatch.setattr(base, "hoy", lambda: date(2026, 12, 21))  # lunes
-    salidas, sistemas, sigue = [], [], {}
+    salidas, sistemas, sigue, botones_de = [], [], {}, {}
 
     async def enviar(destino, texto):
         salidas.append((destino, texto))
         return True
+
+    async def opciones(destino, texto, botones=(), lista=(), boton=""):
+        botones_de[destino] = [x[0] for x in (*botones, *lista)]
+        salidas.append((destino, texto))
+        return f"wamid-{len(salidas)}"
 
     async def nada(*_):
         pass
@@ -37,17 +42,22 @@ def obra(tmp_path, monkeypatch):
         return SimpleNamespace(content=[SimpleNamespace(type="tool_use", name="leer_reporte", input=sigue["lectura"])])
 
     monkeypatch.setattr(whatsapp, "enviar_texto", enviar)
+    monkeypatch.setattr(whatsapp, "enviar_opciones", opciones)
     monkeypatch.setattr(whatsapp, "marcar_leido", nada)
     monkeypatch.setattr(extractor, "_cliente_claude", lambda: SimpleNamespace(messages=SimpleNamespace(create=crear)))
     with TestClient(main.app) as cliente:
         sembrar.sembrar(JEFE, LUIS)
         n = [0]
 
-        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1):
+        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None):
             sigue["lectura"] = dict(estado=estado, incidencia=incidencia, imprevistos=list(avisos), avances=[
                 dict(departamento=x, porcentaje_acumulado=p) for x, p in avances])
             n[0] += 1
             msg = {"id": f"m{n[0]}", "type": "text", "from": de, "text": {"body": texto}}
+            if toca:
+                msg |= {"type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": toca, "title": texto}}}
+            if cita:
+                msg["context"] = {"id": cita}
             cuerpo = json.dumps({"entry": [{"changes": [{"value": {
                 "messages": [msg], "metadata": {"phone_number_id": "123"}}}]}]}).encode()
             antes = len(salidas)
@@ -56,7 +66,7 @@ def obra(tmp_path, monkeypatch):
                 assert cliente.post("/webhook", content=cuerpo, headers={"X-Hub-Signature-256": "sha256=" + firma}).status_code == 200
             return {d: t for d, t in salidas[antes:]}
 
-        yield SimpleNamespace(mandar=mandar, sistemas=sistemas, ver=lambda: datos.obra(JEFE, "boldos").estimacion,
+        yield SimpleNamespace(mandar=mandar, sistemas=sistemas, botones=botones_de, salidas=salidas, ver=lambda: datos.obra(JEFE, "boldos").estimacion,
                               obra=lambda: datos.obra(JEFE, "boldos"))
 
 
@@ -70,7 +80,7 @@ def test_sin_cancha_mueve_el_edificio_avisa_y_se_anula(obra):
                     aviso("cancha", departamentos=PISO3, hasta="2026-12-22", motivo="No entregaron el piso 3"),
                     incidencia="No entregaron el piso 3", repetir=2)
     assert "$" not in r[LUIS] and "Le avisé a tu jefe" in r[LUIS]
-    assert "Por ahora no suma días" in r[JEFE] and "seguir en 202, 204" in r[JEFE] and "*anular*" in r[JEFE]
+    assert "Por ahora no suma días" in r[JEFE] and "seguir en 202, 204" in r[JEFE] and "*Anular*" in r[JEFE]
     o = obra.obra()
     assert [d.lote for d in o.departamentos if d.estado == "bloqueado"] == PISO3
     x = o.estimacion.imprevistos[0]
@@ -177,3 +187,47 @@ def test_no_toca_otras_obras(obra):
     otras = [datos.obra(JEFE, c).estimacion for c in ("aromos", "central")]
     obra.mandar("No hay luz, parados", aviso("parada"))
     assert [datos.obra(JEFE, c).estimacion for c in ("aromos", "central")] == otras
+
+
+# --- Un chat, separado por obra -------------------------------------------
+def test_elige_obra_y_las_preguntas_son_de_esa(obra):
+    r = obra.mandar("Obras", de=JEFE)
+    assert "¿Qué obra" in r[JEFE] and obra.botones[JEFE] == ["obra:boldos", "obra:aromos", "obra:central", "obra:"]
+    r = obra.mandar("Los Aromos", de=JEFE, toca="obra:aromos")
+    assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "Lo último que avisaron" in r[JEFE]
+    r = obra.mandar("¿cuánto puedo cobrar?", de=JEFE)
+    assert r[JEFE].startswith("🟧 *LOS AROMOS*") and "Boldos" not in r[JEFE]
+    assert obra.mandar("¿cómo va Los Boldos?", de=JEFE)[JEFE].startswith("🟦 *LOS BOLDOS*")
+    assert obra.mandar("¿cómo va?", de=JEFE)[JEFE].startswith("🟧 *LOS AROMOS*")  # nombrar otra no lo cambia
+    r = obra.mandar("¿cuánto puedo cobrar en total?", de=JEFE)[JEFE]
+    assert "en 3 obras" in r and not r.startswith("🟧")
+    obra.mandar("todas", de=JEFE)
+    assert "en 3 obras" in obra.mandar("¿cuánto puedo cobrar?", de=JEFE)[JEFE]
+
+
+def test_un_aviso_de_otra_obra_llega_igual_y_se_anula_con_su_boton(obra):
+    obra.mandar("los aromos", de=JEFE)
+    antes = obra.ver()
+    r = obra.mandar("Se cortó la luz, parados hasta el miércoles", aviso("parada", hasta="2026-12-23", motivo="Se cortó la luz"))
+    assert r[JEFE].startswith("🟦 *LOS BOLDOS*\n*Luis Soto* avisó") and obra.botones[JEFE][0] == "obra:boldos"
+    primero, cita = obra.botones[JEFE][1], f"wamid-{len(obra.salidas)}"
+    # responder citando el aviso habla de Los Boldos, aunque esté en Los Aromos
+    assert obra.mandar("¿cómo va?", de=JEFE, cita=cita)[JEFE].startswith("🟦")
+    assert obra.mandar("¿cómo va?", de=JEFE)[JEFE].startswith("🟧")
+    obra.mandar("No entregaron el piso 3", aviso("cancha", departamentos=PISO3))
+    obra.mandar("Anular", de=JEFE, toca=primero)  # el primero, no el último
+    assert [x.tipo for x in obra.ver().imprevistos][:1] == ["cancha"]
+    obra.mandar("anular", de=JEFE)
+    assert obra.ver() == antes
+    assert "ya no se puede" in obra.mandar("Anular", de=JEFE, toca=primero)[JEFE]
+
+
+def test_los_botones_revisan_permiso(obra):
+    obra.mandar("No hay luz, parados", aviso("parada"))
+    boton, antes = obra.botones[JEFE][1], obra.ver()
+    for toca in (boton, "obra:boldos", "menu", "obra:'; DROP TABLE obras"):
+        assert "$" not in obra.mandar("x", de=LUIS, toca=toca)[LUIS]
+    assert obra.ver() == antes
+    obra.mandar("x", de=JEFE, toca="obra:ajena")
+    assert "¿Qué obra" in obra.salidas[-1][1]
+    assert "¿Qué obra" not in obra.mandar("hola", estado="otro")[LUIS]  # el maestro no tiene menú

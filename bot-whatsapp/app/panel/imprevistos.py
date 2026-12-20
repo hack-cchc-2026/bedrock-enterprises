@@ -373,28 +373,47 @@ def al_dueno(r: dict) -> str:
 
 
 # --- Anular lo último -----------------------------------------------------
-def anular(tel: str) -> str | None:
-    """Deshace el último cambio que se le avisó al dueño. None si no hay, o si después mandó una boleta."""
-    p = pendiente(tel, "anular", 24 * 3600)
-    if not p:
-        return None
+def guardar_deshacer(tel: str, obra: str, datos_: dict) -> int:
     with db.conexion() as con:
-        b = con.execute("SELECT max(recibido_en) FROM boletas WHERE telefono=? AND anulada=0", (tel,)).fetchone()[0]
-        if b and base.local(b) > base.local(p["creado_en"]):
+        return con.execute("INSERT INTO deshacer (telefono, obra, datos, creado_en) VALUES (?, ?, ?, ?)",
+                           (tel, obra, json.dumps(datos_, ensure_ascii=False), base.utc())).lastrowid
+
+
+def _tocados(d: dict) -> set:
+    return set(d["nuevos"]) | {f["id"] for f in d["antes"]}
+
+
+def anular(tel: str, id_: int | None = None) -> str | None:
+    """Deshace un cambio avisado al dueño: el del botón, o el último si escribió «anular».
+
+    None si no hay ninguno de las últimas 24 horas, o si después del último mandó una boleta.
+    """
+    with db.conexion() as con:
+        con.execute("BEGIN IMMEDIATE")
+        filas = [{**f, "datos": json.loads(f["datos"])} for f in con.execute(
+            "SELECT * FROM deshacer WHERE telefono=? ORDER BY id DESC LIMIT 50", (tel,))]
+        p = next((f for f in filas if id_ is None or f["id"] == id_), None)
+        if not p or (base.ahora() - base.local(p["creado_en"])).total_seconds() > 24 * 3600:
             return None
+        if id_ is None:
+            b = con.execute("SELECT max(recibido_en) FROM boletas WHERE telefono=? AND anulada=0", (tel,)).fetchone()[0]
+            if b and base.local(b) > base.local(p["creado_en"]):
+                return None
         if not con.execute("SELECT 1 FROM equipo WHERE obra=? AND telefono=? AND rol='responsable'", (p["obra"], tel)).fetchone():
             return None
         d = p["datos"]
-        con.execute("BEGIN IMMEDIATE")
+        if any(f["id"] > p["id"] and _tocados(f["datos"]) & _tocados(d) for f in filas):
+            return "Después de ese aviso hubo otro cambio sobre lo mismo. Anula primero el más nuevo."
         con.executemany("DELETE FROM imprevistos WHERE id=? AND obra=?", [(x, p["obra"]) for x in d["nuevos"]])
         for f in d["antes"]:
             con.execute(f"INSERT OR REPLACE INTO imprevistos ({', '.join(f)}) VALUES ({', '.join('?' * len(f))})", tuple(f.values()))
         con.executemany("UPDATE frentes SET bloqueado=1 WHERE obra=? AND lote=?", [(p["obra"], x) for x in d["frentes"]])
         con.executemany("UPDATE problemas SET resuelto_en=NULL, resuelto_por=NULL WHERE id=?", [(x,) for x in d["problemas"]])
-        con.execute("DELETE FROM chat_pendiente WHERE telefono=?", (tel,))
+        con.execute("DELETE FROM deshacer WHERE id=?", (p["id"],))
+    from . import canales
     v = datos.ver(next(x for x in obras.asignaciones(tel, "responsable") if x.codigo == p["obra"]))
     fin = estimacion.termino_dicho(estimacion.estimar(v))
-    return f"Anulé el último cambio de {v.corto}. La estimación volvió a como estaba" + (f": {fin}." if fin else ".")
+    return f"{canales.titulo(v)}\nAnulé ese cambio. La estimación volvió a como estaba" + (f": {fin}." if fin else ".")
 
 
 # --- Herramientas del dueño en el chat ------------------------------------
@@ -425,7 +444,7 @@ def desde_chat(tel: str, accion: str, plan: obras.Plan, d: dict) -> str:
         return f"No se anotó nada. Falta un dato: {r['pregunta']}"
     if not r["deshacer"]:
         return "Eso ya estaba así. No cambió nada."
-    recordar(tel, "anular", plan.codigo, r["deshacer"])
+    guardar_deshacer(tel, plan.codigo, r["deshacer"])
     return al_dueno(r) + "\nSe puede deshacer escribiendo «anular»."
 
 

@@ -140,7 +140,7 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
         return True
     aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio)
     if aviso:
-        await whatsapp.enviar_texto(plan.responsable, aviso)
+        await panel.enviar_al_dueno(plan, aviso, cambio)
         return True
     lineas = [f"Reporte de •••{telefono[-4:]}"]
     if motivo:

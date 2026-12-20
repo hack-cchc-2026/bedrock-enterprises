@@ -48,11 +48,40 @@ def media_local(media_id: str) -> tuple[bytes, str]:
     return demo.media(media_id)
 
 
-async def responder(telefono: str, texto: str) -> str | None:
+def menu(telefono: str, texto: str) -> dict | None:
+    """El dueño escribió «obras» o el nombre de una. None si es otra cosa."""
+    from . import canales
+    try:
+        return canales.comando(telefono, texto)
+    except Exception:
+        log.exception("No se pudo armar el menú de obras")
+        return None
+
+
+def toco(telefono: str, id_: str) -> dict | None:
+    from . import canales
+    try:
+        return canales.toco(telefono, id_)
+    except Exception:
+        log.exception("No se pudo atender el botón")
+        return None
+
+
+async def enviar_al_dueno(plan, texto: str, cambio: dict | None = None):
+    """Con el color y el nombre de la obra, y botones para verla o anular el cambio."""
+    from .. import whatsapp
+    from . import canales
+    wamid = await whatsapp.enviar_opciones(plan.responsable, canales.con_titulo(plan, texto),
+                                           botones=canales.opciones_aviso(plan, (cambio or {}).get("id")))
+    if isinstance(wamid, str) and wamid:
+        canales.recordar_mensaje(wamid, plan.codigo)
+
+
+async def responder(telefono: str, texto: str, cita: str | None = None) -> str | None:
     """Responde una consulta. None si el teléfono no tiene obra."""
     try:
         from . import consultas
-        return await consultas.responder(telefono, texto)
+        return await consultas.responder(telefono, texto, cita)
     except Exception:
         log.exception("No se pudo responder la consulta")
         return None
@@ -116,7 +145,7 @@ def anotar_imprevistos(plan, telefono: str, msg_id: str, texto: str, lectura) ->
     try:
         r = imprevistos.registrar(plan, telefono, msg_id, lectura.imprevistos, texto)
         if r and r["deshacer"]:
-            imprevistos.recordar(plan.responsable, "anular", plan.codigo, r["deshacer"])
+            r["id"] = imprevistos.guardar_deshacer(plan.responsable, plan.codigo, r["deshacer"])
         return r
     except Exception:
         log.exception("No se pudieron anotar los imprevistos de %s", msg_id)
@@ -178,8 +207,8 @@ async def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str
         from .. import terreno, whatsapp
         from . import entrada
         aviso = await asyncio.to_thread(entrada.aviso_foto, msg_id, telefono)
-        if aviso and terreno.permitido(aviso[0]):
-            await whatsapp.enviar_texto(*aviso)
+        if aviso and terreno.permitido(aviso[0].responsable):
+            await enviar_al_dueno(*aviso)
     except Exception:
         log.exception("No se pudo avisar que llegó la foto %s", msg_id)
     return respuesta

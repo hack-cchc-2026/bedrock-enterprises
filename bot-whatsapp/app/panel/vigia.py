@@ -50,7 +50,9 @@ def pendientes(tel: str) -> list[tuple[str, str]]:
     ahora, hoy, vistas, salida = base.ahora(), base.hoy(), datos.mis_obras(tel), []
     if not vistas or not 8 <= ahora.hour < 22:
         return []
+    from . import canales
     for v in vistas:
+        desde = len(salida)
         if v.plazo == "atrasada":
             salida.append((f"{v.codigo}:atraso:{tel}:{v.termino}",
                            f"*{v.nombre} va atrasada.* Lleva {numero(round(v.avance))}% y a esta fecha debería ir en "
@@ -59,6 +61,8 @@ def pendientes(tel: str) -> list[tuple[str, str]]:
         if v.fecha_corte - hoy == timedelta(1):
             salida.append((f"{v.codigo}:corte:{tel}:{v.fecha_corte}",
                            consultas._falta(v, True) + f"\nListo para cobrar: {pesos(v.listo)}."))
+        if len(vistas) > 1:
+            salida[desde:] = [(clave, f"{canales.titulo(v)}\n{texto}") for clave, texto in salida[desde:]]
     if ahora.hour >= 17:
         trabas = [f"{v.corto}, {x.lote}: {x.motivo or 'no se puede trabajar.'}"
                   for v in vistas for x in v.lotes.values() if x.estado == "bloqueado"]

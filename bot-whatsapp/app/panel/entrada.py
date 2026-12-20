@@ -180,7 +180,7 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
     v = datos.ver(plan)
     if not v:
         return None
-    lineas = [f"*{datos.nombre(telefono)}* escribió de {v.corto}:"]
+    lineas = [f"*{datos.nombre(telefono)}* avisó:"]
     if not motivo:
         for a in lectura.avances:
             x = v.lotes[a.departamento]
@@ -193,7 +193,7 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
                       else f"{motivo}. No cambié nada.")
     if cambio and cambio["hechos"]:
         lineas.append(imprevistos.al_dueno(cambio))
-        lineas.append("Si no es así, responde *anular*.")
+        lineas.append("Si no es así, toca *Anular*.")
         if not lectura.avances:
             return "\n".join(lineas)
     elif lectura and lectura.incidencia.strip():
@@ -203,7 +203,7 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
     return "\n".join(lineas) + "\n\n" + _como_va(v)
 
 
-def aviso_foto(msg_id: str, telefono: str) -> tuple[str, str] | None:
+def aviso_foto(msg_id: str, telefono: str) -> tuple[obras.Plan, str] | None:
     """A quién avisarle que llegó una foto de algo terminado que nadie ha revisado."""
     with db.conexion() as con:
         filas = con.execute("SELECT obra, lote FROM evidencias WHERE mensaje=?", (msg_id,)).fetchall()
@@ -214,5 +214,4 @@ def aviso_foto(msg_id: str, telefono: str) -> tuple[str, str] | None:
     lotes = [v.lotes[f["lote"]] for f in filas if v.lotes[f["lote"]].estado == "respaldo"]
     if not lotes:
         return None
-    return plan.responsable, (f"*{datos.nombre(telefono)}* mandó la foto del {' y del '.join(x.lote for x in lotes)} en "
-                              f"{v.corto}. Revísala en el panel: con eso sumas {base.pesos(sum(x.vale for x in lotes))}.")
+    return plan, (f"*{datos.nombre(telefono)}* mandó la foto del {' y del '.join(x.lote for x in lotes)}. Revísala en el panel: con eso sumas {base.pesos(sum(x.vale for x in lotes))}.")

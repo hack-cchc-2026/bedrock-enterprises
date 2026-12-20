@@ -50,12 +50,32 @@ async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None
     """False si Meta lo rechazó. Por ejemplo, el número de prueba solo le escribe a los teléfonos de su lista."""
     if panel.registrar_salida(telefono, texto):
         return True
-    cuerpo = {
-        "messaging_product": "whatsapp",
-        "to": telefono,
-        "type": "text",
-        "text": {"body": texto[:4096], "preview_url": False},
-    }
+    return await _enviar(telefono, {"type": "text", "text": {"body": texto[:4096], "preview_url": False}}, responder_a) is not None
+
+
+async def enviar_opciones(telefono: str, texto: str, botones=(), lista=(), boton="Elegir") -> str | None:
+    """Texto con hasta 3 botones (id, título) o una lista (id, título, detalle). Devuelve el id del mensaje.
+
+    Si Meta no acepta las opciones, manda el texto solo: un aviso nunca se pierde por un botón.
+    """
+    nombres = " ".join(f"[{x[1]}]" for x in (*botones, *lista))
+    if panel.registrar_salida(telefono, f"{texto}\n\n{nombres}" if nombres else texto):
+        return ""
+    solo = {"type": "text", "text": {"body": texto[:4096], "preview_url": False}}
+    if not (botones or lista) or len(texto) > 1024:  # tope de Meta para mensajes con opciones
+        return await _enviar(telefono, solo)
+    accion = {"buttons": [{"type": "reply", "reply": {"id": i, "title": t[:20]}} for i, t in botones[:3]]} if botones else {
+        "button": boton[:20], "sections": [{"title": "Tus obras", "rows": [
+            {"id": i, "title": t[:24], "description": d[:72]} for i, t, d in lista[:10]]}]}
+    con_opciones = {"type": "interactive", "interactive": {
+        "type": "button" if botones else "list", "body": {"text": texto}, "action": accion}}
+    enviado = await _enviar(telefono, con_opciones)
+    return enviado if enviado is not None else await _enviar(telefono, solo)
+
+
+async def _enviar(telefono: str, contenido: dict, responder_a: str | None = None) -> str | None:
+    """El id que le puso Meta, o None si lo rechazó."""
+    cuerpo = {"messaging_product": "whatsapp", "to": telefono, **contenido}
     if responder_a:
         cuerpo["context"] = {"message_id": responder_a}  # aparece como "respuesta" al mensaje
     async with httpx.AsyncClient(timeout=30) as cliente:
@@ -64,9 +84,13 @@ async def enviar_texto(telefono: str, texto: str, responder_a: str | None = None
             json=cuerpo,
             headers=_headers(),
         )
-        if r.status_code >= 400:
-            log.error("Error enviando mensaje a %s: %s", telefono, r.text)
-        return r.status_code < 400
+    if r.status_code >= 400:
+        log.error("Error enviando mensaje a %s: %s", telefono, r.text)
+        return None
+    try:
+        return r.json()["messages"][0]["id"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return ""
 
 
 async def marcar_leido(message_id: str) -> None:

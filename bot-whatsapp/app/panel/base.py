@@ -33,7 +33,12 @@ CREATE TABLE IF NOT EXISTS imprevistos (
     m2 REAL, costo INTEGER, motivo TEXT NOT NULL, creado_en TEXT NOT NULL,
     mensaje TEXT, quien TEXT             -- si llegó por WhatsApp
 );
-CREATE TABLE IF NOT EXISTS chat_pendiente (   -- lo último que Catena preguntó, o que se puede anular
+CREATE TABLE IF NOT EXISTS chat_obra (telefono TEXT PRIMARY KEY, obra TEXT);   -- la obra que el dueño está viendo
+CREATE TABLE IF NOT EXISTS mensaje_obra (mensaje TEXT PRIMARY KEY, obra TEXT NOT NULL);   -- avisos que puede citar
+CREATE TABLE IF NOT EXISTS deshacer (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, telefono TEXT NOT NULL, obra TEXT NOT NULL, datos TEXT NOT NULL, creado_en TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_pendiente (   -- lo último que Catena preguntó
     telefono TEXT PRIMARY KEY, tipo TEXT NOT NULL, obra TEXT, datos TEXT NOT NULL, creado_en TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS personas (telefono TEXT PRIMARY KEY, nombre TEXT NOT NULL, oficio TEXT NOT NULL);
@@ -159,7 +164,8 @@ def anotar_entrada(con, msg: dict):
     cuerpo = msg.get(tipo) if isinstance(msg.get(tipo), dict) else {}
     con.execute(
         "INSERT OR IGNORE INTO conversaciones VALUES (?, ?, 'entrada', ?, ?, NULL, ?, NULL, NULL)",
-        (msg["id"], msg["from"], tipo, cuerpo.get("body") or cuerpo.get("caption") or "", utc()),
+        (msg["id"], msg["from"], tipo, cuerpo.get("body") or cuerpo.get("caption")
+         or (cuerpo.get("button_reply") or cuerpo.get("list_reply") or {}).get("title") or "", utc()),
     )
 
 

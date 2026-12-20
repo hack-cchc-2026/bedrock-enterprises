@@ -120,8 +120,17 @@ async def _procesar_mensaje(msg: dict, nombre: str | None):
         await whatsapp.enviar_texto(telefono, mensajes.NO_PERMITIDO)
         return
 
+    # --- El dueño tocó un botón o una obra de la lista ---
+    if tipo == "interactive":
+        tocado = msg["interactive"].get("button_reply") or msg["interactive"].get("list_reply") or {}
+        await enviar_menu(telefono, panel.toco(telefono, tocado.get("id", "")) or {"texto": mensajes.AYUDA})
+        return
+
     # --- Comandos de texto ---
     if tipo == "text":
+        if opciones := panel.menu(telefono, msg["text"]["body"]):
+            await enviar_menu(telefono, opciones)
+            return
         texto = msg["text"]["body"].strip().lower()
         if texto == "resumen":
             await whatsapp.enviar_texto(telefono, mensajes.resumen(db.resumen_mes(telefono)))
@@ -177,6 +186,10 @@ async def _procesar_mensaje(msg: dict, nombre: str | None):
     await whatsapp.enviar_texto(telefono, mensajes.confirmacion(datos, id_boleta) + nota, responder_a=msg_id)
 
 
+async def enviar_menu(telefono: str, m: dict):
+    await whatsapp.enviar_opciones(telefono, m["texto"], m.get("botones", ()), m.get("lista", ()), m.get("boton", "Elegir"))
+
+
 async def atender_obra(msg: dict):
     """Reporte, comando o consulta de una obra. Da lo mismo si llegó escrito, dictado o junto a una foto."""
     telefono = msg["from"]
@@ -184,12 +197,15 @@ async def atender_obra(msg: dict):
         await whatsapp.enviar_texto(telefono, respuesta)
         return
     if not await terreno.atender(msg):
-        await whatsapp.enviar_texto(telefono, await panel.responder(telefono, msg["text"]["body"]) or mensajes.AYUDA)
+        await whatsapp.enviar_texto(telefono, await panel.responder(
+            telefono, msg["text"]["body"], (msg.get("context") or {}).get("id")) or mensajes.AYUDA)
 
 
 def _como_texto(msg: dict, texto: str) -> dict:
     """Pone lo dictado, o el comentario de una foto, en el mismo camino que un mensaje escrito."""
     nuevo = {"id": msg["id"], "from": msg["from"], "type": "text", "text": {"body": texto}}
+    if msg.get("context"):
+        nuevo["context"] = msg["context"]
     with db.conexion() as con:
         terreno.encolar(con, nuevo)
     return nuevo

@@ -10,7 +10,7 @@ import unicodedata
 from datetime import timedelta
 from uuid import uuid4
 
-from .. import config, db, extractor
+from .. import config, db, extractor, obras
 from . import acceso, base, contrato, datos, estimacion, imprevistos
 from .base import cuando, numero, pesos
 
@@ -137,8 +137,11 @@ def _departamento(v, lote, dueno):
     return t
 
 
-def _gastos(tel):
+def _gastos(tel, vistas):
     g = datos.gastos(tel)
+    if len(vistas) == 1 and len(obras.asignaciones(tel, "responsable")) > 1:  # está viendo una sola obra
+        suyo = next((o.total for o in g.por_obra if o.nombre in (vistas[0].nombre, vistas[0].corto)), 0)
+        return f"En {vistas[0].corto} llevas {pesos(suyo)} en gastos."
     t = f"Llevas {pesos(g.total)} en gastos. " + " ".join(f"{o.nombre}: {pesos(o.total)}." for o in g.por_obra)
     if g.repetidas:
         t += f" Hay {g.repetidas} boleta{'s' if g.repetidas > 1 else ''} repetida{'s' if g.repetidas > 1 else ''}, que no se suma{'n' if g.repetidas > 1 else ''}."
@@ -197,7 +200,7 @@ def herramientas(tel: str, vistas: list, dueno: bool) -> dict:
                                   con_obra(lambda p, d: imprevistos.desde_chat(tel, "cerrar", p, d)))
         h["cobro"] = ("Cuánto se puede cobrar y cuánto está sin respaldo", False, en(_cobro))
         h["total_cobro"] = ("Total listo para cobrar, sumando todas sus obras", False, lambda **_: _total(vistas))
-        h["gastos"] = ("Gastos por obra y boletas repetidas", False, lambda **_: _gastos(tel))
+        h["gastos"] = ("Gastos por obra y boletas repetidas", False, lambda **_: _gastos(tel, vistas))
     return h
 
 
@@ -305,10 +308,21 @@ def _por_palabras(texto, historial, h, vistas, dueno) -> str:
         " También puedes contarme lo que avanzaste hoy.")
 
 
-async def responder(telefono: str, texto: str) -> str | None:
+async def responder(telefono: str, texto: str, cita: str | None = None, por_whatsapp=True) -> str | None:
     vistas, dueno = await asyncio.to_thread(contexto, telefono)
     if not vistas:
         return None
+    if not dueno or len(vistas) < 2 or not por_whatsapp:
+        return await _responder(telefono, texto, vistas, dueno)
+    from . import canales
+    suyas = await asyncio.to_thread(canales.foco, telefono, vistas, texto, cita)
+    respuesta = await _responder(telefono, texto, suyas, dueno)
+    if len(suyas) != 1 or respuesta.startswith(canales.color(suyas[0].codigo)):
+        return respuesta
+    return f"{canales.titulo(suyas[0])}\n{respuesta}"
+
+
+async def _responder(telefono: str, texto: str, vistas: list, dueno: bool) -> str:
     if limpio(texto).strip(" .!¡") == "panel":
         if not dueno:
             return "El panel es solo para el dueño de la obra."
@@ -328,7 +342,7 @@ async def preguntar(tel: str, texto: str) -> str:
     """La misma respuesta que por WhatsApp. Queda anotada para entender «¿y el 204?»."""
     if limpio(texto).strip() == "panel":
         return "Ya estás en el panel."
-    respuesta = await responder(tel, texto) or "No encuentro obras a tu nombre."
+    respuesta = await responder(tel, texto, por_whatsapp=False) or "No encuentro obras a tu nombre."
     with db.conexion() as con:
         con.execute("INSERT INTO conversaciones VALUES (?, ?, 'entrada', 'panel', ?, NULL, ?, NULL, NULL)",
                     (f"preg-{uuid4().hex}", tel, texto, base.utc()))
