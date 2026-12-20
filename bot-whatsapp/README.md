@@ -253,6 +253,15 @@ corrige el resto en el panel. La apertura del siguiente corte queda fuera del pi
 
 El panel está en `/panel` y lo sirve este mismo servidor, con las pantallas ya compiladas en `panel_web/dist`.
 
+### Avisos web
+
+Entra como responsable en una ventana normal por HTTPS o localhost. Pulsa **Activar avisos** y concede permiso al navegador. En iPhone y iPad, primero agrega el panel a la pantalla de inicio y ábrelo desde ahí. Usa **Desactivar avisos** antes de compartir el dispositivo. La suscripción sigue vigente aunque venza la sesión. Para consultar los detalles necesitas una sesión válida.
+
+Cada mensaje de WhatsApp genera como máximo un aviso por dispositivo. Tienen prioridad las incidencias, seguidas de los cambios de avance, las fotos de respaldo y los gastos válidos. Al tocar el aviso se abre la obra o la sección de gastos. Para probarlo en la demo, activa los avisos como Juan y envía un avance desde el chat de Luis en otra pestaña.
+
+El servidor genera las claves VAPID y guarda las suscripciones en SQLite. Conserva el volumen y protege las copias de seguridad. Configura `VAPID_SUBJECT` con un contacto como `mailto:soporte@tu-dominio.cl` o usa la URL HTTPS del panel que se obtiene de `PANEL_URL` o Railway. Los avisos caducan tras una hora en el proveedor. Los errores de envío se registran sin interrumpir WhatsApp.
+
+
 ### Demo
 
 ```bash
