@@ -49,3 +49,11 @@ def test_si_solo_se_pregunto_no_es_un_problema(obra):  # noqa: F811
     assert ultimo().tono == "duda" and ultimo().antes == ultimo().despues
     obra.mandar("Nos cerraron el piso 3 y el 202 y el 204", aviso("cancha", departamentos=["202", "204", *PISO3], sin_fecha=True))
     assert ultimo().tono == "mala" and "Falta saber hasta cuándo: con 1 día cuesta $" in next(p.detalle for p in ultimo().pasos if p.clave == "calculo")
+
+
+def test_una_correccion_dice_lo_que_baja(obra):  # noqa: F811
+    obra.mandar("Terminamos el 204", avances=[("204", 100)])
+    obra.mandar("Me equivoqué, el 204 va a la mitad", avances=[("204", 50)], corrige=True)
+    s = ultimo()
+    calculo = next(p.detalle for p in s.pasos if p.clave == "calculo")
+    assert s.titulo == "Corrección anotada" and "19 m² menos" in calculo and "La ganancia baja $" in calculo
