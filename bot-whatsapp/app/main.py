@@ -8,6 +8,7 @@ Flujo:
                                                     │ 4. guarda en SQLite
                                                     └─► 5. le contesta al trabajador por WhatsApp
 """
+import asyncio
 import csv
 import hmac
 import io
@@ -94,6 +95,18 @@ async def recibir(request: Request, tareas: BackgroundTasks):
 
 
 async def procesar_mensaje(msg: dict, nombre: str | None):
+    try:
+        await _procesar_mensaje(msg, nombre)
+    finally:
+        # Una foto puede traer también un avance. Agrupar incluso si falló la respuesta a Meta.
+        try:
+            from .panel import push
+            await asyncio.to_thread(push.notificar, msg["id"])
+        except Exception:
+            log.exception("No se pudo procesar el aviso web")
+
+
+async def _procesar_mensaje(msg: dict, nombre: str | None):
     telefono = msg["from"]
     msg_id = msg["id"]
     tipo = msg.get("type")

@@ -1,4 +1,5 @@
 const TRAZOS = {
+  campana: <path d="M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 20q2 2 4 0M12 2v2" />,
   vacio: <rect x="4" y="4" width="16" height="16" strokeDasharray="4 3" />,
   llana: <path d="M4 16h16v3H4zM12 16V9h5" />,
   camara: <><path d="M3 8h4l2-3h6l2 3h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></>,

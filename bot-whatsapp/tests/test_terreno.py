@@ -184,3 +184,69 @@ def test_maestro_corrige_solo_lo_suyo(piloto):
 def test_consulta_no_es_reporte(piloto):
     piloto.mandar("a", "¿Cómo va el 204?")
     assert not piloto.llamadas and not piloto.resumen()["bitacora"]
+
+
+def test_push_por_cambio(piloto, monkeypatch):
+    import base64
+    import os
+
+    import http_ece
+    import requests
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    from app.panel import acceso, push
+
+    def codificar(datos):
+        return base64.urlsafe_b64encode(datos).decode().rstrip("=")
+
+    privada = ec.generate_private_key(ec.SECP256R1())
+    auth = os.urandom(16)
+    publica = privada.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    destino = {"endpoint": "https://fcm.googleapis.com/fcm/send/prueba"}
+    sub = dict(destino, keys={"auth": codificar(auth), "p256dh": codificar(publica)})
+    recibidos = []
+    intentos = []
+
+    def proveedor(self, metodo, url, **opciones):
+        intentos.append(url)
+        assert url == destino["endpoint"] and not opciones["allow_redirects"]
+        assert opciones["headers"]["Authorization"].startswith("vapid ")
+        carga = http_ece.decrypt(opciones["data"], private_key=privada, auth_secret=auth, version="aes128gcm")
+        recibidos.append(json.loads(carga))
+        respuesta = requests.Response()
+        respuesta.status_code = 410 if len(recibidos) == 4 else 201
+        respuesta._content = b""
+        return respuesta
+
+    monkeypatch.setattr(requests.Session, "request", proveedor)
+    cliente = TestClient(main.app)
+    ruta = "/panel/api/push/"
+    cliente.headers["X-Panel"] = "1"
+    assert cliente.post(ruta + "activar", json=sub).status_code == 401
+    cliente.cookies.set("panel", acceso.firmar(JEFE, "sesion"))
+    clave = cliente.get(ruta + "clave").json()["clave"]
+    assert len(clave) == 87 and clave == push.publica()
+    assert cliente.post(ruta + "activar", json=dict(sub, endpoint="https://otro.example/send")).status_code == 422
+    assert cliente.post(ruta + "activar", json=sub).is_success
+    assert cliente.post(ruta + "estado", json=destino).json()["activo"]
+    assert cliente.post(ruta + "desactivar", json=destino).is_success
+    assert not push.activo(JEFE, destino["endpoint"])
+    assert cliente.post(ruta + "activar", json=sub).is_success
+    push.guardar("999999999", push.Suscripcion(**dict(sub, endpoint=destino["endpoint"] + "otro")))
+    piloto.mandar("consulta", "obra", remitente=JEFE)
+    for _ in range(2):
+        piloto.mandar("uno", PARTE, lectura(("202", 100), incidencia="Falta adhesivo"))
+    piloto.mandar("igual", "Listo el 202", lectura(("202", 100)))
+    assert recibidos == [{"titulo": "Nueva incidencia", "ruta": "/panel/obras/boldos"}]
+    from app.panel import acciones
+    acciones.guardar_evidencia(MAESTRO, "foto", "foto.jpg", "202 y 204")
+    push.notificar("foto")
+    assert recibidos[1:] == [{"titulo": "Foto por revisar", "ruta": "/panel/obras/boldos"}]
+    db.guardar_boleta("gasto", MAESTRO, "Luis", "", {"es_documento_valido": True})
+    push.notificar("gasto")
+    assert recibidos[2:] == [{"titulo": "Nuevo gasto", "ruta": "/panel/gastos"}]
+    piloto.mandar("otro", "Listo el 204", lectura(("204", 100)))
+    assert intentos == [destino["endpoint"]] * 4
+    assert recibidos[-1]["titulo"] == "Avance actualizado"
+    assert not push.activo(JEFE, destino["endpoint"])

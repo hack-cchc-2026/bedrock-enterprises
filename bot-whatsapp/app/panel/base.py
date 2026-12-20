@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS gasto_obra (
 );
 CREATE TABLE IF NOT EXISTS avisos_enviados (clave TEXT PRIMARY KEY, creado_en TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS panel_ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS push_suscripciones (
+    endpoint TEXT PRIMARY KEY, telefono TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evidencias_mensaje ON evidencias(mensaje);
 
 -- Toda incidencia que un maestro informe queda como problema abierto, venga por donde venga.
 CREATE TRIGGER IF NOT EXISTS reporte_con_problema AFTER UPDATE OF lectura ON reportes

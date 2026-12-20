@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import acceso, acciones, consultas, contrato, datos, demo
+from . import acceso, acciones, consultas, contrato, datos, demo, push
 from . import modelos as m
 
 DIST = Path(__file__).resolve().parents[2] / "panel_web" / "dist"
@@ -45,6 +45,28 @@ def con_etag(request: Request, modelo: BaseModel) -> Response:
 @api.get("/sesion", response_model=m.Sesion)
 def sesion(request: Request, tel: Dueno):
     return con_etag(request, m.Sesion(nombre=datos.nombre(tel), demo=demo.activa()))
+
+
+@api.get("/push/clave")
+def clave_push(tel: Dueno):
+    return {"clave": push.publica()}
+
+
+@api.post("/push/estado", dependencies=ACCION)
+def estado_push(tel: Dueno, destino: push.Destino):
+    return {"activo": push.activo(tel, destino.endpoint)}
+
+
+@api.post("/push/activar", dependencies=ACCION)
+def activar_push(tel: Dueno, suscripcion: push.Suscripcion):
+    push.guardar(tel, suscripcion)
+    return {"ok": True}
+
+
+@api.post("/push/desactivar", dependencies=ACCION)
+def desactivar_push(tel: Dueno, destino: push.Destino):
+    push.borrar(tel, destino.endpoint)
+    return {"ok": True}
 
 
 @api.get("/inicio", response_model=m.Inicio)
