@@ -55,7 +55,8 @@ class Aviso(BaseModel):
     persona: str = Field("", max_length=80, description="Solo en falta y renuncia. yo, si habla de sí mismo")
     departamentos: list[Lote] = Field([], max_length=200, description="En cancha y rehacer")
     desde: str | None = Field(None, description="AAAA-MM-DD, primer día afectado. null es hoy")
-    hasta: str | None = Field(None, description="AAAA-MM-DD, último día afectado. Si lo entregan el miércoles, es el martes")
+    hasta: str | None = Field(None, description="AAAA-MM-DD, último día afectado. «Hasta el miércoles» es el miércoles. "
+                              "«Lo entregan el miércoles» o «el miércoles se puede entrar» es el martes")
     sin_fecha: bool = Field(False, description="true si dice que no sabe hasta cuándo")
     m2: float | None = Field(None, gt=0, description="Solo en rehacer, si lo dice")
     detiene: Literal["si", "no", "no_se"] = Field("no_se", description="En material: si están parados por eso")

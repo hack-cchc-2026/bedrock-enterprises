@@ -231,3 +231,26 @@ def test_los_botones_revisan_permiso(obra):
     obra.mandar("x", de=JEFE, toca="obra:ajena")
     assert "¿Qué obra" in obra.salidas[-1][1]
     assert "¿Qué obra" not in obra.mandar("hola", estado="otro")[LUIS]  # el maestro no tiene menú
+
+
+def test_sin_fecha_no_es_sin_problema(obra, monkeypatch):  # pasó en la prueba real, un sábado
+    monkeypatch.setattr(base, "hoy", lambda: date(2026, 12, 19))
+    zona = ["202", "204", *PISO3]
+    r = obra.mandar("Nos cerraron el 202, el 204 y el piso 3, no tenemos dónde trabajar", aviso("cancha", departamentos=zona))
+    assert "¿Hasta qué día" in r[LUIS] and "$" not in r[LUIS]
+    assert "🟡 *Falta saber hasta cuándo*" in r[JEFE] and "Sin problema" not in r[JEFE] and "Con 5, *$" in r[JEFE] and "💡" not in r[JEFE]
+    # «no sé»: no insiste ni le manda otro aviso al jefe
+    r = obra.mandar("no sé", aviso("cancha", departamentos=zona, sin_fecha=True))
+    assert JEFE not in r and "Avísame apenas sepas" in r[LUIS]
+    r = obra.mandar("hasta el miércoles", aviso("cancha", departamentos=zona, hasta="2026-12-23"))
+    assert "(antes no tenía fecha)" in r[JEFE] and "Te cuesta *$" in r[JEFE] and "💡" in r[JEFE] and "¿Hasta" not in r[LUIS]
+    r = obra.mandar("al final es hasta el martes", aviso("cancha", departamentos=zona, hasta="2026-12-22"))
+    assert "(antes, hasta el miércoles 23 de diciembre)" in r[JEFE] and "Ganas *$" in r[JEFE]
+
+
+def test_sin_fecha_pero_pueden_seguir(obra):
+    r = obra.mandar("El 301 está cerrado", aviso("cancha", departamentos=["301"]))
+    assert "Por ahora no te cuesta plata" in r[JEFE]
+    from app.panel import avisos
+    a = avisos.leer(r[JEFE].rsplit("/", 1)[1])
+    assert any(h.startswith("Que sigan en") for h in a.hacer) and "5 días" in a.numeros[-1].nombre

@@ -143,6 +143,8 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     if aviso:
         await panel.enviar_al_dueno(plan, aviso, cambio)
         return True
+    if aviso == "":
+        return True
     lineas = [f"Reporte de •••{telefono[-4:]}"]
     if motivo:
         lineas.append(f"Revisar: {motivo}. Sin cambios en los metros.")

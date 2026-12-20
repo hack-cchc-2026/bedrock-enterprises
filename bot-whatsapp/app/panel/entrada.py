@@ -202,11 +202,18 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
         if sin:
             lotes = " y el ".join(x.lote for x in sin)
             hacer.append(f"Revisa el {lotes}: con eso cobras {base.pesos(sum(x.vale for x in sin))} más en este corte.")
-    if cambio and cambio["pregunta"]:
+    if not (que or r["hechos"] or (cambio and cambio["pregunta"])):
+        return ""  # nada nuevo que contar: por ejemplo, «no sé» cuando se le preguntó hasta cuándo
+    if not que and not r["hechos"]:
+        return f"{quien} avisó algo, pero falta un dato. Le pregunté: «{cambio['pregunta']}» No cambió nada."
+    if cambio and cambio["pregunta"] in imprevistos.HASTA_CUANDO.values():
+        hacer.append(f"Le pregunté a {quien} hasta cuándo. Con la fecha te digo el costo final y qué te conviene hacer.")
+    elif cambio and cambio["pregunta"]:
         hacer.append(f"Espera su respuesta. Le pregunté: «{cambio['pregunta']}»")
     conviene = None
     abiertos = {f["id"] for f in imprevistos.abiertos(plan.codigo)}
-    if r["tocados"] & abiertos and (r["despues"].dias or 0) >= (r["antes"].dias or 0):  # algo se complicó
+    if r["tocados"] & abiertos and (r["despues"].dias or 0) >= (r["antes"].dias or 0) \
+            and imprevistos.si_sigue(r) is None:  # algo se complicó y se sabe hasta cuándo
         from . import recomendar
         conviene = recomendar.para_aviso(plan.responsable, plan.codigo)
         cambio["propuesta"] = conviene and conviene.id

@@ -6,9 +6,10 @@ anota, vuelve a estimar y redacta: al maestro sin montos, al jefe con días y pl
 import json
 import logging
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 
-from .. import db, evaluacion, obras
+from .. import db, evaluacion, motor, obras
 from . import base, datos, estimacion
 from .base import numero, pesos
 
@@ -106,6 +107,11 @@ def contexto(plan: obras.Plan, tel: str) -> str:
     return t
 
 
+HASTA_CUANDO = {"cancha": "¿Hasta qué día no pueden entrar? Si no saben, escribe «no sé».",
+                "material": "¿Qué día llega el material? Si no saben, escribe «no sé».",
+                "parada": "¿Hasta qué día no se puede trabajar? Si no saben, escribe «no sé»."}
+
+
 # --- Validar y anotar -----------------------------------------------------
 class Duda(Exception):
     """Falta un dato. El texto es la pregunta para la persona."""
@@ -142,7 +148,9 @@ def _zona(v, a: obras.Aviso, texto: str | None) -> list[str]:
         raise Duda("¿Qué departamentos no están disponibles?")
     # La IA puede pasar «piso 3» a sus departamentos, pero no inventar uno que nadie nombró
     if texto is not None and not re.search(r"\bpisos?\b", _limpio(texto)):
-        lotes = [x for x in lotes if datos.menciona(texto, x)]
+        # «Es hasta el miércoles» habla de la zona que ya está anotada
+        anotados = {x for f in abiertos(v.codigo) if f["tipo"] == "cancha" for x in f["lotes"]}
+        lotes = [x for x in lotes if datos.menciona(texto, x) or x in anotados]
     if not lotes or not set(lotes) <= v.lotes.keys():
         raise Duda(f"Uno de esos departamentos no está en {v.corto}. ¿Cuáles son?")
     return [x for x in lotes if v.lotes[x].pct < 100]
@@ -269,6 +277,8 @@ def _aplicar_uno(c: Cambio, a: obras.Aviso, f: dict | None, activos: list[dict])
             return None
         c.poner(previo["id"], hasta=f["hasta"] or previo["hasta"], lotes=json.dumps(lotes))
         f = {**previo, "hasta": f["hasta"] or previo["hasta"], "lotes": lotes}
+        if f["hasta"] != previo["hasta"]:  # sin esto, un cierre que se acorta parece un problema nuevo
+            return f"{frase(f, v)} ({'antes, hasta ' + dia(_fecha(previo['hasta'])) if previo['hasta'] else 'antes no tenía fecha'})"
     else:
         if f["tipo"] == "cancha":  # si el jefe ya los bloqueó y no hay fecha nueva, no se anotan dos veces
             cerrados = {r[0] for r in c.con.execute("SELECT lote FROM frentes WHERE obra=? AND bloqueado=1", (v.codigo,))}
@@ -296,7 +306,6 @@ def frase(f: dict, v) -> str:
 
 
 def motor_siguen():
-    from .. import motor
     return motor.SIGUEN
 
 
@@ -325,6 +334,9 @@ def registrar(plan: obras.Plan, quien: str, mensaje: str | None, avisos: list[ob
         for a, f in listos:
             if hecho := _aplicar_uno(c, a, f, activos):
                 hechos.append(hecho)
+                # Se anota igual, pero sin fecha no se puede saber cuánto cuesta
+                if texto is not None and f and a.accion == "nuevo" and a.tipo in HASTA_CUANDO and not f["hasta"] and not a.sin_fecha:
+                    pregunta = pregunta or (HASTA_CUANDO[a.tipo], a)
     if texto is not None:
         if pregunta:
             recordar(quien, "imprevisto", plan.codigo,
@@ -334,7 +346,7 @@ def registrar(plan: obras.Plan, quien: str, mensaje: str | None, avisos: list[ob
     v = datos.ver(plan)
     return {"v": v, "hechos": hechos, "pregunta": pregunta[0] if pregunta else None, "antes": antes,
             "despues": estimacion.estimar(v) if c.hubo() else antes, "deshacer": c.datos() if c.hubo() else None,
-            "tocados": {*c.nuevos, *(x["id"] for x in c.antes)}}
+            "sin_fecha": any(a.sin_fecha for a, _ in listos), "tocados": {*c.nuevos, *(x["id"] for x in c.antes)}}
 
 
 # --- Lo que se le dice a cada uno -----------------------------------------
@@ -345,6 +357,8 @@ def al_maestro(r: dict) -> str:
         lineas.append("Le avisé a tu jefe.")
     if r["pregunta"]:
         lineas.append(r["pregunta"])
+    if not lineas and r["sin_fecha"]:
+        return "Bien. Avísame apenas sepas la fecha."
     return "\n".join(lineas)
 
 
@@ -411,17 +425,49 @@ def que_hacer(r: dict, hay_medida=False) -> list[str]:
     return lista
 
 
+def si_sigue(r: dict) -> dict | None:
+    """Lo que se anotó sin fecha de término solo cuenta hasta hoy. Aquí, cuánto costaría si sigue 1 o 5 días más."""
+    sin_fin = {str(f["id"]) for f in abiertos(r["v"].codigo) if f["id"] in r["tocados"] and not f["hasta"] and f["tipo"] != "renuncia"}
+    if not sin_fin or not r["antes"].dinero or not r["despues"].dinero:
+        return {"plazos": []} if sin_fin else None
+    o, factor, plazos = estimacion.cargar(r["v"])[0], None, []
+    factor = motor.estimar(o).factor
+    for n in (1, 5):
+        d, faltan = o.hoy, n
+        while faltan:
+            d += UN_DIA
+            faltan -= motor.se_trabaja(o, d)
+        x = motor.correr(o, tuple(replace(i, hasta=d) if i.id in sin_fin else i for i in o.imprevistos), factor)
+        if x:
+            plazos.append({"dias": n, "cuesta": r["antes"].dinero.utilidad - x.utilidad, "utilidad": x.utilidad,
+                           "termino": estimacion.fecha(x.termino)})
+    return {"plazos": plazos}
+
+
 def detalle(quien: str, r: dict, extra_que=(), extra_num=(), extra_hacer=(), problema=False, conviene=None) -> dict:
     """Todo lo que se sabe del aviso. WhatsApp muestra lo esencial y la página, completo."""
     a, d = r["antes"], r["despues"]
     titulo, explica = significa(a, d)
     if problema and titulo.startswith("🟢"):
         titulo = "🟡 *Avanzaron, pero hay un problema*" if extra_num else "🟡 *Hay un problema*"
+    sigue, filas_ = si_sigue(r), filas(r["v"], a, d)
+    if sigue is not None:
+        titulo = titulo if titulo.startswith("🔴") else "🟡 *Falta saber hasta cuándo*"
+        explica = "Nadie ha dicho cuándo se resuelve, así que la estimación solo cuenta los días perdidos hasta hoy."
+        antes = estimacion.gana(a.dinero.utilidad) if a.dinero else ""
+        if sigue["plazos"]:
+            peor = sigue["plazos"][-1]
+            explica += (" Cada día que pase le quita ganancia a esta obra." if peor["cuesta"] > 0 else
+                        " Aunque siga 5 días de trabajo más, no pierdes plata: hay otros departamentos donde avanzar.")
+        filas_ = [x for x in filas_ if x["antes"] != x["ahora"]] + [
+            {"nombre": f"Ganancia si sigue {estimacion.n_dias(p['dias'])} de trabajo más", "antes": antes,
+             "ahora": estimacion.gana(p["utilidad"]), "nota": f"Terminarían el {p['termino']}"} for p in sigue["plazos"]]
     circulo, titulo = titulo.split(" ", 1)
     plata = d.dinero.utilidad - a.dinero.utilidad if a.dinero and d.dinero else None
     return {"nivel": next(k for k, x in estimacion.CIRCULO.items() if x == circulo), "titulo": titulo.strip("*"), "quien": quien,
             "que": [*extra_que, *r["hechos"]], "significa": explica,
-            "numeros": [*extra_num, *filas(r["v"], a, d)], "plata": plata,
+            "numeros": [*extra_num, *filas_], "plata": plata, "sigue": sigue,
+            "gana": a.dinero.utilidad if a.dinero else 0,
             "parte": abs(plata) / a.dinero.utilidad if plata and a.dinero.utilidad > 0 else None,
             "tarde": d.desfase if (d.desfase or 0) > 0 and (d.desfase or 0) > (a.desfase or 0) else 0,
             "conviene": conviene.model_dump(mode="json") if conviene else None,
@@ -439,6 +485,15 @@ def corto(x: dict, enlace: str | None = None) -> str:
                       + (f" Terminan {estimacion.n_dias(x['tarde'])} tarde." if x["tarde"] else ""))
     elif x["tarde"]:
         lineas.append(f"Terminan {estimacion.n_dias(x['tarde'])} tarde.")
+    if plazos := (x["sigue"] or {}).get("plazos"):
+        uno, semana = plazos[0]["cuesta"], plazos[-1]["cuesta"]
+        if semana > 0:
+            parte = round(semana * 100 / x["gana"]) if x["gana"] > 0 else 0
+            lineas.append((f"Con 1 día de trabajo perdido te cuesta *{pesos(uno)}*. Con 5, *{pesos(semana)}*" if uno > 0 and not x["plata"] else
+                           f"Si sigue 5 días de trabajo más, te cuesta *{pesos(semana)}*")
+                          + (f", el {parte}% de lo que ganas en esta obra." if 0 < parte < 1000 else "."))
+        else:
+            lineas.append("Por ahora no te cuesta plata: pueden avanzar en otros departamentos.")
     if x["conviene"]:
         lineas.append(f"💡 {x['conviene']['corto']} Ganas *{pesos(x['conviene']['mejora'])}* más en total.")
     elif x["hacer"]:
