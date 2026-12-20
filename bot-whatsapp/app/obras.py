@@ -160,9 +160,9 @@ def pendiente(msg_id, codigo=None):
 CORRECCION = re.compile(r"\b(corrijo|correcci[oó]n|me equivoqu[eé]|nos equivocamos)\b", re.I)
 
 
-def _puede_corregir(con, fila, lote):
+def _puede_corregir(con, fila, lote, dicho):
     """El maestro solo baja lo último que él mismo informó, y solo si nadie revisó el respaldo."""
-    if not CORRECCION.search(fila["original"]):
+    if not CORRECCION.search(dicho):
         return False
     ultimo = con.execute(
         """SELECT telefono FROM reportes, json_each(lectura, '$.avances') a
@@ -172,7 +172,9 @@ def _puede_corregir(con, fila, lote):
     return bool(ultimo) and ultimo["telefono"] == fila["telefono"]
 
 
-def _revisar(con, fila, lectura):
+def _revisar(con, fila, lectura, antes=""):
+    """`antes` es lo que ya había dicho, si este mensaje responde una pregunta."""
+    dicho = f"{antes} {fila['original']}"
     if lectura.estado == "otro":
         return "Fuera de alcance"
     if lectura.estado != "claro" or not (
@@ -184,7 +186,7 @@ def _revisar(con, fila, lectura):
         if lote in vistos:
             return "Departamento repetido en el mensaje"
         vistos.add(lote)
-        if not re.search(rf"(?<!\w){lote}(?!\w)", fila["original"]):
+        if not re.search(rf"(?<!\w){lote}(?!\w)", dicho):
             return "Departamento sin referencia explícita"
         actual = con.execute(
             "SELECT * FROM lotes WHERE obra=? AND lote=?", (fila["obra"], lote)
@@ -194,7 +196,7 @@ def _revisar(con, fila, lectura):
         if actual["anterior"]:
             return f"{lote} ya reconocido en un corte anterior"
         if item.porcentaje_acumulado < actual["porcentaje"] and (
-            actual["respaldo"] or not _puede_corregir(con, fila, lote)
+            actual["respaldo"] or not _puede_corregir(con, fila, lote, dicho)
         ):
             return f"Retroceso en {lote}. Verificar antes de corregir"
     return ""
@@ -204,14 +206,21 @@ def _instalado(area, porcentaje):
     return (area * porcentaje + 50) // 100
 
 
-def aplicar(msg_id: str, lectura: Lectura | None) -> str:
+def objecion(msg_id: str, lectura: Lectura, antes="") -> str:
+    """Por qué no se podría anotar, sin cambiar nada."""
+    with db.conexion() as con:
+        fila = con.execute("SELECT * FROM reportes WHERE mensaje=?", (msg_id,)).fetchone()
+        return _revisar(con, fila, lectura, antes)
+
+
+def aplicar(msg_id: str, lectura: Lectura | None, antes="") -> str:
     """Revisar el lote completo antes de mutar. Un reenvío usa porcentajes absolutos."""
     with db.conexion() as con:
         con.execute("BEGIN IMMEDIATE")
         fila = con.execute("SELECT * FROM reportes WHERE mensaje=?", (msg_id,)).fetchone()
         if not fila or not fila["obra"] or fila["lectura"] is not None:
             raise ValueError("Reporte sin obra o ya procesado")
-        motivo = _revisar(con, fila, lectura) if lectura else "Falló la interpretación"
+        motivo = _revisar(con, fila, lectura, antes) if lectura else "Falló la interpretación"
         incremento = 0
         if not motivo:
             for item in lectura.avances:

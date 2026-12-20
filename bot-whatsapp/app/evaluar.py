@@ -1,16 +1,18 @@
-"""Mide cuántos mensajes de obra entiende bien la IA. No guarda ni envía nada. Uso, desde bot-whatsapp:
+"""Mide cuántos mensajes de obra entiende bien la IA, y si pregunta cuando hace falta. No guarda ni envía nada. Uso, desde bot-whatsapp:
 
-    python -m app.evaluar
+    python -m app.evaluar          (lo que entiende)
+    python -m app.evaluar dudas    (cuándo pregunta y qué)
 
 Necesita la obra de ejemplo cargada y la clave de Claude. Cada mensaje es un llamado.
 """
 import asyncio
 import json
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
 from . import obras, terreno
-from .panel import base, imprevistos, sembrar
+from .panel import base, imprevistos, revalidar, sembrar
 
 CASOS = json.loads((Path(__file__).parent / "evaluar_mensajes.json").read_text("utf-8"))
 
@@ -73,5 +75,23 @@ async def medir() -> tuple[int, int]:
     return bien, len(CASOS)
 
 
+async def dudas() -> tuple[int, int]:
+    casos = json.loads((Path(__file__).parent / "evaluar_dudas.json").read_text("utf-8"))
+    plan = next(p for p in obras.asignaciones(sembrar.JUAN, "responsable") if p.codigo == "boldos")
+    quien, cupo, bien = sorted(plan.maestros)[0], asyncio.Semaphore(5), 0
+
+    async def uno(c):
+        async with cupo:
+            lectura = await terreno.interpretar(c["t"], plan, imprevistos.contexto(plan, quien))
+            return await revalidar.revisar(plan, quien, c["t"], lectura)
+
+    for c, d in zip(casos, await asyncio.gather(*map(uno, casos))):
+        ok = d is not None and (d.decision != "anotar") == c["p"]
+        bien += ok
+        print("✓" if ok else "✗", c["t"], "→", f"{d.decision}. {d.pregunta or d.por_que}" if d else "sin revisión")
+    print(f"{bien} de {len(casos)} decisiones como se esperaba")
+    return bien, len(casos)
+
+
 if __name__ == "__main__":
-    asyncio.run(medir())
+    asyncio.run(dudas() if "dudas" in sys.argv else medir())

@@ -36,7 +36,7 @@ async def es_de_obra(telefono: str, texto: str) -> bool:
     if not planes_de(telefono):
         return False
     t = consultas.limpio(texto)
-    if es_consulta(texto):
+    if es_consulta(texto) or (imprevistos.pendiente(telefono, "imprevisto") and not COMPRA.search(t)):
         return True
     compra, avance = COMPRA.search(t), AVANCE.search(t)
     # «Se acabó el adhesivo, hay que comprar» no es una compra
@@ -112,6 +112,8 @@ def anotar_boleta(telefono: str, id_boleta: int, texto: str | None) -> str:
 # --- Respuesta al maestro -------------------------------------------------
 def para_maestro(plan: obras.Plan, motivo: str, lectura: obras.Lectura | None, cambio: dict | None = None) -> str:
     extra = imprevistos.al_maestro(cambio) if cambio else ""
+    if cambio and cambio["pregunta"] and not (extra or lectura.avances or lectura.incidencia.strip()):
+        return ""  # no se anotó nada: basta la pregunta
     if extra and not lectura.avances:
         if cambio["hechos"] or not lectura.incidencia.strip():
             return extra
@@ -170,7 +172,8 @@ def previo(plan: obras.Plan) -> dict | None:
 
 
 def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lectura | None,
-               cambio: dict | None = None, antes: dict | None = None, original: str = "") -> str | None:
+               cambio: dict | None = None, antes: dict | None = None, original: str = "",
+               pregunta: str | None = None, agotado=False) -> str | None:
     """None si la obra no tiene ficha en el panel: ahí sigue el resumen del piloto."""
     v = datos.ver(plan)
     if not v:
@@ -180,6 +183,12 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
         if datos.FRENADO in motivo:
             t = (f"🟡 *Cobro repetido, frenado*\n\n{quien} dice que terminó el {motivo.split()[0]}, pero ese ya se cobró. "
                  "No lo sumé, para que no cobres dos veces lo mismo.")
+        elif agotado:
+            t = (f"🟡 *Habla con {quien}*\n\nMe escribió: «{original[:300]}»\n\nLe pregunté y todavía no me queda claro. "
+                 "No anoté nada. Mejor llámalo.")
+        elif pregunta:
+            t = (f"🟡 *Estoy aclarando algo con {quien}*\n\nMe escribió: «{original[:300]}»\nLe pregunté: «{pregunta}»\n\n"
+                 "No cambié nada todavía. Te aviso cuando responda.")
         elif motivo == "Información incompleta":
             t = f"{quien} mandó un mensaje que no quedó claro. Ya le pregunté. No cambió nada."
         else:
@@ -202,18 +211,18 @@ def para_dueno(plan: obras.Plan, telefono: str, motivo: str, lectura: obras.Lect
         if sin:
             lotes = " y el ".join(x.lote for x in sin)
             hacer.append(f"Revisa el {lotes}: con eso cobras {base.pesos(sum(x.vale for x in sin))} más en este corte.")
-    if not (que or r["hechos"] or (cambio and cambio["pregunta"])):
-        return ""  # nada nuevo que contar: por ejemplo, «no sé» cuando se le preguntó hasta cuándo
     if not que and not r["hechos"]:
-        return f"{quien} avisó algo, pero falta un dato. Le pregunté: «{cambio['pregunta']}» No cambió nada."
-    if cambio and cambio["pregunta"] in imprevistos.HASTA_CUANDO.values():
-        hacer.append(f"Le pregunté a {quien} hasta cuándo. Con la fecha te digo el costo final y qué te conviene hacer.")
-    elif cambio and cambio["pregunta"]:
-        hacer.append(f"Espera su respuesta. Le pregunté: «{cambio['pregunta']}»")
+        # Nada nuevo que contar: por ejemplo, «no sé» cuando se le preguntó hasta cuándo
+        return f"{quien} avisó algo, pero falta un dato. Le pregunté: «{pregunta}» No cambió nada." if pregunta else ""
+    sigue = imprevistos.si_sigue(r) is not None
+    if pregunta:
+        hacer.append(f"Le pregunté a {quien}: «{pregunta}»" + (" Con la fecha te digo el costo final y qué te conviene hacer." if sigue else ""))
+    elif agotado:
+        hacer.append(f"Habla con {quien}: le pregunté y todavía falta un dato.")
     conviene = None
     abiertos = {f["id"] for f in imprevistos.abiertos(plan.codigo)}
     if r["tocados"] & abiertos and (r["despues"].dias or 0) >= (r["antes"].dias or 0) \
-            and imprevistos.si_sigue(r) is None:  # algo se complicó y se sabe hasta cuándo
+            and not sigue:  # algo se complicó y se sabe hasta cuándo
         from . import recomendar
         conviene = recomendar.para_aviso(plan.responsable, plan.codigo)
         cambio["propuesta"] = conviene and conviene.id

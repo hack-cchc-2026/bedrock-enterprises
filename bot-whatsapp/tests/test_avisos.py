@@ -23,7 +23,7 @@ def obra(tmp_path, monkeypatch):
     monkeypatch.delenv("DEMO_EQUIPO", raising=False)
     monkeypatch.delenv("MODO_DEMO", raising=False)
     monkeypatch.setattr(base, "hoy", lambda: date(2026, 12, 21))  # lunes
-    salidas, sistemas, sigue, botones_de = [], [], {}, {}
+    salidas, sistemas, sigue, botones_de, revisiones = [], [], {}, {}, []
 
     async def enviar(destino, texto):
         salidas.append((destino, texto))
@@ -38,6 +38,9 @@ def obra(tmp_path, monkeypatch):
         pass
 
     async def crear(**k):
+        if "output_config" in k:  # la revisión
+            revisiones.append(k["messages"][0]["content"])
+            return SimpleNamespace(content=[SimpleNamespace(type="text", text=json.dumps(sigue["decision"]))] if sigue.get("decision") else [])
         sistemas.append(k["system"])
         return SimpleNamespace(content=[SimpleNamespace(type="tool_use", name="leer_reporte", input=sigue["lectura"])])
 
@@ -49,7 +52,8 @@ def obra(tmp_path, monkeypatch):
         sembrar.sembrar(JEFE, LUIS)
         n = [0]
 
-        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None):
+        def mandar(texto, *avisos, de=LUIS, avances=(), incidencia="", estado="claro", repetir=1, toca=None, cita=None, decide=None):
+            sigue["decision"] = decide and dict(decision=decide[0], pregunta=decide[1], anterior_sin_responder=len(decide) > 2, por_que="")
             sigue["lectura"] = dict(estado=estado, incidencia=incidencia, imprevistos=list(avisos), avances=[
                 dict(departamento=x, porcentaje_acumulado=p) for x, p in avances])
             n[0] += 1
@@ -66,7 +70,7 @@ def obra(tmp_path, monkeypatch):
                 assert cliente.post("/webhook", content=cuerpo, headers={"X-Hub-Signature-256": "sha256=" + firma}).status_code == 200
             return {d: t for d, t in salidas[antes:]}
 
-        yield SimpleNamespace(mandar=mandar, sistemas=sistemas, botones=botones_de, salidas=salidas, ver=lambda: datos.obra(JEFE, "boldos").estimacion,
+        yield SimpleNamespace(mandar=mandar, sistemas=sistemas, revisiones=revisiones, botones=botones_de, salidas=salidas, ver=lambda: datos.obra(JEFE, "boldos").estimacion,
                               obra=lambda: datos.obra(JEFE, "boldos"))
 
 
@@ -97,7 +101,7 @@ def test_falta_material_pregunta_y_la_respuesta_cierra_el_ciclo(obra):
     assert "¿Pueden seguir trabajando" in r[LUIS] and obra.ver() == antes
     r = obra.mandar("No, estamos parados. Llega el miércoles",
                     aviso("material", detiene="si", hasta="2026-12-22", motivo="Se acabó el adhesivo"))
-    assert "Catena le acaba de preguntar" in obra.sistemas[-1]
+    assert "Catena le preguntó" in obra.sistemas[-1]
     assert "*Ojo con esto*" in r[JEFE] and "Te cuesta *$" in r[JEFE] and "% de lo que ganas" in r[JEFE] and "/panel/aviso/" in r[JEFE] and "$" not in r[LUIS]
     peor = obra.ver()
     assert peor.dinero.utilidad < antes.dinero.utilidad and peor.dias == antes.dias + 2
@@ -254,3 +258,39 @@ def test_sin_fecha_pero_pueden_seguir(obra):
     from app.panel import avisos
     a = avisos.leer(r[JEFE].rsplit("/", 1)[1])
     assert any(h.startswith("Que sigan en") for h in a.hacer) and "5 días" in a.numeros[-1].nombre
+
+
+def test_la_ia_decide_si_pregunta_y_junta_la_respuesta(obra):
+    antes = obra.ver().dinero.utilidad
+    q = "¿El 202 también está cerrado, o pueden seguir ahí?"
+    r = obra.mandar("Nos cerraron el piso 3, no hay dónde trabajar", aviso("cancha", departamentos=PISO3, hasta="2026-12-23"), decide=("preguntar", q))
+    assert r[LUIS] == q and "«" + q in r[JEFE] and "No cambié nada" in r[JEFE] and obra.ver().dinero.utilidad == antes
+    visto = obra.revisiones[-1]  # lo que tuvo a la vista para decidir
+    assert "no hay dónde trabajar" in visto and "Efecto:" in visto and "202" in visto and "$" not in visto
+    r = obra.mandar("también", aviso("cancha", departamentos=["202", "204", *PISO3], hasta="2026-12-23"), decide=("anotar", ""))
+    assert "no hay dónde trabajar" in obra.sistemas[-1] and "Te cuesta *$" in r[JEFE] and "202" not in r[LUIS].split("Sin cancha")[0]
+    assert not imprevistos.pendiente(LUIS, "imprevisto")
+
+
+def test_no_pregunta_para_siempre(obra):
+    for _ in range(2):
+        r = obra.mandar("el baño quedó más o menos", estado="revisar", decide=("preguntar", "¿De qué departamento hablas?"))
+        assert r[LUIS].startswith("¿De qué")
+    r = obra.mandar("ese po", estado="revisar", decide=("preguntar", "¿Cuál?"))
+    assert "jefe" in r[LUIS] and "Habla con Luis" in r[JEFE] and not imprevistos.pendiente(LUIS, "imprevisto")
+
+
+def test_la_revision_no_se_salta_al_codigo_ni_habla_de_plata(obra):
+    r = obra.mandar("Terminamos el 905", avances=[("905", 100)], decide=("anotar", ""))
+    assert "no está en" in r[LUIS]
+    r = obra.mandar("Terminamos el 202", avances=[("202", 100)], decide=("preguntar", "¿Sabías que la multa es de $3.347?"))
+    assert "$" not in r[LUIS] and "202: terminado" in r[LUIS]  # se descarta la pregunta y sigue el camino normal
+    # Anota y pregunta a la vez; si la IA decide que no hace falta la fecha, no se pregunta
+    r = obra.mandar("No hay cancha en el 301", aviso("cancha", departamentos=["301"]), decide=("anotar", ""))
+    assert "¿" not in r[LUIS] and "Anotado" in r[LUIS]
+
+
+def test_la_respuesta_puede_no_repetir_el_departamento(obra):
+    obra.mandar("el 204 avanzó harto", avances=[("204", 80)], estado="revisar", decide=("preguntar", "¿Cuánto llevan del 204, más o menos?"))
+    r = obra.mandar("como la mitad", avances=[("204", 50)], decide=("anotar", ""))
+    assert "204: 50% hecho" in r[LUIS]

@@ -155,6 +155,39 @@ def anotar_imprevistos(plan, telefono: str, msg_id: str, texto: str, lectura) ->
         return None
 
 
+def solo_falta_fecha(pregunta: str | None) -> bool:
+    from . import imprevistos
+    return pregunta in imprevistos.HASTA_CUANDO.values()
+
+
+def dicho_antes(plan, telefono: str) -> str:
+    """Lo que ya había contado, si Catena le hizo una pregunta que sigue abierta."""
+    from . import revalidar
+    try:
+        return (revalidar.conversacion(telefono, plan.codigo) or {}).get("texto", "")
+    except Exception:
+        log.exception("No se pudo leer la conversación")
+        return ""
+
+
+async def segunda_mirada(plan, telefono: str, texto: str, lectura, objecion: str):
+    """(decisión de la IA o None, si ya se le preguntó demasiado)."""
+    from . import revalidar as r
+    try:
+        return await r.revisar(plan, telefono, texto, lectura, objecion), r.agotado(plan, telefono)
+    except Exception:
+        log.exception("No se pudo revalidar el mensaje")
+        return None, False
+
+
+def recordar_pregunta(plan, telefono: str, texto: str, lectura, pregunta, sigue_la_anterior=False):
+    from . import revalidar
+    try:
+        revalidar.recordar(plan, telefono, texto, lectura, pregunta, sigue_la_anterior)
+    except Exception:
+        log.exception("No se pudo guardar la pregunta")
+
+
 def anular_imprevisto(telefono: str) -> str | None:
     from . import imprevistos
     try:
@@ -192,10 +225,10 @@ def previo(plan) -> dict | None:
         return None
 
 
-def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None, antes=None, original="") -> str | None:
+def para_dueno(plan, telefono: str, motivo: str, lectura, cambio=None, antes=None, original="", pregunta=None, agotado=False) -> str | None:
     from . import entrada
     try:
-        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio, antes, original)
+        return entrada.para_dueno(plan, telefono, motivo, lectura, cambio, antes, original, pregunta, agotado)
     except Exception:
         log.exception("No se pudo redactar el aviso al dueño")
         return None

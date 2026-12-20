@@ -130,16 +130,36 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     except Exception:
         log.warning("No se pudo interpretar el reporte %s", msg_id)
         lectura = None
-    antes = panel.previo(plan) if notificar else None
-    motivo = obras.aplicar(msg_id, lectura)
+    antes, dicho_antes = panel.previo(plan) if notificar else None, panel.dicho_antes(plan, telefono)
+    # Segunda mirada: otra lectura decide si alcanza para anotar o hay que preguntar
+    decision, agotado = None, False
+    if notificar and lectura and lectura.estado != "otro":
+        objecion = obras.objecion(msg_id, lectura, dicho_antes)
+        if not objecion.startswith("Retroceso") and "corte anterior" not in objecion:  # esas ya tienen su respuesta
+            decision, agotado = await panel.segunda_mirada(plan, telefono, texto, lectura, objecion)
+    frena = decision is not None and decision.decision == "preguntar"
+    motivo = obras.aplicar(msg_id, lectura.model_copy(update={"estado": "revisar"}) if frena else lectura, dicho_antes)
     if motivo == "Fuera de alcance":
         return False
     cambio = panel.anotar_imprevistos(plan, telefono, msg_id, texto, lectura) if not motivo else None
+    pregunta = cambio["pregunta"] if cambio else None  # la fija del código, si la IA no revisó
+    if decision:
+        falta = not panel.solo_falta_fecha(pregunta)  # algo no se pudo anotar: se pregunta igual
+        pregunta = decision.pregunta if decision.decision != "anotar" else pregunta if falta else None
+    agotado = agotado and bool(pregunta)
+    if agotado:
+        pregunta = None
+    if lectura:
+        panel.recordar_pregunta(plan, telefono, texto, lectura, pregunta, bool(decision and decision.anterior_sin_responder))
     if notificar and telefono != plan.responsable:
-        await whatsapp.enviar_texto(telefono, panel.para_maestro(plan, motivo, lectura, cambio))
+        if frena:
+            respuesta = pregunta or "Gracias. Le pedí a tu jefe que lo vea contigo."
+        else:
+            respuesta = "\n".join(x for x in (panel.para_maestro(plan, motivo, lectura, cambio), pregunta) if x)
+        await whatsapp.enviar_texto(telefono, respuesta)
     if not notificar or not permitido(plan.responsable):
         return True
-    aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio, antes, texto)
+    aviso = panel.para_dueno(plan, telefono, motivo, lectura, cambio, antes, texto, pregunta, agotado)
     if aviso:
         await panel.enviar_al_dueno(plan, aviso, cambio)
         return True

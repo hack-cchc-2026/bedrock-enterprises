@@ -1,0 +1,19 @@
+[
+ {"t": "Nos cerraron el 204 y piso 3, no tenemos dónde hacer trabajo.", "p": true},
+ {"t": "terminamos el baño chico", "p": true},
+ {"t": "avanzamos 12 metros hoy", "p": true},
+ {"t": "el 204 quedó más o menos", "p": true},
+ {"t": "falta cerámica", "p": true},
+ {"t": "el chico nuevo no vino", "p": true},
+ {"t": "tuvimos un problema grave arriba", "p": true},
+ {"t": "terminamos el 905", "p": true},
+ {"t": "nos cerraron hasta el miércoles", "p": true},
+ {"t": "Terminamos el 202", "p": false},
+ {"t": "el 204 va como en la mitad jefe", "p": false},
+ {"t": "mañana no puedo ir, tengo hora al médico, el martes vuelvo", "p": false},
+ {"t": "falta fragüe pero seguimos con el 204 sin problema", "p": false},
+ {"t": "No nos entregaron el piso 3, lo entregan el miércoles. Mientras tanto seguimos en el 202 y el 204", "p": false},
+ {"t": "cortaron el agua en toda la obra, el lunes no se trabaja y el martes volvemos", "p": false},
+ {"t": "hay que rehacer 6 metros del baño del 201, quedó mal nivelado", "p": false},
+ {"t": "nos cerraron el piso 3, no sabemos hasta cuándo, pero seguimos en el 202", "p": false}
+]

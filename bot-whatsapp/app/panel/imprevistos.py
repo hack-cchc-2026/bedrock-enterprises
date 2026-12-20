@@ -87,7 +87,7 @@ def abiertos(codigo: str) -> list[dict]:
             " AND (hasta IS NULL OR hasta>=?)", (codigo, base.hoy().isoformat()))]
 
 
-def contexto(plan: obras.Plan, tel: str) -> str:
+def contexto(plan: obras.Plan, tel: str, con_pregunta=True) -> str:
     pisos = {}
     for lote in sorted(plan.superficies):
         pisos.setdefault(lote[:-2] or "0", []).append(lote)
@@ -99,11 +99,12 @@ def contexto(plan: obras.Plan, tel: str) -> str:
             f"{f['tipo']}" + (f" de {equipo.get(f['persona'], '')}" if f["persona"] else "")
             + (f" en {', '.join(f['lotes'])}" if f["lotes"] else "") + (f" ({f['motivo']})" if f["motivo"] else "")
             for f in activos) + "."
-    if p := pendiente(tel, "imprevisto"):
-        if p["obra"] == plan.codigo:
-            t += (f"\nCatena le acaba de preguntar: «{p['datos']['pregunta']}» por este imprevisto: "
-                  f"{json.dumps(p['datos']['aviso'], ensure_ascii=False)}. Si el mensaje responde eso, devuelve ese mismo "
-                  "imprevisto completo con el dato nuevo y estado claro. Si habla de otra cosa, ignora la pregunta.")
+    p = pendiente(tel, "imprevisto") if con_pregunta else None
+    if p and p["obra"] == plan.codigo:
+        t += (f"\nConversación a medias. El maestro dijo: «{p['datos']['texto']}». Se entendió: "
+              f"{json.dumps(p['datos']['lectura'], ensure_ascii=False)}. Catena le preguntó: «{p['datos']['pregunta']}». Si el "
+              "mensaje nuevo responde eso, junta las dos cosas y devuelve la lectura completa, con estado claro si ya se entiende: "
+              "los departamentos pueden venir de lo que dijo antes. Si habla de otra cosa, lee solo el mensaje nuevo.")
     return t
 
 
@@ -327,7 +328,7 @@ def registrar(plan: obras.Plan, quien: str, mensaje: str | None, avisos: list[ob
             elif f := _fila(v, quien, a, base_texto):
                 listos.append((a, f))
         except Duda as e:
-            pregunta = pregunta or (str(e), a)
+            pregunta = pregunta or str(e)
     with db.conexion() as con:
         con.execute("BEGIN IMMEDIATE")
         c = Cambio(con, v, quien, mensaje)
@@ -336,15 +337,9 @@ def registrar(plan: obras.Plan, quien: str, mensaje: str | None, avisos: list[ob
                 hechos.append(hecho)
                 # Se anota igual, pero sin fecha no se puede saber cuánto cuesta
                 if texto is not None and f and a.accion == "nuevo" and a.tipo in HASTA_CUANDO and not f["hasta"] and not a.sin_fecha:
-                    pregunta = pregunta or (HASTA_CUANDO[a.tipo], a)
-    if texto is not None:
-        if pregunta:
-            recordar(quien, "imprevisto", plan.codigo,
-                     {"pregunta": pregunta[0], "aviso": pregunta[1].model_dump(), "texto": (base_texto or "")[:1000]})
-        elif previa:
-            olvidar(quien)
+                    pregunta = pregunta or HASTA_CUANDO[a.tipo]
     v = datos.ver(plan)
-    return {"v": v, "hechos": hechos, "pregunta": pregunta[0] if pregunta else None, "antes": antes,
+    return {"v": v, "hechos": hechos, "pregunta": pregunta, "antes": antes,
             "despues": estimacion.estimar(v) if c.hubo() else antes, "deshacer": c.datos() if c.hubo() else None,
             "sin_fecha": any(a.sin_fecha for a, _ in listos), "tocados": {*c.nuevos, *(x["id"] for x in c.antes)}}
 
@@ -355,9 +350,7 @@ def al_maestro(r: dict) -> str:
     lineas = [f"Anotado en *{r['v'].corto}*: {h}." for h in r["hechos"]]
     if r["hechos"]:
         lineas.append("Le avisé a tu jefe.")
-    if r["pregunta"]:
-        lineas.append(r["pregunta"])
-    if not lineas and r["sin_fecha"]:
+    if not lineas and not r["pregunta"] and r["sin_fecha"]:
         return "Bien. Avísame apenas sepas la fecha."
     return "\n".join(lineas)
 
