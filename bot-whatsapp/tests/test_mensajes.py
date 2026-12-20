@@ -51,3 +51,23 @@ def test_lo_que_hay_que_comprar_no_es_un_gasto(obra):  # noqa: F811
     assert not gastos()
     obra.mandar("me pagaron 40 lucas", estado="otro", clase="compra", compra=COMPRA | {"es_documento_valido": False})
     assert not gastos()
+
+
+def test_si_la_ia_se_cae_el_mensaje_no_se_pierde(obra, monkeypatch):  # noqa: F811
+    import asyncio
+    from app import config, obras, terreno
+    leer = terreno.interpretar
+
+    async def caida(*_):
+        raise RuntimeError("credit balance is too low")
+
+    monkeypatch.setattr(terreno, "interpretar", caida)
+    r = obra.mandar("Terminamos el 202", avances=[("202", 100)], decide=("anotar", ""))
+    assert "lo guardé" in r[LUIS] and "No me quedó claro" not in r[LUIS] and "«Terminamos el 202»" in r[JEFE] and pct(obra, "202") == 0
+    n = len(obra.salidas)
+    asyncio.run(terreno.reintentar())  # sigue caída: no molesta a nadie
+    assert len(obra.salidas) == n and len(obras.sin_leer()) == 1
+    monkeypatch.setattr(terreno, "interpretar", leer)
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "prueba")
+    asyncio.run(terreno.reintentar())
+    assert pct(obra, "202") == 100 and not obras.sin_leer() and "202: terminado" in dict(obra.salidas[n:])[LUIS]

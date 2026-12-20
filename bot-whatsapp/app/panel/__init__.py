@@ -107,6 +107,14 @@ async def clase(telefono: str, msg_id: str, texto: str, escrito=False) -> str:
         return "obra" if escrito else "compra"
 
 
+def nombre(telefono: str) -> str:
+    from . import datos
+    try:
+        return datos.nombre(telefono)
+    except Exception:
+        return "Un maestro"
+
+
 def en_obra(telefono: str) -> bool:
     from . import entrada
     return bool(entrada.planes_de(telefono))

@@ -4,7 +4,7 @@ import logging
 import os
 from datetime import timedelta
 
-from .. import db, whatsapp
+from .. import db, terreno, whatsapp
 from . import base, consultas, datos, es_demo, estimacion
 from .base import cuando, numero, pesos
 
@@ -22,6 +22,8 @@ async def _vigilar():
         await asyncio.sleep(60)
         try:
             await revisar()
+            if base.ahora().minute % 5 == 0 and 8 <= base.ahora().hour < 22:
+                await terreno.reintentar()
         except Exception:
             log.exception("Falló la revisión del vigía")
 

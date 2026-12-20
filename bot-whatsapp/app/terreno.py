@@ -121,7 +121,7 @@ async def atender(msg: dict) -> bool:
     return await procesar(msg["id"])
 
 
-async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
+async def procesar(msg_id: str, codigo=None, notificar=True, reintento=False) -> bool:
     pendiente = obras.pendiente(msg_id, codigo)
     if not pendiente:
         return False
@@ -139,6 +139,10 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     except Exception:
         log.warning("No se pudo interpretar el reporte %s", msg_id)
         lectura = None
+        if reintento:
+            return False  # sigue guardado para la próxima
+        if notificar and config.ANTHROPIC_API_KEY and not msg_id.startswith("sim-"):
+            return await _guardado(msg_id, telefono, texto, plan)
     antes, dicho_antes = panel.previo(plan) if notificar else None, panel.dicho_antes(plan, telefono)
     # Segunda mirada: otra lectura decide si alcanza para anotar o hay que preguntar
     decision, agotado = None, False
@@ -185,3 +189,23 @@ async def procesar(msg_id: str, codigo=None, notificar=True) -> bool:
     lineas.append(resumen_texto(plan))
     await whatsapp.enviar_texto(plan.responsable, "\n".join(lineas))
     return True
+
+
+async def _guardado(msg_id: str, telefono: str, texto: str, plan) -> bool:
+    """La IA no responde. Se dice la verdad, el jefe recibe el texto tal cual y se vuelve a intentar solo."""
+    obras.aplicar(msg_id, None)
+    if telefono != plan.responsable:
+        await whatsapp.enviar_texto(telefono, "Recibí tu mensaje y lo guardé, pero ahora no puedo leerlo. Lo anoto apenas pueda. "
+                                              "No hace falta que lo repitas.")
+    if permitido(plan.responsable):
+        quien = panel.nombre(telefono)
+        await whatsapp.enviar_texto(plan.responsable, f"*{plan.nombre}*\n{quien} escribió: «{texto[:600]}»\n\n"
+                                                      "Todavía no lo anoté: la lectura automática no está funcionando. Lo reintento solo.")
+    return True
+
+
+async def reintentar():
+    """Lo llama el vigía. Se detiene en la primera falla: si la IA sigue caída, no insiste con el resto."""
+    for msg_id in obras.sin_leer():
+        if not await procesar(msg_id, reintento=True) and msg_id in obras.sin_leer():
+            return

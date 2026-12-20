@@ -1,7 +1,7 @@
 """Bitácora de un corte por obra. Áreas enteras en centésimas de m² y dinero en CLP."""
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -158,6 +158,17 @@ def pendiente(msg_id, codigo=None):
         return fila["telefono"], fila["original"], plan
 
 
+SIN_LEER = "Falló la interpretación"
+
+
+def sin_leer() -> list[str]:
+    """Mensajes guardados que la IA no alcanzó a leer, por ejemplo por falta de saldo o de conexión."""
+    with db.conexion() as con:
+        return [f[0] for f in con.execute("""SELECT mensaje FROM reportes WHERE motivo=? AND lectura IS NULL AND obra IS NOT NULL
+                                             AND recibido>=? ORDER BY rowid LIMIT 5""",
+                                          (SIN_LEER, (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat()))]
+
+
 CORRECCION = re.compile(r"\b(corrijo|correcci[oó]n|me equivoqu[eé]|nos equivocamos)\b", re.I)
 
 
@@ -240,7 +251,7 @@ def aplicar(msg_id: str, lectura: Lectura | None, antes="") -> str:
         fila = con.execute("SELECT * FROM reportes WHERE mensaje=?", (msg_id,)).fetchone()
         if not fila or not fila["obra"] or fila["lectura"] is not None:
             raise ValueError("Reporte sin obra o ya procesado")
-        motivo = _revisar(con, fila, lectura, antes) if lectura else "Falló la interpretación"
+        motivo = _revisar(con, fila, lectura, antes) if lectura else SIN_LEER
         incremento = 0
         if not motivo:
             for item in lectura.avances:
