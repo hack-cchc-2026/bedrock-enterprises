@@ -6,21 +6,45 @@ Una pyme de cerámica debe responder tres preguntas antes del corte. ¿Cuánto i
 
 En el [caso reproducible de Los Boldos](bot-whatsapp/tests/test_terreno.py), terminar el 202 y dejar el 204 a la mitad agrega **55 m² instalados**. El neto sigue en **CLP 420.525**. Cuando el responsable valida el respaldo del 202, sube a **CLP 623.025**. Esa diferencia de **CLP 202.500** explica por qué separamos el registro de avance, la aprobación de evidencia y la presentación del cobro.
 
-### El problema, en una cifra
+## Qué cambia en la cadena de valor
 
-En Chile el sector construcción e ingeniería paga sus facturas en **48 días promedio**, contra un máximo legal de 30 ([Ranking de Pagadores de la Bolsa de Productos, julio 2025 a junio 2026](https://www.ex-ante.cl/negocios/estado-incumple-pago-30-dias/)). Ese reloj parte con la factura. Antes hay otra espera, que es la que atacamos: la pyme no puede facturar lo que no logra acreditar en el estado de pago. No encontramos una medición chilena de ese tramo. La medimos con el [piloto](#cómo-evaluar-un-piloto).
+El maestro sabe qué instaló, la pyme responde por el cobro y la constructora revisa lo presentado. **El punto de fricción está entre terminar un departamento y poder incluirlo en el corte.** En Los Boldos, pedir primero el respaldo del 202 puede habilitar CLP 202.500 hoy. Pedir el del 204 al 50 % no habilita ningún monto bajo este contrato.
 
-> **Alcance de la evidencia.** Las obras, personas y transacciones de ejemplo son ficticias. Las pruebas verifican comportamiento del software. La literatura fundamenta el problema y las hipótesis de diseño. El efecto sobre tiempos, pagos y errores en obras chilenas queda por medir.
+| Momento | Si la pyme concilia chats y planilla al cierre | Con Katena, durante la jornada |
+|---|---|---|
+| El maestro reporta dos departamentos y falta de adhesivo | Quien transcribe debe separar el avance de la restricción y averiguar si queda dónde trabajar. | El parte actualiza cada lote. La aclaración distingue una falta de material de una paralización. El encargado puede gestionar la compra. |
+| La oficina arma el estado de pago | Debe cruzar fotos, metrajes y cortes anteriores para evitar omisiones y dobles cobros. | Revisa qué lote está terminado sin respaldo, cuánto cambia el neto y cuál ya fue reconocido. Puede pedir la foto mientras la cuadrilla sigue en obra. |
+| La constructora observa el cobro | La pyme debe reconstruir qué presentó y por qué. | Consulta el detalle guardado, registra el motivo y revisa el corte antes de volver a presentarlo por el canal acordado. |
 
-[Demo](#demo-local) · [Evidencia científica](#evidencia-científica) · [Arquitectura](#arquitectura-y-control-de-errores) · [Cómo decide el agente](#cómo-decide-el-agente) · [Cálculos](#avance-y-liquidación) · [Plazos](#ritmo-y-plazo) · [Frontend](#decisiones-de-frontend) · [Pruebas](#verificación-reproducible) · [Piloto](#cómo-evaluar-un-piloto)
+Esta comparación describe un flujo manual de referencia. El [Ranking de Pagadores de la Bolsa de Productos, julio de 2025 a junio de 2026](https://www.ex-ante.cl/negocios/estado-incumple-pago-30-dias/) reporta **48 días promedio** para el pago de facturas en construcción e ingeniería. Ese indicador comienza con la factura. Para evaluar la etapa previa que aborda Katena, el [piloto](#cómo-evaluar-un-piloto) mide minutos hasta un borrador correcto y monto pendiente por falta de respaldo.
+
+> Las obras, personas y transacciones de ejemplo son ficticias. Los CLP 202.500 son neto adicional que se puede presentar bajo los supuestos del ejemplo. El ahorro de tiempo y el efecto en caja en obras chilenas quedan por medir.
+
+## Guía de evaluación
+
+| Criterio de la [rúbrica](rubrica.md) | Qué comprobar | Evidencia |
+|---|---|---|
+| Avance · 30 % | Del repositorio inicial al flujo que procesa el parte, revisa evidencia y registra la presentación. | [Hitos por jornada](#avance-de-la-hackathon-y-trazabilidad) · [16 pasos y 141 pruebas](#verificación-reproducible) |
+| Pertinencia · 25 % | Explicar por qué 55 m² instalados dejan el neto intacto y qué gestión lo cambia. | [Cálculo por lote](#reconstrucción-de-parque-los-boldos) · [Estudios y límites](#evidencia-científica) |
+| Decisiones técnicas · 25 % | Identificar dónde podría equivocarse la IA, qué bloquea el servidor y qué decide el responsable. | [Ideas que rechazamos](#ideas-que-rechazamos) · [Arquitectura](#por-qué-esta-separación) · [Agente](#cómo-decide-el-agente) · [Cuadrillas](#decisiones-entre-obras) · [Interfaz](#decisiones-de-frontend) |
+| Valor de uso · 20 % | Pedir respaldo, corregir un parte y distinguir aprobación interna, presentación y pago. | [Guía por rol](#cómo-usarlo-en-obra) · [Cinco preguntas de operación](#operación-y-responsabilidad) |
+
+## Cómo usarlo en obra
+
+1. **Maestro.** Escribe al bot «En Los Boldos terminamos el 202 y dejamos el 204 a la mitad. Falta adhesivo». Informa el porcentaje total alcanzado. Lee la respuesta y verifica obra, departamento y porcentaje. Si recibes opciones, responde con el número que describe lo ocurrido. El rojo indica gravedad. Si ninguna encaja, explica qué pasó.
+2. **Responsable de la pyme.** En **Obras → Parque Los Boldos → 202**, elige **Pedir foto**. El maestro puede adjuntar la imagen indicando obra y departamento. Ábrela, verifica que corresponde al lote y revisa la terminación. Si basta para el contrato, pulsa **Ya lo revisé → Vi la foto y está bien**. Para una revisión por otra vía, registra la referencia. Si hay dudas, deja el lote pendiente.
+3. **Si hubo un error.** Para corregir un parte de un solo lote, el autor puede escribir «Me equivoqué, era el 204» si aún es su último reporte y sigue sin respaldo. Desde la ficha, el responsable puede usar **Quitar el respaldo** si corresponde, abrir **Corregir el avance**, guardar el porcentaje correcto y comprobar el historial y el neto. Si el lote está incluido en un corte fijo, revisa primero el estado del cobro con la oficina.
+4. **Antes del corte.** En **Cobros**, abre la obra, coteja incluidos, excluidos, anticipo y retención. Usa **Aprobar este cobro** para fijar el detalle. Presenta el documento a la constructora por el canal habitual y solo entonces marca **Ya lo presenté**. Si lo devuelven, elige **Me hicieron una observación** y anota el motivo. Registra aprobación externa, factura y pago cuando ocurran.
 
 ## Demo local
 
 En macOS o Linux con Python 3.12, desde un clon limpio, sin claves de proveedores. El panel compilado viene en el repositorio.
 
 ```bash
-git clone -b panel-bedrock https://github.com/hack-cchc-2026/bedrock-enterprises.git
-cd bedrock-enterprises/bot-whatsapp
+git clone -b main https://github.com/hack-cchc-2026/bedrock-enterprises.git
+cd bedrock-enterprises
+git switch --detach f0499e98d090c2aa974b504838016d3efe9eda20
+cd bot-whatsapp
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-nube.txt
@@ -36,12 +60,32 @@ $env:ANTHROPIC_API_KEY=""
 powershell -ExecutionPolicy Bypass -File .\iniciar.ps1
 ```
 
-1. Abre el enlace firmado que imprime la consola. Dura 30 minutos. Entra en **Demo** (`/panel/demo`). Las teclas `1` a `4` mandan como maestro una buena noticia, su foto, una mala o un mensaje dudoso: se ve cómo lo lee Katena, qué cambia en el edificio y qué aviso recibe el jefe.
-2. La flecha derecha avanza por los [16 pasos](bot-whatsapp/app/panel/demo_dia.json). Al terminar, compara la boleta repetida con el total de gastos y abre la ficha de un departamento antes y después de revisar la foto.
-3. En **Cobros → Edificio Central**, comprueba que la aprobación interna y la presentación son pasos distintos. Al terminar el guion debe figurar **Presentado a la constructora** por **CLP 936.000**.
-4. Para escribir mensajes propios, usa WhatsApp. Usa una base aislada para la demo. Reiniciar vuelve a cargar las obras de ejemplo.
+Abre el enlace firmado de la consola antes de 30 minutos y entra en **Demo** (`/panel/demo`). Usa una base exclusiva de demostración. Con **Mayús + R** se restablecen los ejemplos. Pulsa **→** una vez por paso y espera a que termine cada acción. Para reproducir las cifras, reserva los atajos **1–4** y las aprobaciones manuales para otro recorrido.
 
-La [simulación](bot-whatsapp/app/panel/simular.py) ejecuta también acciones que en operación corresponden al dueño. Sin credenciales usa guion, reglas y plantillas. Así se puede inspeccionar el cambio de estado sin depender de Meta, reconocimiento de voz o inferencia remota. El ejemplo unitario de Los Boldos parte del contrato limpio. La demo visual incorpora además una historia previa.
+| Pasos del [guion](bot-whatsapp/app/panel/demo_dia.json) | Qué mostrar y cómo interpretar el resultado |
+|---|---|
+| 1–3 · Restricción, parte y consulta | En Los Aromos sigue cerrado el 203. En Los Boldos, 202 al 100 % y 204 al 50 %. El neto sigue en **CLP 420.525**. |
+| 4–6 · Compra, resolución y reenvío | En **Gastos** el total pasa de CLP 549.310 a **591.250**. Al reenviar la boleta de CLP 41.940, las repetidas pasan de una a dos y el gasto se mantiene. |
+| 7–9 · Lote anterior y mensaje ambiguo | El 102 ya fue reconocido. «El baño quedó en 30%» deja el 301 en cero. Solo al aclarar «El del 301» queda al 30 %. |
+| 10–11 · Foto y revisión | Detente después de la foto. El 202 aún espera respaldo. Avanza una vez para simular la revisión del dueño. El neto de Los Boldos sube a **CLP 623.025**. |
+| 12–13 · Edificio Central | En **Cobros → Edificio Central** se pasa de **Aprobado por ti** a **Presentado a la constructora** por **CLP 936.000**. Es otra obra. |
+| 14–16 · Término del 204 y cierre | El 204 al 100 % conserva el neto anterior hasta su revisión. Con ambos lotes respaldados, Los Boldos llega a **CLP 836.775**. El último paso genera el cierre del día. |
+
+La [simulación](bot-whatsapp/app/panel/simular.py) sustituye la entrada de WhatsApp, las lecturas remotas y algunas acciones del responsable. Así se puede repetir la misma jornada sin consumir saldo y aislar fallos de cálculo o de transición. Para explorar fuera del guion, reinicia y usa **1** para una buena noticia, **2** para su foto, **3** para una mala noticia y **4** para una duda. Los mensajes propios requieren [configurar WhatsApp](bot-whatsapp/README.md).
+
+## Ideas que rechazamos
+
+Ordenamos estas cinco alternativas por su cercanía al problema de Katena. El criterio para compararlas es el mismo en los cinco casos. **¿Puede el dueño de la pyme saber qué gestión hacer hoy y cuánto cambiaría el monto que puede presentar en el próximo corte?**
+
+1. **Armar automáticamente el estado de pago a partir de los reportes de terreno.** La idea es interpretar mensajes, audios y fotos, asociarlos a partidas y generar la carpeta de cobro. **La descartamos como eje porque un error de interpretación puede llegar al documento final sin que falte ningún archivo.** Si el maestro dice «terminamos el baño», el sistema podría asociarlo al departamento equivocado. En Katena, el responsable revisa el respaldo del lote antes de incluirlo en el neto y luego aprueba el detalle del corte.
+
+2. **Verificar el avance con fotografías geolocalizadas.** La fecha y la ubicación ayudan a comprobar el origen de una imagen. **La principal debilidad es que la ubicación no determina qué superficie admite el contrato.** En un edificio, dos departamentos de pisos distintos pueden compartir las mismas coordenadas horizontales. Por eso vinculamos cada foto con una obra y un departamento, y comprobamos también si ese lote ya fue reconocido en un corte anterior.
+
+3. **Coordinar por WhatsApp el cierre diario y el trabajo de mañana.** El encargado recoge avances, detecta bloqueos y busca una tarea alternativa para la cuadrilla. **La descartamos como prioridad única porque una tarea puede estar terminada para el capataz y seguir pendiente para quien prepara el cobro.** En Los Boldos, el 202 ya no necesita instaladores. Sí necesita que el responsable revise la evidencia. Esa gestión permite presentar [CLP 202.500 adicionales](#reconstrucción-de-parque-los-boldos).
+
+4. **Simular refuerzos de cuadrilla para recuperar atrasos.** La propuesta compara cuánto cuesta sumar personas y cuántos días se recuperan. **Su mayor limitación para una pyme con varias obras es que una mejora local puede perjudicar otra entrega.** Si el refuerzo sale de una obra que llega justo a tiempo, el traslado puede generar una multa allí. Por eso [simulamos ambas obras](#decisiones-entre-obras) y descartamos el traslado si crea o agrava el atraso de origen.
+
+5. **Anticipar faltantes de caja a partir de las fechas de pago.** La idea es proyectar ingresos y egresos para decidir cuándo buscar financiamiento. **La descartamos como punto de partida porque un calendario de pagos puede dejar fuera el trabajo ejecutado que aún no se ha podido presentar.** Si falta el respaldo del 202, cambiar la fecha prevista de ingreso no resuelve el problema. Katena muestra primero qué evidencia falta y separa el monto listo para presentar del que ya se presentó y del que efectivamente se pagó.
 
 ## Evidencia científica
 
@@ -87,6 +131,10 @@ El diagrama resume el flujo de datos. SQLite conserva referencias a archivos. La
 
 ### Por qué esta separación
 
+En tres jornadas, la prioridad fue poder seguir un parte hasta un monto verificable. Un formulario obligatorio habría simplificado la validación, pero exigiría al maestro elegir obra, lote y evento antes de explicar el problema. WhatsApp permite empezar por el relato y pedir solo lo que falta. Una conversación sola dificulta comparar varias obras y revisar descuentos. El panel concentra esa tarea en quien responde por el cobro. La adopción de este reparto se comprobará midiendo aclaraciones por parte y tiempo de conciliación.
+
+El contrato por lotes limita el alcance a partidas con precio unitario y criterio de término común. Liquidar cada porcentaje reportado permitiría cobros parciales, pero daría valor financiero al 204 a medio instalar incluso cuando el acuerdo exige término y respaldo. Para otro régimen contractual hay que cambiar la regla de elegibilidad y ensayarla contra cortes aceptados antes de usar el resultado.
+
 | Decisión | Razón técnica y alternativa | Coste y condición para revisarla |
 |---|---|---|
 | [FastAPI y tareas en el proceso](bot-whatsapp/app/main.py) | Un mismo servicio recibe el webhook y sirve JSON y recursos estáticos. Registrar la entrada antes de programar el trabajo evita esperar a Claude para responder a Meta. Separar servicios añadiría contratos de red y despliegues durante la hackathon. | Un proceso puede caer después de marcar el mensaje como visto. El acuse HTTP no garantiza procesamiento completo. Para recuperación automática harían falta trabajos persistentes, reintentos idempotentes y reconciliación de pendientes. |
@@ -98,7 +146,7 @@ El diagrama resume el flujo de datos. SQLite conserva referencias a archivos. La
 
 ### Cómo decide el agente
 
-La IA entiende y pregunta. El código calcula y valida. El dueño decide.
+El modelo propone una interpretación y puede pedir una aclaración. El servidor valida los datos y calcula el efecto. El responsable autoriza el respaldo y el cobro.
 
 1. **Clasifica.** Avance, problema, compra, consulta o conversación. Un mensaje puede traer un avance y una compra a la vez.
 2. **Lee** con un esquema tipado. Un plan («mañana terminamos el 203»), una negación, una pregunta o una noticia personal no son avance ni ausencia.
@@ -106,17 +154,19 @@ La IA entiende y pregunta. El código calcula y valida. El dueño decide.
 4. **Relee antes de anotar.** [Otro llamado](bot-whatsapp/app/panel/revalidar.py) compara lo que dijo el maestro, lo que se entendió, el efecto y los departamentos disponibles. Elige anotar, anotar y preguntar, o solo preguntar. La pregunta la redacta según el caso. Si alguien dice «no tenemos dónde trabajar» y queda un departamento libre, pregunta por ese departamento.
 5. **El código tiene la última palabra.** No se anota un departamento que no existe aunque la IA diga que sí. La segunda lectura no recibe montos, así que no puede contárselos a un maestro. Después de dos preguntas sin aclarar, le pide al dueño que llame. Cuando la respuesta se puede elegir, la pregunta trae opciones numeradas y destaca la que más atrasaría la obra.
 
+**Por qué volver a preguntar.** «Falta pegamento» admite dos respuestas con efectos distintos. Si la cuadrilla puede seguir en otro frente, descontar una jornada completa exageraría el atraso. Si está parada, ignorarlo ocultaría un costo. Una segunda lectura añade latencia y puede repetir el error de la primera. Por eso se conserva el texto y se pide al maestro el dato faltante. Las [opciones numeradas](bot-whatsapp/app/panel/revalidar.py) reducen lo que debe escribir. Se destaca una sola opción si se identificó una única más grave. Ese énfasis podría sesgar la elección. Las [pruebas](bot-whatsapp/tests/test_avisos.py) verifican la respuesta «2», el estado de los lotes y filtros de montos y departamentos. En terreno conviene medir correcciones posteriores con y sin destacado.
+
 **Corrección con rastro.** «Me equivoqué, era el 204» devuelve el 202 a como estaba y anota el 204, en un solo paso o ninguno. Solo vale sobre el último reporte de esa misma persona y si nadie revisó el respaldo. El mensaje original y los dos cambios quedan en la bitácora.
 
 **Respaldo comprobable.** El panel no deja aprobar «vi la foto» si no hay una foto guardada que se pueda abrir. Si el dueño revisó por otra vía, debe escribir cuál: número de acta, folio o quién lo vio en terreno.
 
-**Si la IA se cae.** El mensaje se guarda, el maestro y el dueño reciben la verdad, y el [vigía](bot-whatsapp/app/panel/vigia.py) lo procesa cuando vuelve, dentro de las 12 horas siguientes.
+**Si la IA se cae.** El sistema guarda el mensaje pendiente e intenta avisar al remitente y al responsable autorizado. El [vigía](bot-whatsapp/app/panel/vigia.py) consulta hasta cinco pendientes de las últimas 12 horas por ciclo y se detiene si persiste el fallo. Esto limita llamadas durante una caída. Si se supera la ventana, la oficina debe conciliar los mensajes pendientes antes del corte.
 
 ### Evaluación del agente
 
-La [evaluación](bot-whatsapp/app/evaluar_completo.py) manda cada mensaje por el sistema completo, sobre una copia limpia de la obra, y compara **lo que quedó en la base** con lo esperado. Hay dos juegos de 50 mensajes, escritos antes de corregir el agente. El de [ajuste](bot-whatsapp/evaluacion/mensajes_ajuste.json) sirvió para encontrar fallas. El [cerrado](bot-whatsapp/evaluacion/mensajes_cerrados.json) se reserva para medir una sola vez.
+La [evaluación](bot-whatsapp/app/evaluar_completo.py) envía cada mensaje por el sistema completo, sobre una copia limpia de la obra, y compara **lo que quedó en la base** con lo esperado. Hay dos juegos de 50 mensajes, escritos antes de corregir el agente. El de [ajuste](bot-whatsapp/evaluacion/mensajes_ajuste.json) sirvió para encontrar fallas. El [cerrado](bot-whatsapp/evaluacion/mensajes_cerrados.json) se reserva para medir una sola vez.
 
-| Corrida con `claude-sonnet-5-5` | Aciertos | Datos falsos anotados | Preguntas innecesarias | Mediana |
+| Resultados históricos del equipo con `claude-sonnet-5-5` | Aciertos | Datos falsos anotados | Preguntas innecesarias | Mediana |
 |---|---:|---:|---:|---:|
 | Juego de ajuste, antes de corregir | 43 de 50 | 2 | 4 de 20 | 3,8 s |
 | Juego de ajuste, después de corregir | 50 de 50 | 0 | 0 de 20 | 3,7 s |
@@ -182,7 +232,7 @@ El [plan de ejemplo](bot-whatsapp/ejemplos/boldos.json) tiene 12 departamentos, 
 | Repetición del parte o intento de sumar el 102 anterior | 278,52 | 74,76 | 560.700 | 112.140 | 28.035 | 420.525 |
 | Responsable valida 202 | 278,52 | 110,76 | 830.700 | 166.140 | 41.535 | 623.025 |
 
-El 204 aporta $38\times0{,}5=19$ m² físicos. Su respaldo se rechaza mientras esté incompleto. El 202 libera $36\times7.500\times0{,}75=202.500$ CLP en este tramo del contrato. La regla general para el valor marginal es $N(S+a_i)-N(S)$. Al agotarse el anticipo cambia la pendiente, por lo que sumar valores marginales calculados sobre una misma base puede dar un total incorrecto. Para varios respaldos pendientes el panel recalcula la diferencia conjunta.
+El 204 aporta $38\times0{,}5=19$ m² físicos. Su respaldo se rechaza mientras esté incompleto. El 202 permite presentar $36\times7.500\times0{,}75=202.500$ CLP en este tramo del contrato. La regla general para el valor marginal es $N(S+a_i)-N(S)$. Al agotarse el anticipo cambia la pendiente, por lo que sumar valores marginales calculados sobre una misma base puede dar un total incorrecto. Para varios respaldos pendientes el panel recalcula la diferencia conjunta.
 
 [`datos.ver`](bot-whatsapp/app/panel/datos.py) obtiene el neto de `obras.resumen`, calcula escenarios con `liquidar` y descuenta, con piso cero, el neto del corte ya presentado al mostrar lo que queda listo. Las dos implementaciones del redondeo deben permanecer alineadas. **Listo**, **en espera** y **pagado** responden a preguntas de caja diferentes.
 
@@ -235,6 +285,16 @@ Se excluyen boletas repetidas y se advierte si una supera el ingreso contractual
 
 **Coste computacional.** Con $E$ eventos, una ejecución base, hasta $E$ exclusiones y una parada adicional requieren hasta $E+2$ simulaciones cuando hay saldo. Para $J$ días históricos y futuros, $L$ lotes, $P$ personas y $B$ referencias de lotes bloqueados entre eventos, una cota de trabajo del núcleo es $O((E+2)J(P+L+E+B))$. La cota incluye revisar los eventos activos cada día. Conviene medir el tiempo por obra antes de introducir índices por fecha o almacenamiento de resultados intermedios.
 
+### Decisiones entre obras
+
+**¿Conviene mover una cuadrilla detenida?** En el [caso de prueba](bot-whatsapp/tests/test_optimizador.py), dos instaladores disponibles del 3 al 6 de marzo aportan 2 × 10 m²/día × 4 días = 80 m² en la obra atrasada. A su ritmo original de 10 m²/día, el destino ahorra ocho jornadas. El atraso baja de 14 a 4 días corridos y el origen conserva su fecha. La mejora estimada es **CLP 560.000** por diez días de multa evitados a CLP 40.000 y ocho jornadas de gasto a CLP 20.000. Si el traslado deja atrasada a la obra de origen, se descarta.
+
+| Decisión | Alternativa y fundamento | Límite para quien decide |
+|---|---|---|
+| [Comparar utilidad conjunta](bot-whatsapp/app/optimizador.py) | Optimizar solo la fecha del destino puede trasladar el problema al origen. Simular ambos detecta pérdida de margen y excluye traslados que crean o agravan un atraso en origen. | Se requieren costos completos. Confirmar disponibilidad, especialidad, traslados y permisos antes de aceptar. |
+| Probar personas individuales o el grupo disponible, sábados y ampliación de plazo | Enumerar 2, 3, 5 y 10 jornadas o la duración de la parada permite explicar cada escenario y repetirlo con el mismo motor en el tiempo del evento. Explorar todos los subconjuntos exigiría hasta 2ⁿ combinaciones para n personas, antes de considerar fechas. | Puede perderse una combinación mejor. El recargo del 50 % para jornales de sábado es un supuesto. Una ampliación requiere acuerdo externo. |
+| [Filtrar y confirmar](bot-whatsapp/app/panel/recomendar.py) | Mostrar toda mejora positiva llenaría la lista de cambios menores. Se exige al menos el 3 % de la suma de utilidades positivas del plan, con base mínima de un peso. Se evitan asignaciones duplicadas de una persona. | Es un umbral heurístico que puede ocultar mejoras útiles en obras pequeñas. Contrastar con el costo real de movilización. Al aceptar un traslado se recalcula su vigencia y se guardan juntos la salida y el refuerzo. El dueño decide si avisa al equipo. |
+
 ## Decisiones de frontend
 
 El [cliente React y TypeScript](bot-whatsapp/panel_web/src/main.tsx) mantiene en el navegador la navegación, la selección y los estados transitorios. El servidor decide los importes, permisos y transiciones. Esta separación permite que WhatsApp y el panel consulten el mismo estado incluso cuando el dueño usa otro dispositivo.
@@ -274,7 +334,7 @@ Las mutaciones cancelan lecturas, guardan una copia previa de la caché y pueden
 
 ## Verificación reproducible
 
-Resultados sobre el corte documentado, con Python 3.12.14 y Node 24.22.3. Ejecutar desde `bot-whatsapp`, con el entorno virtual activado y las dependencias de la demo instaladas.
+Resultados sobre [main en f0499e9](https://github.com/hack-cchc-2026/bedrock-enterprises/tree/f0499e98d090c2aa974b504838016d3efe9eda20), con Python 3.12.14 y Node 24.22.3. Ejecutar desde `bot-whatsapp`, con el entorno virtual activado y las dependencias de la demo instaladas.
 
 ```bash
 python -m pip install pytest jsonschema numpy av
@@ -284,10 +344,10 @@ python -m pytest -q
 
 | Comprobación | Resultado y alcance |
 |---|---|
-| [Flujo](bot-whatsapp/tests/test_flujo.py), [terreno](bot-whatsapp/tests/test_terreno.py), [contrato](bot-whatsapp/tests/test_contrato.py), [cuadrilla](bot-whatsapp/tests/test_cuadrilla.py) y [motor](bot-whatsapp/tests/test_motor.py) | **139 pruebas aprobadas** y 1 omitida el 20 de diciembre, con la IA simulada. Cubren firma, reenvío, reversión, aislamiento, contrato, fechas, [imprevistos por chat](bot-whatsapp/tests/test_avisos.py), [recomendación entre obras](bot-whatsapp/tests/test_recomendar.py), [correcciones y compras escritas](bot-whatsapp/tests/test_mensajes.py), [permisos](bot-whatsapp/tests/test_acceso.py) y [proceso en vivo](bot-whatsapp/tests/test_proceso.py). La prueba de Web Push necesita `pywebpush` y no se pudo ejecutar en ese entorno. |
+| [Flujo](bot-whatsapp/tests/test_flujo.py), [terreno](bot-whatsapp/tests/test_terreno.py), [contrato](bot-whatsapp/tests/test_contrato.py), [cuadrilla](bot-whatsapp/tests/test_cuadrilla.py) y [motor](bot-whatsapp/tests/test_motor.py) | **141 pruebas aprobadas, 0 omitidas**, con la IA simulada. Cubren firma, reenvío, reversión, aislamiento, contrato, fechas, [imprevistos por chat](bot-whatsapp/tests/test_avisos.py), [recomendación entre obras](bot-whatsapp/tests/test_recomendar.py), [correcciones y compras escritas](bot-whatsapp/tests/test_mensajes.py), [permisos](bot-whatsapp/tests/test_acceso.py) y [proceso en vivo](bot-whatsapp/tests/test_proceso.py). La prueba de Web Push se ejecutó con `pywebpush` y transporte simulado. |
 | [Demo sin red](bot-whatsapp/tests/test_sin_red.py) | Los 16 pasos corren sin claves y la prueba falla si algo intenta salir a internet. |
-| Demo por HTTP en proceso | **16 de 16 pasos** recorridos con `TestClient`. Se verificó estado final y neto del corte de Central. El guion prueba integración de la aplicación con datos simulados. |
-| Compilación y análisis estático | `tsc -b`, Vite y Oxlint terminaron correctamente. La compilación limpia produjo 467,99 kB de JS y 33,22 kB de CSS, equivalentes a 143,93 y 7,58 kB con gzip, sin fuentes. El resultado difiere del `dist` versionado en fuentes y archivos generados. Oxlint emitió dos advertencias sobre exportaciones en Cuadrilla y actualización de estado en un efecto de Estimación. Revisar la compilación que se desplegará. |
+| Demo por HTTP en proceso | **16 de 16 pasos** recorridos con `TestClient`. Se verificaron los netos de Los Boldos, la aclaración del 301, la boleta repetida y la transición de Central. El guion prueba integración de la aplicación con datos simulados. |
+| Compilación y análisis estático | `tsc -b`, Vite y Oxlint terminaron correctamente. La compilación limpia produjo 473,81 kB de JS y 36,83 kB de CSS, equivalentes a 146,11 y 8,30 kB con gzip, sin fuentes. El resultado difiere del `dist` versionado en fuentes y archivos generados. Oxlint emitió seis advertencias, cinco sobre exportaciones de componentes y una sobre actualización de estado en un efecto de Estimación. El Dockerfile copia el `dist` versionado. Comprobar la versión que se va a mostrar en el navegador antes de la demo. |
 | Comprobación aritmética adicional | En 1.212 combinaciones de lote y porcentaje entero, 924 fueron exactas y el máximo error absoluto fue 0,0048 m². Se verificaron 44.629 entradas de superficie para la función de liquidación de Los Boldos. |
 
 <details>
@@ -307,13 +367,29 @@ with tempfile.TemporaryDirectory() as tmp:
     with TestClient(app) as c:
         c.get(acceso.enlace(demo.QUIEN["juan"], "http://testserver")).raise_for_status()
         ruta = "/panel/api/demo/dia"
-        for i in range(16):
+        netos = [420525] * 10 + [623025] * 4 + [836775] * 2
+        for i, neto in enumerate(netos):
             assert c.get(ruta).json()["siguiente"]["n"] == i + 1
             c.post(ruta, headers={"X-Panel": "1"}).raise_for_status()
+            paso = i + 1
+            obra = c.get("/panel/api/obras/boldos").json()
+            assert obra["cobro"]["neto"] == neto, paso
+            lotes = {d["lote"]: d for d in obra["departamentos"]}
+            assert lotes["301"]["pct"] == (0 if paso < 9 else 30), paso
+            if paso == 2:
+                assert (lotes["202"]["pct"], lotes["204"]["pct"]) == (100, 50)
+            if paso in (3, 4, 6):
+                gastos = c.get("/panel/api/gastos").json()
+                assert gastos["total"] == (549310 if paso == 3 else 591250)
+                assert gastos["repetidas"] == (2 if paso == 6 else 1)
+            if paso in (12, 13):
+                central = c.get("/panel/api/cobros/central").json()
+                assert central["estado"] == ("preparado" if paso == 12 else "presentado")
         assert c.get(ruta).json()["siguiente"] is None
         cobro = c.get("/panel/api/cobros/central").json()
         assert cobro["estado"] == "presentado"
         assert cobro["neto"] == 936000
+        print("16/16 pasos verificados")
 PY
 ```
 
@@ -380,6 +456,10 @@ Para cuantificar incertidumbre, remuestrear obras completas en las comparaciones
 | ¿Cómo se corrige? | Revisar el original, corregir el porcentaje o retirar un respaldo cuando esté permitido. La bitácora registra la corrección. Para un cobro observado, registrar el motivo y revisar el detalle antes de reenviarlo. |
 | ¿Qué necesita una empresa? | Un contrato representable por lotes, precio unitario y descuentos, teléfonos y roles, ficha de fechas, WhatsApp Business, credenciales de inferencia, HTTPS y persistencia. Acordar quién revisa cada evidencia y cómo se concilia con la constructora. |
 
+### Primer corte en una empresa
+
+La oficina técnica carga una obra y concilia superficies, lotes ya reconocidos, precio, anticipo y retención con el último estado aceptado. El responsable verifica teléfonos y permisos con un parte de prueba. Durante el primer corte, prepara en paralelo la planilla habitual y el borrador de Katena. Ante una diferencia, detiene la presentación y compara lote por lote, después los descuentos y finalmente el redondeo. Si falta un respaldo o el contrato exige una regla que el sistema no representa, conserva el procedimiento habitual y registra la causa.
+
 ### Despliegue y datos
 
 Seguir la [guía del bot](bot-whatsapp/README.md#con-obras-reales) para importar el plan con `app.bitacora importar` y registrar sus fechas con `app.panel.ficha`. Sin ficha, la obra no aparece en el panel. En producción desactivar `MODO_DEMO`. El [Dockerfile](Dockerfile) y [Railway](railway.json) esperan un servicio con almacenamiento persistente en `/data`. Respaldar de forma consistente la base y los adjuntos y probar la restauración.
@@ -390,9 +470,21 @@ Antes de operar con datos reales, definir retención de audios, fotos, RUT, tel�
 
 ## Avance de la hackathon y trazabilidad
 
-**Qué traíamos y qué construimos.** El repositorio partió el 17 de diciembre con un README de tres líneas (`0195b9f`). El primer archivo de código del producto entró el 19 de diciembre a las 15:53 (`f7f0b04`), dentro del evento. Todo lo propio está en ese historial. No es nuestro lo que listamos abajo en dependencias, ni las herramientas de desarrollo de [third_party](third_party/) y `.agents/`, que no forman parte del producto.
+**Punto de partida verificable.** El [README del 17 de diciembre](https://github.com/hack-cchc-2026/bedrock-enterprises/blob/0195b9f/README.md) identifica al equipo y al evento en tres líneas. La declaración de trabajo previo entregada a la organización no consta en esta copia. Para acreditar el avance frente a lo declarado, corresponde contrastar ese documento con los hitos siguientes. Git permite fechar incorporaciones al repositorio, pero por sí solo no acredita cuándo se concibió o escribió cada parte.
 
-La [rúbrica de main](https://github.com/hack-cchc-2026/bedrock-enterprises/blob/d6395f868121db76dfc53fdfa83773516aa2349a/rubrica.md) asigna 30 % al avance, 25 % a pertinencia, 25 % a decisiones técnicas y 20 % a valor de uso. El historial permite revisar estos hitos de la rama.
+| Jornada | Cambio visible en el historial | Cómo comprobar su aporte |
+|---|---|---|
+| 18 de diciembre | Sin commits fechados ese día en el historial revisado. | Se toma el README inicial como referencia. No se atribuyen funcionalidades a esta jornada sin evidencia adicional. |
+| 19 de diciembre | Entran el bot, procesamiento de audio, bitácora, contrato y panel. El primer código de producto figura a las 15:53, hora de Chile. | [Prueba del corte](bot-whatsapp/tests/test_terreno.py) y [pruebas de contrato](bot-whatsapp/tests/test_contrato.py). El parte cambia el avance y la revisión cambia el neto. |
+| 20 de diciembre | Se integran la vista en vivo, correcciones con impacto económico y aclaraciones numeradas en `main`. | [Proceso](bot-whatsapp/tests/test_proceso.py) y [avisos](bot-whatsapp/tests/test_avisos.py). Ante «nos cerraron una parte del piso 3», responder «2» permite distinguir todo el piso de un solo lote. |
+
+Desde la raíz, estos comandos permiten auditar el cambio sin incluir herramientas de desarrollo, dependencias ni archivos compilados en la comparación del producto.
+
+```bash
+git show 0195b9f:README.md
+git log --reverse --format='%h %ai %s' 0195b9f..f0499e9 -- bot-whatsapp/app bot-whatsapp/tests bot-whatsapp/panel_web/src
+git diff --stat 0195b9f f0499e9 -- bot-whatsapp/app bot-whatsapp/tests bot-whatsapp/panel_web/src
+```
 
 | Evidencia en Git | Qué se puede inspeccionar |
 |---|---|
@@ -402,6 +494,7 @@ La [rúbrica de main](https://github.com/hack-cchc-2026/bedrock-enterprises/blob
 | [f07c3d9](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/f07c3d9), [8faad2d](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/8faad2d), [ae76f6a](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/ae76f6a) y [d1ff5fe](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/d1ff5fe), 19 de diciembre | Versiones del contrato, ritmo, cuadrilla y notificaciones web. |
 | [7b17e61](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/7b17e61) y [f09c3de](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/f09c3de) | Simulación diaria de imprevistos, costes, utilidad e integración con el panel. |
 | [5af020d](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/5af020d), [e311cb5](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/e311cb5), [55353f6](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/55353f6), [d627b05](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/d627b05) y [b521646](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/b521646), 19 y 20 de diciembre | Optimización entre obras, avisos cortos con página de detalle, segunda lectura antes de anotar, respaldo comprobable y evaluación del agente. |
+| [789f66b](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/789f66b) y [f0499e9](https://github.com/hack-cchc-2026/bedrock-enterprises/commit/f0499e9), 20 de diciembre | Correcciones en vivo y preguntas con opciones numeradas, incluidas pruebas de respuestas y filtros. |
 
 **Autoría y dependencias.** El equipo desarrolló las reglas de obra, liquidación, bitácora, integración de canales, consultas, vigía y visualización por palmetas. Claude Code y Codex asistieron en desarrollo y documentación. Se integran Claude, Whisper, FastAPI, Pydantic, SQLite, React, React Router, Vite, Tailwind CSS, TanStack Query, Radix UI, Sonner, DM Sans (licencia OFL) y Web Push. El aspecto del panel se revisó con la skill [unslop](https://github.com/heydamir/unslop) de Damir Sokolovsky (@heydamir), CC BY 4.0. El repositorio incluye recursos de ECC en [third_party](third_party/).
 
