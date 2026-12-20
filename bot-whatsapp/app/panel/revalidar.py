@@ -38,7 +38,7 @@ no es razón para preguntar. Si ya dijo que no sabe, acéptalo y anota.
 Créele al maestro cuando es claro: si nombra el departamento y cuánto lleva, se anota, aunque pase de 0% a terminado, porque pueden
 pasar días sin avisar. Si corrige un error suyo y se entiende cuál es el dato correcto, se anota sin pedir confirmación. Si dice que siguen trabajando igual, un material que falta no necesita preguntas.
 Los días y el costo los calcula el sistema: no preguntes cuánto se demoran ni cuánto atrasa. Un material que falta cuenta para toda
-la obra: si ya dijo que están parados y cuándo llega, no preguntes para qué departamento era.
+la obra: si ya dijo que están parados y cuándo llega, no preguntes para qué departamento era. Para rehacer basta saber dónde y cuántos m².
 
 pregunta: una sola cosa, la que más cambia el resultado, corta y fácil de responder caminando por la obra, en español de Chile, tuteando. Nombra el departamento, el día o
 la persona, y da opciones si ayuda, solo entre los departamentos de la lista que no están terminados. Nada de plata ni de explicar el sistema. Vacía si decision es anotar.

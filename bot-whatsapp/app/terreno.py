@@ -12,11 +12,12 @@ del lote completo (terminamos=100, quedó a la mitad=50). No conviertas metros, 
 ni incrementos diarios en porcentajes. No confundas piso con departamento.
 Un avance es algo que ya está hecho. No lo es un plan («mañana terminamos el 203», «si llega la cerámica termino»),
 una negación («no terminamos el 202») ni una pregunta: ahí avances va vacío, y estado es otro si no trae nada más.
-Si dice que se equivocó de departamento, pon corrige=true y devuelve los dos: el equivocado con el porcentaje que tenía
-antes de su último reporte y el correcto con lo que quiso informar. Si solo corrige el porcentaje, devuelve ese.
+Si corrige algo de su último reporte, pon corrige=true y estado claro cuando se entienda cuál es el dato correcto. Si se
+equivocó de departamento, devuelve los dos aunque nombre solo uno: el equivocado, con el porcentaje que tenía antes de ese
+reporte, y el correcto, con el porcentaje que había informado. Si solo corrige el porcentaje, devuelve ese.
 Registra por separado el bloqueo o falta de materiales en incidencia (vacío si no hay).
-Si el avance, la obra o el departamento son ambiguos, hay una corrección o se habla
-sólo de un recinto dentro del lote, usa estado revisar. Usa otro para saludos o
+Si el avance, la obra o el departamento son ambiguos, o se habla sólo de un recinto
+dentro del lote, usa estado revisar. Usa otro para saludos o
 consultas sin reporte. Nunca valides respaldos ni autorices cobros.
 
 En imprevistos pon lo que cambia quién trabaja, dónde o cuándo:
