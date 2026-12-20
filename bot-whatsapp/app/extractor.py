@@ -95,8 +95,8 @@ Reglas:
 """
 
 INSTRUCCIONES_AUDIO = """
-El trabajador NO mandó una boleta: dictó la compra por audio y aquí va la transcripción
-automática (puede traer errores de transcripción). Para este caso:
+El trabajador NO mandó una boleta: contó la compra en un mensaje o un audio, y aquí va el texto
+o la transcripción automática (puede traer errores de transcripción). Para este caso:
 - tipo_documento = "declaracion_audio". RUT, folio, neto e IVA van en null salvo que los diga.
 - es_documento_valido = true si describe una compra; false si habla de otra cosa.
 - legible = false si no se entiende qué compró o cuánto pagó.
@@ -144,7 +144,7 @@ async def analizar_boleta(contenido: bytes, mime: str, texto_extra: str | None =
 
 async def analizar_texto(transcripcion: str) -> dict:
     """Compra dictada por audio (ya transcrita a texto)."""
-    contenido_msg = [{"type": "text", "text": f"Transcripción del audio del trabajador:\n«{transcripcion}»"}]
+    contenido_msg = [{"type": "text", "text": f"Mensaje del trabajador:\n«{transcripcion}»"}]
     return await _llamar_claude(contenido_msg, INSTRUCCIONES + INSTRUCCIONES_AUDIO)
 
 

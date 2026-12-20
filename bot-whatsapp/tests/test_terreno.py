@@ -75,9 +75,11 @@ def test_corte_boldos(piloto):
     reporte = lectura(("202", 100), ("204", 50), incidencia="Falta adhesivo")
     p.mandar("uno", PARTE, reporte)
     p.mandar("uno", PARTE, reporte)
-    assert len(p.llamadas) == len(p.salidas) == 1
-    destino, aviso = p.salidas[0]
-    assert destino == JEFE
+    assert len(p.llamadas) == 1
+    assert [d for d, _ in p.salidas] == [MAESTRO, JEFE]
+    confirmacion, aviso = p.salidas[0][1], p.salidas[1][1]
+    assert all(s in confirmacion for s in ["202: terminado", "204: 50%", "Falta adhesivo", "foto del 202", "corrijo"])
+    assert "$" not in confirmacion
     assert all(s in aviso for s in ["Falta adhesivo", "19 m²", "respaldo", "$420.525"])
     print(aviso)
     assert p.resumen()["instalado_m2"] == 278.52
@@ -88,12 +90,12 @@ def test_corte_boldos(piloto):
     p.mandar("tres", "Listo el 102", lectura(("102", 100)))
     assert "corte anterior" in p.salidas[-1][1]
     assert p.resumen()["instalado_m2"] == 278.52
-    for comando in ["validar boldos 202 foto-1", "obra boldos"]:
+    for comando in ["validar boldos 202 acta-17", "obra boldos"]:
         p.mandar(comando, comando)
         assert "$" not in p.salidas[-1][1]
     assert p.resumen()["neto_estimado"] == 420525
     for i, depto in enumerate(["202", "204", "202"]):
-        p.mandar(f"revisar-{i}", f"validar boldos {depto} foto-{i}", remitente=JEFE)
+        p.mandar(f"revisar-{i}", f"validar boldos {depto} acta-{i}", remitente=JEFE)
         assert p.resumen()["neto_estimado"] == 623025
         if i == 0:
             print(p.salidas[-1][1])
@@ -124,8 +126,10 @@ def test_revision_atomica(piloto, texto, resultado):
     piloto.mandar("a", texto, resultado)
     assert piloto.resumen()["instalado_m2"] == 223.52
     assert piloto.resumen()["bitacora"][0]["motivo"]
-    assert "Sin cambios" in piloto.salidas[0][1]
-    assert texto not in piloto.salidas[0][1]
+    (maestro, pregunta), (jefe, aviso) = piloto.salidas
+    assert (maestro, jefe) == (MAESTRO, JEFE)
+    assert "Anotado" not in pregunta and "$" not in pregunta
+    assert "Sin cambios" in aviso and texto not in aviso
 
 
 def test_aislamiento_y_recuperacion(piloto):
@@ -152,7 +156,7 @@ def test_receptor_y_lista_de_acceso(piloto, monkeypatch):
     assert not piloto.resumen()["bitacora"]
     piloto.mandar("b", PARTE, lectura(("202", 100)))
     assert piloto.resumen()["instalado_m2"] == 259.52
-    assert not piloto.salidas
+    assert [d for d, _ in piloto.salidas] == [MAESTRO]
 
 
 def test_recuperar_tras_reinicio(piloto, monkeypatch):
@@ -165,3 +169,84 @@ def test_recuperar_tras_reinicio(piloto, monkeypatch):
     assert asyncio.run(terreno.procesar("a", "boldos", notificar=False))
     assert not asyncio.run(terreno.procesar("a", "boldos", notificar=False))
     assert piloto.resumen()["instalado_m2"] == 259.52
+
+
+def test_maestro_corrige_solo_lo_suyo(piloto):
+    piloto.mandar("a", "Terminamos el 202", lectura(("202", 100)))
+    piloto.mandar("b", "El 202 va en 80%", lectura(("202", 80)))
+    assert piloto.resumen()["instalado_m2"] == 259.52 and "corrijo" in piloto.salidas[-2][1]
+    piloto.mandar("c", "Corrijo: el 202 va en 80%", lectura(("202", 80)))
+    assert piloto.resumen()["instalado_m2"] == 252.32
+    piloto.mandar("d", "Corrijo: el 201 va en 80%", lectura(("201", 80)))  # ya revisado
+    assert piloto.resumen()["instalado_m2"] == 252.32
+
+
+def test_consulta_no_es_reporte(piloto):
+    piloto.mandar("a", "¿Cómo va el 204?")
+    assert not piloto.llamadas and not piloto.resumen()["bitacora"]
+
+
+def test_push_por_cambio(piloto, monkeypatch):
+    import base64
+    import os
+
+    import http_ece
+    import requests
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    from app.panel import acceso, push
+
+    def codificar(datos):
+        return base64.urlsafe_b64encode(datos).decode().rstrip("=")
+
+    privada = ec.generate_private_key(ec.SECP256R1())
+    auth = os.urandom(16)
+    publica = privada.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    destino = {"endpoint": "https://fcm.googleapis.com/fcm/send/prueba"}
+    sub = dict(destino, keys={"auth": codificar(auth), "p256dh": codificar(publica)})
+    recibidos = []
+    intentos = []
+
+    def proveedor(self, metodo, url, **opciones):
+        intentos.append(url)
+        assert url == destino["endpoint"] and not opciones["allow_redirects"]
+        assert opciones["headers"]["Authorization"].startswith("vapid ")
+        carga = http_ece.decrypt(opciones["data"], private_key=privada, auth_secret=auth, version="aes128gcm")
+        recibidos.append(json.loads(carga))
+        respuesta = requests.Response()
+        respuesta.status_code = 410 if len(recibidos) == 4 else 201
+        respuesta._content = b""
+        return respuesta
+
+    monkeypatch.setattr(requests.Session, "request", proveedor)
+    cliente = TestClient(main.app)
+    ruta = "/panel/api/push/"
+    cliente.headers["X-Panel"] = "1"
+    assert cliente.post(ruta + "activar", json=sub).status_code == 401
+    cliente.cookies.set("panel", acceso.firmar(JEFE, "sesion"))
+    clave = cliente.get(ruta + "clave").json()["clave"]
+    assert len(clave) == 87 and clave == push.publica()
+    assert cliente.post(ruta + "activar", json=dict(sub, endpoint="https://otro.example/send")).status_code == 422
+    assert cliente.post(ruta + "activar", json=sub).is_success
+    assert cliente.post(ruta + "estado", json=destino).json()["activo"]
+    assert cliente.post(ruta + "desactivar", json=destino).is_success
+    assert not push.activo(JEFE, destino["endpoint"])
+    assert cliente.post(ruta + "activar", json=sub).is_success
+    push.guardar("999999999", push.Suscripcion(**dict(sub, endpoint=destino["endpoint"] + "otro")))
+    piloto.mandar("consulta", "obra", remitente=JEFE)
+    for _ in range(2):
+        piloto.mandar("uno", PARTE, lectura(("202", 100), incidencia="Falta adhesivo"))
+    piloto.mandar("igual", "Listo el 202", lectura(("202", 100)))
+    assert recibidos == [{"titulo": "Nueva incidencia", "ruta": "/panel/obras/boldos"}]
+    from app.panel import acciones
+    acciones.guardar_evidencia(MAESTRO, "foto", "foto.jpg", "202 y 204")
+    push.notificar("foto")
+    assert recibidos[1:] == [{"titulo": "Foto por revisar", "ruta": "/panel/obras/boldos"}]
+    db.guardar_boleta("gasto", MAESTRO, "Luis", "", {"es_documento_valido": True})
+    push.notificar("gasto")
+    assert recibidos[2:] == [{"titulo": "Nuevo gasto", "ruta": "/panel/gastos"}]
+    piloto.mandar("otro", "Listo el 204", lectura(("204", 100)))
+    assert intentos == [destino["endpoint"]] * 4
+    assert recibidos[-1]["titulo"] == "Avance actualizado"
+    assert not push.activo(JEFE, destino["endpoint"])

@@ -158,15 +158,29 @@ Bajar todas las boletas como CSV: `https://TU-URL/export.csv?token=TU_ADMIN_TOKE
 
 - El bot guarda las fotos en `archivos/` y los datos en `boletas.db`. Las dos cosas están en `.gitignore` porque tienen datos personales de las boletas.
 - Política de privacidad publicada: https://crist0balsoto.github.io/catena-privacidad/
-- Para que no dependa de un computador prendido hay que subirlo a un servidor (Railway, Cloudflare Workers, etc.) y usar un token permanente de un usuario del sistema de Meta Business.
+- Para que no dependa de un computador prendido, sigue [Subirlo a la nube](#subirlo-a-la-nube).
 
 ## Piloto de terreno · Parque Los Boldos
 
 Un maestro envía texto libre al mismo número de WhatsApp. El bot registra el original,
 interpreta avances acumulados por departamento con Claude y envía al responsable un
 resumen con incidencia, pendientes y monto estimado. El maestro no tiene que llenar un
-formulario. Las fotos, los PDF y los audios siguen la ruta de **rendición de gastos**.
-Los reportes de avance del piloto se reciben como texto.
+formulario. El avance puede llegar escrito, dictado o como foto:
+
+| Llega | Qué hace el bot |
+|---|---|
+| Texto o audio de avance | Lo anota, avisa al responsable y le confirma al maestro lo anotado, sin montos |
+| Foto con «202 terminado» | La guarda como evidencia del 202. No valida el respaldo: la revisa el responsable |
+| Foto sin comentario | La lee como boleta. Si no lo es, pregunta de qué departamento es |
+| «corrijo: el 204 va en 40%» | Baja el avance si ese dato lo informó el mismo maestro y nadie revisó el respaldo |
+| «¿Cómo va el 204?» | Responde. No se registra como avance |
+| «Me equivoqué, era el 204» | Devuelve el anterior a como estaba y anota el correcto, con las mismas condiciones |
+| «Compré adhesivo por 40 lucas» | Registra el gasto declarado, escrito o dictado |
+| «Mañana terminamos el 203», «gracias jefe» | Conversa. No cambia ningún dato |
+| Algo que no se entiende o no calza | Pregunta una sola cosa, y lee la respuesta junto con lo anterior |
+| Boleta o compra dictada que nombra la obra | La asocia a esa obra. Avisa si RUT y folio ya estaban |
+
+Los teléfonos que no están en ninguna obra siguen usando solo la rendición de gastos.
 
 ### Probar el recorrido sin credenciales ni envíos
 
@@ -222,7 +236,7 @@ salidas de consola porque contienen datos privados.
    el responsable debe iniciar conversación para abrir la ventana de servicio de Meta.
 3. El maestro envía su mensaje. Si figura en dos obras se necesita un código inequívoco
    como «boldos, terminamos el 202». Sin identificación, se retiene el reporte sin
-   reenviarlo. Un administrador puede comprobarlo con `pendientes` y ejecutar
+   reenviarlo y se le pregunta al maestro de qué obra es. Un administrador puede comprobarlo con `pendientes` y ejecutar
    `.venv/bin/python -m app.bitacora procesar ID_MENSAJE boldos` una vez aclarada
    la obra. Esto vuelve a invocar a Claude, sin mandar WhatsApp. También recupera
    pendientes tras una caída o un fallo del modelo. Solo se aceptan obras asignadas.
@@ -236,5 +250,126 @@ El sistema conserva el parte antes de responder HTTP 200. Un mensaje con retroce
 lote desconocido, previo o repetido queda para revisión sin modificar ninguno de
 sus lotes. Los avisos son de mejor esfuerzo y no hay reenvío automático fuera de
 la ventana de WhatsApp. Consultar `obra` para recuperar el estado actual. Las
-rectificaciones de avances ya registrados y la apertura del siguiente corte quedan
-fuera del piloto.
+correcciones del maestro tienen los límites de la tabla de arriba; el responsable
+corrige el resto en el panel. La apertura del siguiente corte queda fuera del piloto.
+
+## Panel del dueño
+
+El panel está en `/panel` y lo sirve este mismo servidor, con las pantallas ya compiladas en `panel_web/dist`.
+
+### Avisos web
+
+Entra como responsable en una ventana normal por HTTPS o localhost. Pulsa **Activar avisos** y concede permiso al navegador. En iPhone y iPad, primero agrega el panel a la pantalla de inicio y ábrelo desde ahí. Usa **Desactivar avisos** antes de compartir el dispositivo. La suscripción sigue vigente aunque venza la sesión. Para consultar los detalles necesitas una sesión válida.
+
+Cada mensaje de WhatsApp genera como máximo un aviso por dispositivo. Tienen prioridad las incidencias, seguidas de los cambios de avance, las fotos de respaldo y los gastos válidos. Al tocar el aviso se abre la obra o la sección de gastos. Para probarlo en la demo, activa los avisos como Juan y envía un avance desde el chat de Luis en otra pestaña.
+
+El servidor genera las claves VAPID y guarda las suscripciones en SQLite. Conserva el volumen y protege las copias de seguridad. Configura `VAPID_SUBJECT` con un contacto como `mailto:soporte@tu-dominio.cl` o usa la URL HTTPS del panel que se obtiene de `PANEL_URL` o Railway. Los avisos caducan tras una hora en el proveedor. Los errores de envío se registran sin interrumpir WhatsApp.
+
+
+### Demo
+
+```bash
+MODO_DEMO=1 bash iniciar.sh
+```
+
+La primera vez carga tres obras ficticias. En la consola aparece un enlace de entrada que dura 30 minutos, y `/panel/demo` simula los mensajes del equipo. Los mensajes pasan por `terreno.encolar` y `procesar_mensaje`, igual que los reales. Usa otra base si ya tienes datos: `DB_PATH=demo.db`.
+
+Para sumar teléfonos reales a las obras de ejemplo:
+
+```bash
+.venv/bin/python -m app.panel.sembrar --jefe 569XXXXXXXX --maestro 569XXXXXXXX
+```
+
+Volver a correrlo, o apretar «Reiniciar demo», borra solo las obras de ejemplo y los datos de teléfonos `000`.
+
+### Plan de contingencia para la demo
+
+1. **Falla WhatsApp o la IA:** `/panel/demo` recorre los 16 pasos con el mismo código y sin internet.
+2. **Falla la nube:** `MODO_DEMO=1 bash iniciar.sh` en un computador. No necesita claves.
+3. **Falla todo:** tener a mano la grabación.
+
+Antes de presentar, abrir `/conexion?token=TU_ADMIN_TOKEN`: dice si Claude tiene saldo, si el token de WhatsApp vence y cuándo llegó el último mensaje. Reiniciar la demo desde `/panel/demo` (`Mayús` + `R`) deja las obras de ejemplo como al partir.
+
+### Simular un día de obra
+
+`/panel/demo` se maneja con el teclado, para que en la pantalla solo se vea la obra:
+
+| Tecla | Qué hace |
+|---|---|
+| `1` | Noticia buena |
+| `2` | Foto del 202, para aprobarla en la pantalla |
+| `3` | Noticia mala |
+| `4` | Mensaje dudoso |
+| `→` | Paso siguiente del día completo (16 pasos) |
+| `Mayús` + `R` | Reinicia las obras de ejemplo |
+
+Estos mensajes usan la lectura escrita en `app/panel/demo.py` y no llaman a la IA: ensayar no gasta saldo. Los que llegan por WhatsApp sí la usan. Todo cabe en una pantalla de 1280 × 720.
+
+También se puede desde otra terminal, con la misma base:
+
+```bash
+.venv/bin/python -m app.panel.simular            # Enter avanza al paso siguiente
+.venv/bin/python -m app.panel.simular --auto 6   # avanza solo cada 6 segundos
+```
+
+Son 16 pasos, de las 8:10 a las 18:00: audio, avance, boleta, boleta repetida, cobro frenado, mensaje dudoso, fotos, revisión, aprobación y cierre. Cada mensaje pasa por el mismo código que uno real. La lectura viene del guion, sin llamar a la IA.
+
+- `app/panel/demo_dia.json`: el guion del día.
+- `app/panel/demo_historia.json`: lo que pasó antes (27 mensajes, 12 boletas, respaldos y cobros).
+- `app/panel/demo_fotos/`: baños y boletas ficticios, marcados en la imagen.
+
+### Con obras reales
+
+1. Importa la obra con `app.bitacora importar`, como en el piloto.
+2. Agrega sus fechas: `.venv/bin/python -m app.panel.ficha CODIGO --inicio 2026-12-01 --termino 2027-01-15 --corte 2026-12-30 --constructora "Nombre" --descripcion "Cerámica de baños"`. Sin esta ficha la obra no aparece en el panel.
+3. Define `PANEL_URL` con la URL del túnel, sin `/` al final. El dueño escribe **panel** por WhatsApp y recibe su enlace.
+4. Con `VIGIA=1`, los avisos también salen por WhatsApp si la persona escribió en las últimas 24 horas. Con 0 quedan solo en el panel.
+
+### Cambiar las pantallas
+
+Hace falta Node 22 o más nuevo. Con el servidor en el puerto 8000:
+
+```bash
+cd panel_web
+npm install
+npm run dev      # http://localhost:5173/panel/
+npm run tipos    # regenera src/tipos.ts desde la API
+npm run build    # actualiza dist, que sí se sube al repo
+```
+
+### Ganchos para la entrada de WhatsApp
+
+`await panel.guardar_evidencia(telefono, msg_id, archivo, texto)` recibe una foto de avance ya guardada, ubica la obra y el departamento, y devuelve la respuesta para el maestro. No valida el respaldo. `await panel.responder(telefono, texto)` contesta una consulta, o devuelve `None` si el teléfono no tiene obra.
+
+## Subirlo a la nube
+
+Un solo servicio en [Railway](https://railway.com) corre el bot, la API y el panel. Usa el `Dockerfile` y el `railway.json` de la raíz del repo. Los audios los transcribe [Groq](https://console.groq.com), porque Whisper local necesita más memoria.
+
+1. **Proyecto.** New Project → Deploy from GitHub repo → `bedrock-enterprises`. En Settings → Source elige la rama. Si Railway no puede ver el repo de la organización: `npm i -g @railway/cli`, `railway login`, `railway init` y `railway up`, desde la raíz.
+2. **Volumen.** Clic derecho en el proyecto → Volume → conéctalo al servicio con la ruta `/data`. Ahí quedan la base y las fotos. Sin volumen se borran en cada publicación.
+3. **Dominio.** Settings → Networking → Generate Domain. El panel queda en `https://TU-DOMINIO/panel`.
+4. **Variables.** Pega estas con sus valores. Los teléfonos van como 569XXXXXXXX.
+
+   ```
+   WHATSAPP_TOKEN=
+   WHATSAPP_APP_SECRET=
+   WHATSAPP_VERIFY_TOKEN=
+   WHATSAPP_PHONE_NUMBER_ID=1596087426910687
+   ANTHROPIC_API_KEY=
+   TRANSCRIPCION_API_KEY=
+   ADMIN_TOKEN=
+   MODO_DEMO=1
+   DEMO_JEFE=
+   DEMO_MAESTRO=
+   DEMO_EQUIPO=Ana:569XXXXXXXX:jefe,Luis:569XXXXXXXX:boldos,Eva:569XXXXXXXX:aromos
+   VIGIA=1
+   ```
+
+5. **Webhook.** En Meta, igual que en el paso 3 de arriba, pero con `https://TU-DOMINIO/webhook`. Es uno solo: los computadores dejan de recibir mensajes.
+6. **Revisar.** `https://TU-DOMINIO/conexion?token=TU_ADMIN_TOKEN` muestra qué está conectado y qué falta, sin mostrar claves.
+
+**Token que no vence.** El de la pantalla *Probar* dura 24 horas. Para uno permanente: business.facebook.com → Configuración del negocio → Usuarios del sistema → Agregar (administrador) → Asignar activos: la app **Catena** y la cuenta de WhatsApp, con control total → Generar token → app Catena, caducidad **Nunca**, permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
+
+**Un solo servidor a la vez.** La base es SQLite: no subas el número de réplicas.
+
+**Durante la demo.** Con `DEMO_JEFE` puesto, los pasos de `/panel/demo` también le mandan sus avisos a ese teléfono.

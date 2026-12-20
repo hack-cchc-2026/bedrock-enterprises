@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+/* Catena: cerámica. Azul cobalto de azulejo, blanco porcelana. El edificio es lo único que brilla; lo demás calla.
+   Los estados nunca van sin ícono y palabra. Revisado con la skill unslop, de Damir Sokolovsky (@heydamir), CC BY 4.0. */
+@font-face { font-family: "DM Sans"; src: url("./fuentes/DMSans.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; }
+
+@theme {
+  --color-*: initial;
+  --color-porcelana: #f4f6fa;
+  --color-blanco: #fff;
+  --color-muro: #e9edf5;
+  --color-linea: #dfe5ef;
+  --color-losa: #b7c1d4;
+  --color-tinta: #121a2e;
+  --color-tinta-2: #55607a;
+  --color-cobalto: #1d46c2;
+  --color-cobalto-c: #e7edfd;
+
+  /* El plano: cobalto de fondo, porcelana encima */
+  --color-noche: #16317f;
+  --color-noche-2: #20409b;
+  --color-noche-3: #4563bb;
+  --color-noche-4: #bccaf4;
+
+  --color-ejecucion: #2b78d6;
+  --color-ejecucion-c: #e2eefc;
+  --color-respaldo: #f3a900;
+  --color-respaldo-c: #fff1cc;
+  --color-listo: #0d8552;
+  --color-listo-c: #dbf3e7;
+  --color-reconocido: #71809f;
+  --color-bloqueado: #cf3327;
+  --color-bloqueado-c: #fde7e3;
+
+  --font-*: initial;
+  --font-texto: "DM Sans", "Helvetica Neue", Arial, sans-serif;
+
+  --text-*: initial;
+  --text-chico: 14px;
+  --text-cuerpo: 16px;
+  --text-h3: 17px;
+  --text-h2: 20px;
+  --text-cifra: 32px;
+
+  --radius-*: initial;
+  --radius-control: 10px;
+  --radius-tarjeta: 16px;
+
+  --ease-*: initial;
+  --ease-sale: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 641px;
+  --breakpoint-md: 961px;
+  --breakpoint-lg: 1181px;
+}
+
+@layer base {
+  body { margin: 0; background: var(--color-porcelana); color: var(--color-tinta); font: 400 16px/1.5 var(--font-texto); font-optical-sizing: auto; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-weight: 600; line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: clamp(26px, 2.6vw, 32px); letter-spacing: -.02em; }
+  h2 { font-size: 20px; letter-spacing: -.01em; }
+  h3 { font-size: 17px; text-wrap: pretty; }
+  button, summary, select, label { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .5; }
+  strong { font-weight: 600; }
+  :focus-visible { outline: 3px solid var(--color-cobalto); outline-offset: 2px; }
+  input:not([type=range], [type=file], [type=checkbox]), select, textarea { min-height: 48px; width: 100%; padding: 8px 14px; border: 1px solid var(--color-losa); border-radius: var(--radius-control); background: #fff; }
+  input[type=range] { width: 100%; height: 48px; accent-color: var(--color-cobalto); }
+}
+
+@utility cifra { font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+@utility panel { background: #fff; border: 1px solid var(--color-linea); border-radius: var(--radius-tarjeta); }
+@utility boton {
+  min-height: 44px; padding: 8px 18px; border-radius: var(--radius-control); border: 1px solid var(--color-losa); background: #fff; color: var(--color-tinta);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font: 600 16px/1.2 var(--font-texto);
+  transition: background-color .15s, border-color .15s;
+  &:hover:not(:disabled) { border-color: var(--color-tinta); }
+}
+@utility boton-fuerte {
+  background: var(--color-cobalto); border-color: var(--color-cobalto); color: #fff;
+  &:hover:not(:disabled) { background: #17389d; border-color: #17389d; }
+}
+@utility dicho { background: var(--color-porcelana); padding: 12px 16px; margin-block: 16px; border-radius: 4px 14px 14px 14px; overflow-wrap: anywhere; }
+@utility cuenta {
+  width: 100%; border-collapse: collapse;
+  & :is(td, th) { padding: 12px 0; border-top: 1px solid var(--color-linea); vertical-align: top; text-align: left; font-weight: 400; }
+  & th { color: var(--color-tinta-2); border-top: 0; }
+  & :is(td, th):last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 16px; }
+  & .total :is(td, th) { border-top: 2px solid var(--color-tinta); font: 600 20px/1.2 var(--font-texto); padding-top: 14px; }
+}
+
+/* La cadena. Cada eslabón cruza al siguiente: arriba pasa por debajo, abajo pasa por encima. */
+@utility cadena {
+  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  & > li { position: relative; padding: 34px 18px 0 0; min-width: 0; }
+  & > li > i { position: absolute; top: 0; left: -7px; right: -7px; height: 20px; border: 5px solid var(--c); border-radius: 10px; }
+  & > li:first-child > i { left: 0; }
+  & > li:last-child > i { right: 0; }
+  & > li > i + i { clip-path: inset(50% 0 0 calc(100% - 17px)); z-index: 1; }
+  @media (width < 641px) {
+    grid-template-columns: 1fr;
+    & > li { padding: 10px 0 10px 38px; }
+    & > li > i, & > li:first-child > i, & > li:last-child > i { inset: -6px auto -6px 0; width: 20px; height: auto; }
+    & > li:first-child > i { top: 4px; }
+    & > li:last-child > i { bottom: 4px; }
+    & > li > i + i { clip-path: inset(calc(100% - 17px) 0 0 50%); }
+  }
+}
+
+/* --- Movimiento: solo el que cuenta qué pasó --- */
+@keyframes colocar { from { opacity: 0; transform: translateY(-9px) scale(.6); } }
+@keyframes entrar { from { opacity: 0; transform: translateY(8px); } }
+@keyframes tender { from { transform: scaleX(0); } }
+@keyframes pensar { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@keyframes girar { to { transform: rotate(360deg); } }
+.nueva { animation: colocar .38s var(--ease-sale) both; transform-box: fill-box; transform-origin: center; }
+.entra { animation: entrar .42s var(--ease-sale) both; }
+.cinta { animation: tender .7s var(--ease-sale) both; transform-box: fill-box; transform-origin: left; }
+.pensando > i { animation: pensar 1.2s infinite; }
+.pensando > i:nth-child(2) { animation-delay: .16s; }
+.pensando > i:nth-child(3) { animation-delay: .32s; }
+.gira { animation: girar .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nueva, .entra, .cinta, .pensando > i, .gira { animation: none; }
+}
+
+@media print {
+  @page { margin: 16mm; }
+  body { background: #fff; font-size: 12pt; }
+  .panel { border: 0; }
+  .cuenta tr, .imprimir-junto { break-inside: avoid; }
+}
+
+@layer components {
+  .pagina { max-width: 1240px; margin-inline: auto; padding: 32px 32px 80px; }
+  @media (width < 961px) { .pagina { padding: 24px 24px 80px; } }
+  @media (width < 641px) { .pagina { padding: 20px 16px 110px; } }
+  @media print { .pagina { padding: 0; } }
+}

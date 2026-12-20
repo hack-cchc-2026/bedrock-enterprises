@@ -35,3 +35,6 @@ ARCHIVOS_DIR = os.getenv("ARCHIVOS_DIR", "archivos")  # aquí se guardan las fot
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")  # protege /export.csv
 # Si se llena, solo estos números pueden usar el bot (formato 569XXXXXXXX, separados por coma)
 NUMEROS_PERMITIDOS = _lista(os.getenv("NUMEROS_PERMITIDOS", ""))
+# Dirección pública, sin / al final. En Railway se conoce sola.
+PANEL_URL = (os.getenv("PANEL_URL") or (
+    f"https://{os.environ['RAILWAY_PUBLIC_DOMAIN']}" if os.getenv("RAILWAY_PUBLIC_DOMAIN") else "")).rstrip("/")

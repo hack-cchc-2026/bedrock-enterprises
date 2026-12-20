@@ -1,7 +1,7 @@
 """Bitácora de un corte por obra. Áreas enteras en centésimas de m² y dinero en CLP."""
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -47,11 +47,29 @@ class Avance(BaseModel):
     porcentaje_acumulado: int = Field(ge=0, le=100)
 
 
+class Aviso(BaseModel):
+    """Algo que cambia la estimación. Es una propuesta de la IA: panel/imprevistos.py la revisa."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    accion: Literal["nuevo", "cerrar"] = Field(description="cerrar: se resolvió, llegó, volvió o ya se puede trabajar")
+    tipo: Literal["falta", "renuncia", "cancha", "material", "parada", "rehacer"]
+    persona: str = Field("", max_length=80, description="Solo en falta y renuncia. yo, si habla de sí mismo")
+    departamentos: list[Lote] = Field([], max_length=200, description="En cancha y rehacer")
+    desde: str | None = Field(None, description="AAAA-MM-DD, primer día afectado. null es hoy")
+    hasta: str | None = Field(None, description="AAAA-MM-DD, último día afectado. «Hasta el miércoles» es el miércoles. "
+                              "«Lo entregan el miércoles» o «el miércoles se puede entrar» es el martes")
+    sin_fecha: bool = Field(False, description="true si dice que no sabe hasta cuándo")
+    m2: float | None = Field(None, gt=0, description="Solo en rehacer, si lo dice")
+    detiene: Literal["si", "no", "no_se"] = Field("no_se", description="En material: si están parados por eso")
+    motivo: str = Field("", max_length=200, description="Por qué, con sus palabras y corto")
+
+
 class Lectura(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     estado: Literal["claro", "revisar", "otro"]
     avances: list[Avance] = Field(max_length=40)
     incidencia: str = Field(max_length=300)
+    corrige: bool = Field(False, description="true solo si dice que se equivocó en algo que él ya había informado")
+    imprevistos: list[Aviso] = Field([], max_length=6)
 
 
 def importar(plan: Plan):
@@ -73,8 +91,20 @@ def importar(plan: Plan):
             )
 
 
+def _obra_de_hoy(con, telefono: str) -> str | None:
+    """Si el dueño lo movió unos días, sus mensajes son de la obra donde está trabajando."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='imprevistos'").fetchone():
+        return None  # piloto sin panel
+    from .panel import base
+    f = con.execute("""SELECT obra FROM imprevistos WHERE persona=:t AND tipo='refuerzo' AND grupo IS NOT NULL
+                       AND desde<=:h AND hasta>=:h ORDER BY id DESC""", {"t": telefono, "h": base.hoy().isoformat()}).fetchone()
+    return f[0] if f else None
+
+
 def asignaciones(telefono: str, rol: str) -> list[Plan]:
     with db.conexion() as con:
+        if rol == "maestro" and (hoy := _obra_de_hoy(con, telefono)):
+            return [Plan.model_validate_json(con.execute("SELECT plan FROM obras WHERE obra=?", (hoy,)).fetchone()[0])]
         return [Plan.model_validate_json(f[0]) for f in con.execute(
             """SELECT plan FROM obras JOIN equipo USING (obra)
                WHERE telefono=? AND rol=? ORDER BY obra""", (telefono, rol)
@@ -88,6 +118,8 @@ def recibir(con, msg_id, telefono, texto):
     )]
     if not codigos:
         return
+    if hoy := _obra_de_hoy(con, telefono):
+        codigos = [hoy]
     # «muro norte» o «el 202» no son identificadores de obra.
     menciones = set(re.findall(
         r"(?:^([a-z][a-z0-9_-]*)\s*[:,]|\bobra\s+([a-z][a-z0-9_-]*))", texto.lower()
@@ -126,10 +158,58 @@ def pendiente(msg_id, codigo=None):
         return fila["telefono"], fila["original"], plan
 
 
-def _revisar(con, fila, lectura):
+SIN_LEER = "Falló la interpretación"
+
+
+def sin_leer() -> list[str]:
+    """Mensajes guardados que la IA no alcanzó a leer, por ejemplo por falta de saldo o de conexión."""
+    with db.conexion() as con:
+        return [f[0] for f in con.execute("""SELECT mensaje FROM reportes WHERE motivo=? AND lectura IS NULL AND obra IS NOT NULL
+                                             AND recibido>=? ORDER BY rowid LIMIT 5""",
+                                          (SIN_LEER, (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat()))]
+
+
+CORRECCION = re.compile(r"\b(corrijo|correcci[oó]n|me equivoqu[eé]|nos equivocamos)\b", re.I)
+
+
+def ultimo_reporte(con, obra: str, telefono: str) -> dict | None:
+    """Lo último que anotó esta persona en la obra: {original, lotes: {lote: (antes, quedó)}}."""
+    f = con.execute("""SELECT rowid, original, lectura, incremento FROM reportes WHERE obra=? AND telefono=? AND motivo=''
+                       AND json_array_length(lectura, '$.avances')>0 AND recibido>=datetime('now', '-2 days')
+                       ORDER BY rowid DESC LIMIT 1""", (obra, telefono)).fetchone()
+    if not f:
+        return None
+    lotes = {}
+    for a in Lectura.model_validate_json(f["lectura"]).avances:
+        previo = con.execute("""SELECT json_extract(a.value, '$.porcentaje_acumulado') FROM reportes, json_each(lectura, '$.avances') a
+                                WHERE obra=? AND motivo='' AND reportes.rowid<? AND json_extract(a.value, '$.departamento')=?
+                                ORDER BY reportes.rowid DESC LIMIT 1""", (obra, f["rowid"], a.departamento)).fetchone()
+        lotes[a.departamento] = (previo[0] if previo else 0, a.porcentaje_acumulado)
+    return {"original": f["original"], "lotes": lotes}
+
+
+def _puede_corregir(con, fila, lote, corrige):
+    """El maestro solo baja lo último que él mismo informó, y solo si nadie revisó el respaldo."""
+    if not corrige:
+        return False
+    ultimo = con.execute(
+        """SELECT telefono FROM reportes, json_each(lectura, '$.avances') a
+           WHERE obra=? AND motivo='' AND json_extract(a.value, '$.departamento')=?
+           ORDER BY reportes.rowid DESC LIMIT 1""", (fila["obra"], lote)
+    ).fetchone()
+    return bool(ultimo) and ultimo["telefono"] == fila["telefono"]
+
+
+def _revisar(con, fila, lectura, antes=""):
+    """`antes` es lo que ya había dicho, si este mensaje responde una pregunta."""
+    dicho = f"{antes} {fila['original']}"
+    corrige = lectura.corrige or bool(CORRECCION.search(dicho))
+    if corrige and (ultimo := ultimo_reporte(con, fila["obra"], fila["telefono"])):
+        dicho += " " + ultimo["original"]  # «me equivoqué, era el 203» habla del 202 que dijo antes
     if lectura.estado == "otro":
         return "Fuera de alcance"
-    if lectura.estado != "claro" or not (lectura.avances or lectura.incidencia.strip()):
+    if lectura.estado != "claro" or not (
+            lectura.avances or lectura.incidencia.strip() or lectura.imprevistos):
         return "Información incompleta"
     vistos = set()
     for item in lectura.avances:
@@ -137,7 +217,7 @@ def _revisar(con, fila, lectura):
         if lote in vistos:
             return "Departamento repetido en el mensaje"
         vistos.add(lote)
-        if not re.search(rf"(?<!\w){lote}(?!\w)", fila["original"]):
+        if not re.search(rf"(?<!\w){lote}(?!\w)", dicho):
             return "Departamento sin referencia explícita"
         actual = con.execute(
             "SELECT * FROM lotes WHERE obra=? AND lote=?", (fila["obra"], lote)
@@ -146,7 +226,9 @@ def _revisar(con, fila, lectura):
             return "Departamento fuera del contrato"
         if actual["anterior"]:
             return f"{lote} ya reconocido en un corte anterior"
-        if item.porcentaje_acumulado < actual["porcentaje"]:
+        if item.porcentaje_acumulado < actual["porcentaje"] and (
+            actual["respaldo"] or not _puede_corregir(con, fila, lote, corrige)
+        ):
             return f"Retroceso en {lote}. Verificar antes de corregir"
     return ""
 
@@ -155,14 +237,21 @@ def _instalado(area, porcentaje):
     return (area * porcentaje + 50) // 100
 
 
-def aplicar(msg_id: str, lectura: Lectura | None) -> str:
+def objecion(msg_id: str, lectura: Lectura, antes="") -> str:
+    """Por qué no se podría anotar, sin cambiar nada."""
+    with db.conexion() as con:
+        fila = con.execute("SELECT * FROM reportes WHERE mensaje=?", (msg_id,)).fetchone()
+        return _revisar(con, fila, lectura, antes)
+
+
+def aplicar(msg_id: str, lectura: Lectura | None, antes="") -> str:
     """Revisar el lote completo antes de mutar. Un reenvío usa porcentajes absolutos."""
     with db.conexion() as con:
         con.execute("BEGIN IMMEDIATE")
         fila = con.execute("SELECT * FROM reportes WHERE mensaje=?", (msg_id,)).fetchone()
         if not fila or not fila["obra"] or fila["lectura"] is not None:
             raise ValueError("Reporte sin obra o ya procesado")
-        motivo = _revisar(con, fila, lectura) if lectura else "Falló la interpretación"
+        motivo = _revisar(con, fila, lectura, antes) if lectura else SIN_LEER
         incremento = 0
         if not motivo:
             for item in lectura.avances:

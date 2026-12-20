@@ -1,0 +1,253 @@
+[
+ {
+  "hora": "08:10",
+  "quien": "00000000004",
+  "via": "audio",
+  "texto": "Jefe, el 203 de Los Aromos sigue cerrado, la constructora todavía no lo entrega. Nos quedamos terminando el 202",
+  "lectura": {
+   "estado": "claro",
+   "avances": [],
+   "incidencia": "El 203 sigue cerrado, la constructora no lo entrega"
+  },
+  "muestra": "Mirador Los Aromos, problemas abiertos",
+  "idea": "El maestro manda un audio, como siempre. Nadie llena un formulario.",
+  "ver": "aromos"
+ },
+ {
+  "hora": "11:30",
+  "quien": "00000000002",
+  "via": "texto",
+  "texto": "Terminamos el 202 y dejamos el 204 a la mitad. Falta adhesivo",
+  "lectura": {
+   "estado": "claro",
+   "avances": [
+    {
+     "departamento": "202",
+     "porcentaje_acumulado": 100
+    },
+    {
+     "departamento": "204",
+     "porcentaje_acumulado": 50
+    }
+   ],
+   "incidencia": "Falta adhesivo"
+  },
+  "muestra": "Parque Los Boldos: las palmetas del 202 y el 204",
+  "idea": "Un mensaje mueve tres cosas: el avance, la plata sin respaldo y el problema del adhesivo.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "11:32",
+  "quien": "00000000001",
+  "via": "texto",
+  "texto": "¿Cuánto puedo cobrar?",
+  "muestra": "El chat de Juan",
+  "idea": "La cifra es la misma que muestra el panel, porque sale del mismo cálculo.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "12:15",
+  "quien": "00000000009",
+  "via": "boleta",
+  "archivo": "boleta_dia.png",
+  "texto": "Compra para Los Boldos",
+  "boleta": {
+   "es_documento_valido": true,
+   "legible": true,
+   "tipo_documento": "boleta_electronica",
+   "rut_emisor": "11.111.111-1",
+   "razon_social": "Ferretería El Maestro (ejemplo)",
+   "folio": "10561",
+   "monto_total": 41940,
+   "categoria": "materiales_herramientas",
+   "items": [
+    {
+     "descripcion": "Adhesivo cerámico 25 kg",
+     "cantidad": 6,
+     "precio_unitario": 6990,
+     "precio_total": 41940
+    }
+   ]
+  },
+  "muestra": "Gastos",
+  "idea": "La compra queda cargada a la obra correcta.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "12:20",
+  "quien": "00000000001",
+  "via": "panel",
+  "accion": "resolver",
+  "obra": "boldos",
+  "busca": "adhesivo",
+  "texto": "Juan marca resuelto el problema del adhesivo",
+  "muestra": "Inicio: desaparece de las cosas por resolver",
+  "idea": "Lo que se resuelve sale de la lista y queda en la historia.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "13:05",
+  "quien": "00000000003",
+  "via": "boleta",
+  "archivo": "boleta_dia.png",
+  "texto": "Compra de adhesivo para Los Boldos",
+  "boleta": {
+   "es_documento_valido": true,
+   "legible": true,
+   "tipo_documento": "boleta_electronica",
+   "rut_emisor": "11.111.111-1",
+   "razon_social": "Ferretería El Maestro (ejemplo)",
+   "folio": "10561",
+   "monto_total": 41940,
+   "categoria": "materiales_herramientas",
+   "items": [
+    {
+     "descripcion": "Adhesivo cerámico 25 kg",
+     "cantidad": 6,
+     "precio_unitario": 6990,
+     "precio_total": 41940
+    }
+   ]
+  },
+  "muestra": "Gastos: la boleta repetida",
+  "idea": "Dos personas mandan la misma boleta. Se cuenta una vez.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "14:00",
+  "quien": "00000000003",
+  "via": "texto",
+  "texto": "Listo el 102",
+  "lectura": {
+   "estado": "claro",
+   "avances": [
+    {
+     "departamento": "102",
+     "porcentaje_acumulado": 100
+    }
+   ],
+   "incidencia": ""
+  },
+  "muestra": "Cobros: el cobro frenado",
+  "idea": "Ese departamento ya se cobró. Catena lo frena antes de que lo rechace la constructora.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "14:30",
+  "quien": "00000000008",
+  "via": "texto",
+  "texto": "El baño quedó en 30%",
+  "lectura": {
+   "estado": "revisar",
+   "avances": [],
+   "incidencia": ""
+  },
+  "muestra": "Parque Los Boldos: nada cambia",
+  "idea": "Si falta el departamento, pregunta. No inventa.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "14:32",
+  "quien": "00000000008",
+  "via": "texto",
+  "texto": "El del 301, quedó en 30%",
+  "lectura": {
+   "estado": "claro",
+   "avances": [
+    {
+     "departamento": "301",
+     "porcentaje_acumulado": 30
+    }
+   ],
+   "incidencia": ""
+  },
+  "muestra": "Parque Los Boldos: el 301",
+  "idea": "Con la respuesta, lo anota.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "15:00",
+  "quien": "00000000002",
+  "via": "foto",
+  "archivo": "bano_boldos_202.jpg",
+  "texto": "202 terminado",
+  "muestra": "Parque Los Boldos, departamento 202: la foto",
+  "idea": "La foto queda en su departamento, pero no valida nada por sí sola.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "15:10",
+  "quien": "00000000001",
+  "via": "panel",
+  "accion": "respaldo",
+  "obra": "boldos",
+  "lote": "202",
+  "texto": "Juan revisa la foto del 202 y marca el respaldo",
+  "muestra": "Parque Los Boldos: el 202 pasa a verde",
+  "idea": "El dueño decide. Recién ahí esa plata entra al cobro.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "16:00",
+  "quien": "00000000001",
+  "via": "panel",
+  "accion": "aprobar",
+  "obra": "central",
+  "texto": "Juan aprueba el cobro de Edificio Central",
+  "muestra": "Cobros, Edificio Central",
+  "idea": "Preparado por el agente, aprobado por una persona.",
+  "ver": "central"
+ },
+ {
+  "hora": "16:05",
+  "quien": "00000000001",
+  "via": "panel",
+  "accion": "presentar",
+  "obra": "central",
+  "texto": "Juan lo presenta a la constructora y lo marca",
+  "muestra": "Inicio: sube lo que espera pago",
+  "idea": "Desde aquí se sigue hasta que paguen.",
+  "ver": "central"
+ },
+ {
+  "hora": "16:50",
+  "quien": "00000000002",
+  "via": "foto",
+  "archivo": "bano_boldos_204.jpg",
+  "texto": "Terminamos el 204",
+  "lectura": {
+   "estado": "claro",
+   "avances": [
+    {
+     "departamento": "204",
+     "porcentaje_acumulado": 100
+    }
+   ],
+   "incidencia": ""
+  },
+  "muestra": "Parque Los Boldos: el 204 se completa",
+  "idea": "Foto y avance en un solo mensaje.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "17:10",
+  "quien": "00000000001",
+  "via": "panel",
+  "accion": "respaldo",
+  "obra": "boldos",
+  "lote": "204",
+  "texto": "Juan revisa la foto del 204 y marca el respaldo",
+  "muestra": "Cobros, Parque Los Boldos",
+  "idea": "El cobro de mañana quedó completo.",
+  "ver": "boldos"
+ },
+ {
+  "hora": "18:00",
+  "quien": "00000000001",
+  "via": "cierre",
+  "texto": "Catena manda el cierre del día",
+  "muestra": "El chat de Juan",
+  "idea": "Juan no preguntó. El agente le avisa solo.",
+  "ver": "boldos"
+ }
+]
