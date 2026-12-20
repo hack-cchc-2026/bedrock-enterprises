@@ -132,19 +132,12 @@ def para_maestro(plan: obras.Plan, motivo: str, lectura: obras.Lectura | None, c
 def _respuesta(plan, motivo, lectura) -> str:
     obra = datos.corto(plan.nombre)
     if not motivo:
-        with db.conexion() as con:
-            lotes = {f["lote"]: f for f in con.execute("SELECT * FROM lotes WHERE obra=?", (plan.codigo,))}
         lineas = [f"Anotado en *{obra}*:"] if lectura.avances else [f"Anotado en *{obra}*."]
         for a in lectura.avances:
             lineas.append(f"{a.departamento}: " + ("terminado" if a.porcentaje_acumulado == 100
                                                   else "sin avance" if a.porcentaje_acumulado == 0 else f"{a.porcentaje_acumulado}% hecho"))
         if lectura.incidencia:
             lineas.append(f"Problema: {datos.primera_frase(lectura.incidencia)}. Le avisé a tu jefe.")
-        fotos = datos.evidencias(plan.codigo)
-        faltan = [a.departamento for a in lectura.avances if a.porcentaje_acumulado == 100
-                  and not lotes[a.departamento]["respaldo"] and a.departamento not in fotos]
-        if faltan:
-            lineas.append(f"Mándame una foto del {' y otra del '.join(faltan)}, con el número en el comentario.")
         if lectura.avances:
             a = lectura.avances[-1]
             otro = 80 if a.porcentaje_acumulado == 100 else 40 if a.porcentaje_acumulado != 40 else 30
@@ -165,6 +158,29 @@ def _respuesta(plan, motivo, lectura) -> str:
         return f"Uno de esos departamentos no está en {obra}, así que no anoté nada. ¿Me repites los números?"
     return ("No me quedó claro y no anoté nada. ¿Qué departamento es y cuánto está hecho? "
             "Por ejemplo: «202 terminado, 204 a la mitad».")
+
+
+def pedir_fotos(plan: obras.Plan, telefono: str, msg_id: str, lectura: obras.Lectura) -> str:
+    """Pide la foto de lo que acaba de decir que terminó, y solo de eso. Deja anotado el pedido para saber de qué
+    departamento es la próxima foto que llegue sin número."""
+    with db.conexion() as con:
+        sin = {f["lote"] for f in con.execute("SELECT lote FROM lotes WHERE obra=? AND porcentaje=100 AND respaldo IS NULL", (plan.codigo,))}
+        juntas = {f["lote"] for f in con.execute("SELECT lote FROM evidencias WHERE mensaje=?", (msg_id,))}  # el aviso venía en la foto
+    terminados = [a.departamento for a in lectura.avances if a.porcentaje_acumulado == 100 and a.departamento in sin - juntas]
+    fotos = datos.evidencias(plan.codigo)
+    faltan, lineas = [x for x in terminados if x not in fotos], []
+    if len(faltan) == 1:
+        lineas = [f"📷 *Mándame una foto del {faltan[0]}*", f"En el comentario escribe solo: {faltan[0]}"]
+    elif faltan:
+        lineas = [f"📷 *Mándame una foto del {' y otra del '.join(faltan)}*", "En cada una escribe su número en el comentario."]
+    for x in terminados:
+        if x in fotos:
+            d = base.local(fotos[x][0].creado_en)
+            lineas.append(f"📷 Del {x} ya tengo una foto, {base.cuando(d.date())} a las {d:%H:%M}. Si terminaron algo más, *mándame otra del {x}*.")
+    texto = "\n".join(lineas)
+    for x in terminados:
+        base.anotar_salida(telefono, texto, "pedir-foto", plan.codigo, x)
+    return texto
 
 
 # --- Avisos al dueño ------------------------------------------------------

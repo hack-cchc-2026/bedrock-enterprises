@@ -47,6 +47,7 @@ def _borrar(con):
     marcas = ",".join("?" * len(codigos))
     mensajes = [f[0] for f in con.execute(f"SELECT mensaje FROM reportes WHERE obra IN ({marcas})", codigos)]
     con.executemany("DELETE FROM conversaciones WHERE id=?", [(x,) for x in mensajes])
+    con.execute(f"DELETE FROM conversaciones WHERE tipo='pedir-foto' AND obra IN ({marcas})", codigos)
     con.execute(f"DELETE FROM cobro_historial WHERE cobro IN (SELECT id FROM cobros WHERE obra IN ({marcas}))", codigos)
     for tabla in ("imprevistos", "parametros_obra", "rendimientos", "contratos", "cobros", "gasto_obra", "problemas", "evidencias", "frentes", "ficha_obra", "reportes",
                   "lotes", "equipo", "obras"):

@@ -328,3 +328,36 @@ def test_las_opciones_pasan_los_mismos_filtros(obra):
 def test_la_pregunta_fija_tambien_destaca_la_peor(obra):
     r = obra.mandar("Falta pegamento", aviso("material", motivo="Falta pegamento"))
     assert "1. Podemos seguir en otra cosa" in r[LUIS] and "🔴 *2. Estamos parados (lo más grave)*" in r[LUIS] and "$" not in r[LUIS]
+
+
+def test_pide_la_foto_de_lo_que_se_termino_y_no_otra(obra, tmp_path):
+    foto = tmp_path / "f.jpg"
+    foto.write_bytes(b"x")
+    def mandar_foto(n, texto=""):
+        return acciones.guardar_evidencia(LUIS, f"foto{n}", str(foto), texto)
+    r = obra.mandar("Terminamos el 204", avances=[("204", 100)])[LUIS]
+    assert r.endswith("📷 *Mándame una foto del 204*\nEn el comentario escribe solo: 204") and "foto del 202" not in r
+    # Dice otro departamento, que ni está terminado: se pregunta y no se guarda
+    r = mandar_foto(1, "301")
+    assert "Te pedí la foto del 204" in r and "dice 301" in r and not {"204", "301"} & set(datos.evidencias("boldos"))
+    # Sin número: es la que se le pidió
+    assert "guardé la foto del 204" in mandar_foto(2) and list(datos.evidencias("boldos")["204"])
+    assert "¿De qué departamento es" in mandar_foto(3)  # ya no hay ninguna pedida: no se adivina
+    # Si lo vuelve a decir, se le dice que ya hay una y se puede mandar otra
+    r = obra.mandar("Terminamos el 204", avances=[("204", 100)])[LUIS]
+    assert "Del 204 ya tengo una foto" in r and "mándame otra del 204" in r
+
+
+def test_dos_fotos_pedidas_no_se_adivina_cual_es(obra, tmp_path):
+    foto = tmp_path / "f.jpg"
+    foto.write_bytes(b"x")
+    r = obra.mandar("Terminamos el 202 y el 204", avances=[("202", 100), ("204", 100)])[LUIS]
+    assert "una foto del 202 y otra del 204" in r
+    assert "del 202 o del 204" in acciones.guardar_evidencia(LUIS, "f1", str(foto), "")
+    assert "Todavía me falta la del 204" in acciones.guardar_evidencia(LUIS, "f2", str(foto), "202")
+    assert "guardé la foto del 204" in acciones.guardar_evidencia(LUIS, "f3", str(foto), "")
+
+
+def test_si_queda_a_medias_o_ya_esta_aprobado_no_pide_foto(obra):
+    assert "📷" not in obra.mandar("El 202 va a la mitad", avances=[("202", 50)])[LUIS]
+    assert "📷" not in obra.mandar("No hay cancha en el 301", aviso("cancha", departamentos=["301"], hasta="2026-12-23"))[LUIS]

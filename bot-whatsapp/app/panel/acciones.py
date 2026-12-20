@@ -190,7 +190,21 @@ def obras_nombradas(planes, texto: str) -> list:
     return [plan] if mejor >= 0.8 else []
 
 
-def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> str:
+def fotos_pedidas(telefono: str) -> list[tuple[str, str]]:
+    """(obra, departamento) de lo que se le pidió hoy a esta persona y todavía no manda."""
+    with db.conexion() as con:
+        pedidos = {(f["obra"], f["lote"]): f["cuando"] for f in con.execute(
+            """SELECT c.obra, c.lote, max(c.creado_en) cuando FROM conversaciones c JOIN lotes l ON l.obra=c.obra AND l.lote=c.lote
+               WHERE c.telefono=? AND c.tipo='pedir-foto' AND l.porcentaje=100 AND l.respaldo IS NULL
+               GROUP BY c.obra, c.lote ORDER BY cuando, c.lote""", (telefono,))}
+    def llego(obra, lote, cuando):
+        return any(base.local(e.creado_en) >= base.local(cuando) for e in datos.evidencias(obra).get(lote, []))
+    return [(o, x) for (o, x), cuando in pedidos.items()
+            if (base.ahora() - base.local(cuando)).total_seconds() < 24 * 3600 and not llego(o, x, cuando)]
+
+
+def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str, confirmado=False) -> str:
+    """`confirmado`: respondió el número cuando se le preguntó de cuál era."""
     planes = obras.asignaciones(telefono, "maestro") or obras.asignaciones(telefono, "responsable")
     if not planes:
         return "Recibí la foto, pero tu número no está en ninguna obra. Avísale a tu jefe."
@@ -198,13 +212,11 @@ def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> s
     if len(planes) > 1:
         planes = obras_nombradas(planes, bajo) or planes
     candidatos = [(p, lote) for p in planes for lote in p.superficies if datos.menciona(bajo, lote)]
+    pedidas = [lote for o, lote in fotos_pedidas(telefono) if any(p.codigo == o for p in planes)]
     if not candidatos and not re.search(r"(?<!\w)\d{3,4}(?!\w)", bajo):  # no nombró ninguno: ¿se le pidió una foto?
-        with db.conexion() as con:
-            pedido = con.execute(
-                """SELECT obra, lote, creado_en FROM conversaciones WHERE telefono=? AND tipo='pedir-foto'
-                   ORDER BY creado_en DESC LIMIT 1""", (telefono,)).fetchone()
-        if pedido and (base.ahora() - base.local(pedido["creado_en"])).total_seconds() < 24 * 3600:
-            candidatos = [(p, pedido["lote"]) for p in planes if p.codigo == pedido["obra"]]
+        if len(pedidas) > 1:
+            return f"Me llegó la foto. ¿De qué departamento es, del {' o del '.join(pedidas)}? Respóndeme solo el número."
+        candidatos = [(p, lote) for p in planes for lote in pedidas if lote in p.superficies]
     if not candidatos:
         return "Me llegó la foto. ¿De qué departamento es? Respóndeme solo el número, por ejemplo: «202»."
     if len({p.codigo for p, _ in candidatos}) > 1:
@@ -212,6 +224,13 @@ def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> s
     cobrados = [lote for p, lote in candidatos if lote in p.anteriores]
     if cobrados:
         return f"El {' y el '.join(cobrados)} ya se cobró en un corte anterior, así que no guardé la foto. ¿Era de otro departamento?"
+    if pedidas and not confirmado and not re.search(r"termin|list[oa]|avan", bajo):
+        with db.conexion() as con:
+            sin = [lote for p, lote in candidatos if lote not in pedidas
+                   and con.execute("SELECT 1 FROM lotes WHERE obra=? AND lote=? AND porcentaje<100", (p.codigo, lote)).fetchone()]
+        if sin:  # se le pidió la del 204 y manda la de otro que ni siquiera está terminado
+            return (f"Te pedí la foto del {' y del '.join(pedidas)}, pero esta dice {sin[0]}, que todavía no está terminado. "
+                    "¿De qué departamento es? Respóndeme solo el número.")
     for plan, lote in candidatos:
         _anotar_evidencia(plan.codigo, lote, archivo, (texto or "").strip(), msg_id)
     lotes = " y ".join(lote for _, lote in candidatos)
@@ -221,7 +240,9 @@ def guardar_evidencia(telefono: str, msg_id: str, archivo: str, texto: str) -> s
                    lotes=[lote for _, lote in candidatos], via="foto", foto=f"/panel/api/archivo/e{f[0]}" if f else None, id_=f"f-{msg_id}", pasos=[
                        ("entendio", "Ubicó la foto", f"Departamento {lotes}"),
                        ("aviso", "Espera la revisión del jefe", "Una foto no suma plata hasta que alguien la aprueba.")])
-    return f"Listo, guardé la foto del {lotes} en {datos.corto(candidatos[0][0].nombre)}. Ahora la revisa tu jefe."
+    faltan = [x for x in pedidas if x not in {lote for _, lote in candidatos}]
+    return (f"Listo, guardé la foto del {lotes} en {datos.corto(candidatos[0][0].nombre)}. Ahora la revisa tu jefe."
+            + (f"\n\n📷 *Todavía me falta la del {' y la del '.join(faltan)}*" if faltan else ""))
 
 
 def resolver(tel: str, id: int, resuelto: bool) -> m.Hecho:
